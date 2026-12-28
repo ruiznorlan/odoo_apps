@@ -7,8 +7,9 @@
             <list create="0" edit="0">
                 <field name="create_date" string="Requested on"/>
                 <field name="report_id"/>
+                <field name="user_id" groups="base.group_system" optional="show"/>
                 <field name="file_format"/>
-                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-danger="state == 'failed'" decoration-info="state == 'pending'"/>
+                <field name="state" widget="badge" decoration-success="state == 'done'" decoration-danger="state == 'failed'" decoration-info="state in ('pending', 'running')"/>
                 <field name="error"/>
                 <button name="action_download" type="object" string="Download" icon="fa-download" invisible="state != 'done'"/>
             </list>

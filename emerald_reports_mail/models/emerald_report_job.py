@@ -26,10 +26,11 @@ class EmeraldReportJob(models.Model):
     report_id = fields.Many2one('emerald.report', string="Report", required=True, readonly=True, ondelete='cascade', index=True)
     user_id = fields.Many2one('res.users', string="User", required=True, readonly=True, ondelete='cascade', index=True)
     company_ids = fields.Many2many('res.company', string="Companies", readonly=True)
+    main_company_id = fields.Many2one('res.company', string="Main Company", readonly=True, ondelete='cascade')
     file_format = fields.Selection(FORMAT_SELECTION, string="Format", required=True, readonly=True)
     parameters = fields.Json(readonly=True)
     state = fields.Selection(
-        [('pending', "Pending"), ('done', "Ready"), ('failed', "Failed")], string="Status",
+        [('pending', "Pending"), ('running', "In Progress"), ('done', "Ready"), ('failed', "Failed")], string="Status",
         required=True, readonly=True, default='pending', index=True,
     )
     file = fields.Binary(readonly=True, attachment=True)
@@ -38,9 +39,18 @@ class EmeraldReportJob(models.Model):
 
     @api.model
     def _cron_run(self):
+        # There is only one of these at the same time: the server stopped the previous one before it could finish.
+        # Trying again would block the ones of the other users
+        for job in self.search([('state', '=', 'running')]):
+            job.write({'state': 'failed', 'error': job.with_context(lang=job.user_id.lang).env._(
+                "The report took too long and the server stopped it. Filter it to have fewer records.",
+            )})
+            job._notify()
         jobs = self.search([('state', '=', 'pending')], order='id')
         self.env['ir.cron']._commit_progress(remaining=len(jobs))
         for job in jobs:
+            job.state = 'running'
+            self.env['ir.cron']._commit_progress()
             job._run()
             if not self.env['ir.cron']._commit_progress(1):
                 break
@@ -51,7 +61,7 @@ class EmeraldReportJob(models.Model):
         try:
             # What fails is undone, to be able to write the error
             with self.env.cr.savepoint():
-                report = report._with_owner(self.user_id, self.company_ids)
+                report = report._with_owner(self.user_id, self.company_ids, self.main_company_id)
                 name, content, _count = report._render_file(self.file_format, self.parameters or None)
         except Exception as error:
             _logger.warning("Error while generating the report %s in the background", self.report_id.id, exc_info=True)

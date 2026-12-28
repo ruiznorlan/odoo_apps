@@ -1,6 +1,8 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from unittest.mock import patch
+
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tools import mute_logger
@@ -66,3 +68,29 @@ class TestJob(EmeraldReportsMailCommon):
             job.with_user(self.designer).read(['file_name'])
         with self.assertRaises(AccessError):
             job.with_user(self.report_user).write({'state': 'pending'})
+
+    def test_interrupted(self):
+        """ A report that the server stops does not block the ones of the others. """
+        self.run_job()
+        jobs = self.env['emerald.report.job']
+        for state in ('running', 'pending'):
+            job = jobs.search([], limit=1).copy({'state': state, 'file': False})
+            jobs += job
+        with self.mock_mail_gateway(), patch.object(self.env.registry['ir.cron'], '_commit_progress', lambda *args, **kwargs: 1):
+            jobs._cron_run()
+        self.assertEqual(jobs.mapped('state'), ['failed', 'done'])
+        self.assertIn("too long", jobs[0].error)
+
+    def test_main_company(self):
+        """ The active company is the one of the report, whatever its order is. """
+        first, second = self.env['res.company'].create([{'name': "AAA"}, {'name': "ZZZ"}])
+        self.report_user.company_ids += first + second
+        self.report.definition = self.definition(detail=(12, [self.element('c', 'special', special='company_name')]))
+        report = self.report.with_user(self.report_user).with_context(allowed_company_ids=[second.id, first.id])
+        report.action_run_in_background('html')
+        job = self.env['emerald.report.job'].search([], limit=1)
+        with self.mock_mail_gateway():
+            job._run()
+        content = job.file.content.decode()
+        self.assertIn("ZZZ", content)
+        self.assertNotIn("AAA", content)

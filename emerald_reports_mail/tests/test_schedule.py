@@ -2,11 +2,12 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from datetime import datetime
+from unittest.mock import patch
 
 from freezegun import freeze_time
 
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 from odoo.tools import mute_logger
 
 from .common import EmeraldReportsMailCommon
@@ -130,3 +131,96 @@ class TestSchedule(EmeraldReportsMailCommon):
         self.assertEqual(action['context']['default_parameters'], {'person': "ana"})
         action = report.action_schedule({'person': None, 'since': '2020-01-01'})
         self.assertEqual(action['context']['default_parameters'], {'since': '2020-01-01'})
+
+    @mute_logger('odoo.addons.emerald_reports_mail.models.emerald_report_schedule')
+    def test_changed_report(self):
+        """ Whoever designs the report cannot receive with it what only the user of the schedule can read. """
+        admin = self.env.ref('base.user_admin')
+        schedule = self.create_schedule(admin)
+        self.designer.partner_id.email = 'designer@example.com'
+        schedule.partner_ids = self.designer.partner_id
+        report = self.report.with_user(self.designer)
+        report.name = "Another name"
+        self.assertFalse(schedule.is_outdated)
+        report.write({
+            'model_id': self.env['ir.model']._get_id('ir.config_parameter'),
+            'definition': self.definition(detail=(12, [self.element('v', 'field', field='value')])),
+        })
+        self.assertTrue(schedule.is_outdated)
+        with self.mock_mail_gateway():
+            schedule._send()
+        self.assertFalse(self._new_mails.filtered('attachment_ids'))
+        self.assertIn("has changed", schedule.last_result)
+        # Neither if its user later changes something else
+        self.report.with_user(admin).definition = self.definition(detail=(20, [self.element('v', 'field', field='value')]))
+        self.assertTrue(schedule.is_outdated)
+        with self.assertRaises(AccessError):
+            schedule.with_user(self.designer).action_approve_report()
+        schedule.with_user(admin).write({'approved_report': self.report._get_fingerprint()})
+        self.assertTrue(schedule.is_outdated)
+        schedule.with_user(admin).action_approve_report()
+        self.assertFalse(schedule.is_outdated or schedule.has_failed)
+        self.report.with_user(admin).definition = self.definition(detail=(30, [self.element('v', 'field', field='value')]))
+        self.assertFalse(schedule.is_outdated)
+
+    def test_unarchive(self):
+        with freeze_time('2026-01-10'):
+            schedule = self.create_schedule(start_date='2026-01-31 14:00:00')
+            schedule.active = False
+        with freeze_time('2026-06-15'):
+            schedule.active = True
+            self.assertEqual(schedule.nextcall, datetime(2026, 6, 30, 14))
+
+    @mute_logger('odoo.addons.emerald_reports_mail.models.emerald_report_schedule')
+    def test_recipients(self):
+        with self.assertRaises(ValidationError):
+            self.env['emerald.report.schedule'].with_user(self.report_user).create({'report_id': self.report.id})
+        partner = self.env['res.partner'].create({'name': "Zoe", 'email': 'zoe@example.com'})
+        schedule = self.create_schedule(partner_ids=partner.ids)
+        partner.active = False
+        schedule.invalidate_recordset(['partner_ids'])
+        with self.mock_mail_gateway():
+            schedule._send()
+        self.assertIn("no recipients", schedule.last_result)
+        self.env['ir.access'].create({
+            'name': "Without Ana", 'model_id': self.env['ir.model']._get_id('res.partner'), 'operation': 'r',
+            'domain': "[('name', '!=', 'Ana')]",
+        })
+        with self.assertRaises(AccessError):
+            self.create_schedule()
+
+    def test_attachment_is_deleted(self):
+        schedule = self.create_schedule()
+        with self.mock_mail_gateway(mail_unlink_sent=True):
+            schedule._send()
+        self.assertFalse(self.env['ir.attachment'].search([('name', '=', f"{self.report.name}.csv")]))
+        self.assertFalse(schedule.mail_failure)
+
+    def test_mail_failure(self):
+        schedule = self.create_schedule()
+        schedule.last_mail_id = self.env['mail.mail'].create({'state': 'exception', 'failure_reason': "Refused"})
+        self.assertEqual(schedule.with_user(self.report_user).mail_failure, "Refused")
+
+    def test_interrupted(self):
+        """ A delivery that the server stops is not the first one of the next time. """
+        with freeze_time('2026-01-10'):
+            schedule = self.create_schedule(start_date='2026-01-31 14:00:00')
+        with (
+            freeze_time('2026-01-31 14:05:00'),
+            patch.object(self.env.registry['ir.cron'], '_commit_progress', lambda *args, **kwargs: 1),
+            # It does not reach the end
+            patch.object(self.env.registry['emerald.report.schedule'], '_send'),
+        ):
+            self.env['emerald.report.schedule']._cron_send()
+        self.assertEqual(schedule.nextcall, datetime(2026, 2, 28, 14))
+        self.assertTrue(schedule.has_failed)
+
+    def test_change_the_report_in_the_form(self):
+        other = self.report.copy()
+        with Form(self.env['emerald.report.schedule'].with_user(self.report_user).with_context(
+            default_report_id=self.report.id, default_parameters={'person': "ana"},
+        )) as form:
+            self.assertEqual(form.parameters, {'person': "ana"})
+            form.partner_ids.add(self.partners[0])
+            form.report_id = other
+            self.assertFalse(form.parameters)

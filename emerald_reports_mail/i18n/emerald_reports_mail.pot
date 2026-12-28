@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 07:04+0000\n"
-"PO-Revision-Date: 2026-12-28 07:04+0000\n"
+"POT-Creation-Date: 2026-12-28 10:49+0000\n"
+"PO-Revision-Date: 2026-12-28 10:49+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -32,6 +32,13 @@ msgid "%(user)s cannot work with these companies: %(companies)s"
 msgstr ""
 
 #. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid ""
+"<span class=\"flex-grow-1\">The report has changed since it was scheduled. "
+"It will not be sent until you confirm it.</span>"
+msgstr ""
+
+#. module: emerald_reports_mail
 #. odoo-python
 #: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
 msgid ""
@@ -46,6 +53,11 @@ msgstr ""
 #. module: emerald_reports_mail
 #: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__send_empty
 msgid "Also send the report when it has no records."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__approved_report
+msgid "Approved Report"
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -75,6 +87,11 @@ msgid "Companies"
 msgstr ""
 
 #. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "Confirm the Report"
+msgstr ""
+
+#. module: emerald_reports_mail
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__create_uid
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__create_uid
 msgid "Created by"
@@ -89,6 +106,12 @@ msgstr ""
 #. module: emerald_reports_mail
 #: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__interval_type__days
 msgid "Days"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Delivered to the email server for %s recipients."
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -177,6 +200,11 @@ msgid "File Name"
 msgstr ""
 
 #. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__approved_report
+msgid "Fingerprint of the report that the user wanted to send."
+msgstr ""
+
+#. module: emerald_reports_mail
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__start_date
 msgid "First Delivery"
 msgstr ""
@@ -232,13 +260,28 @@ msgid "ID"
 msgstr ""
 
 #. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__state__running
+msgid "In Progress"
+msgstr ""
+
+#. module: emerald_reports_mail
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__interval_type
 msgid "Interval"
 msgstr ""
 
 #. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__is_outdated
+msgid "Is Outdated"
+msgstr ""
+
+#. module: emerald_reports_mail
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__last_date
 msgid "Last Delivery"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__last_mail_id
+msgid "Last Mail"
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -256,6 +299,17 @@ msgstr ""
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__write_date
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__write_date
 msgid "Last Updated on"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__mail_failure
+msgid "Mail Failure"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__main_company_id
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__main_company_id
+msgid "Main Company"
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -395,12 +449,6 @@ msgid "Sent as"
 msgstr ""
 
 #. module: emerald_reports_mail
-#. odoo-python
-#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
-msgid "Sent to %s recipients."
-msgstr ""
-
-#. module: emerald_reports_mail
 #: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__state
 msgid "Status"
 msgstr ""
@@ -413,6 +461,11 @@ msgstr ""
 #. module: emerald_reports_mail
 #: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
 msgid "Text of the message, optional"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "The email server has not sent the last delivery."
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -437,6 +490,11 @@ msgid "The next ones are at the same time of the day."
 msgstr ""
 
 #. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__main_company_id
+msgid "The one of the logo and the name of the report."
+msgstr ""
+
+#. module: emerald_reports_mail
 #: model_terms:ir.actions.act_window,help:emerald_reports_mail.emerald_report_schedule_action
 msgid ""
 "The recipients receive it by email every day, week or month, with the data "
@@ -452,6 +510,14 @@ msgid ""
 msgstr ""
 
 #. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid ""
+"The report has changed since it was scheduled. Look at it and confirm in its"
+" schedule that you want to send it."
+msgstr ""
+
+#. module: emerald_reports_mail
 #: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__user_id
 msgid "The report has the data that this user can read, in their language."
 msgstr ""
@@ -464,8 +530,23 @@ msgstr ""
 
 #. module: emerald_reports_mail
 #. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_job.py:0
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid ""
+"The report took too long and the server stopped it. Filter it to have fewer "
+"records."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
 #: code:addons/emerald_reports_mail/models/emerald_report.py:0
 msgid "The user %s is archived."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "There are no recipients, or they are archived."
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -478,6 +559,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports_mail/static/src/parameters_field.xml:0
 msgid "This report does not ask for anything."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Unknown error"
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -501,6 +588,11 @@ msgstr ""
 #. module: emerald_reports_mail
 #: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__interval_type__weeks
 msgid "Weeks"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__mail_failure
+msgid "Why the email server has not sent the last delivery."
 msgstr ""
 
 #. module: emerald_reports_mail

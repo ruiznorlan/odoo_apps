@@ -13,6 +13,14 @@
                     <div class="alert alert-warning" role="alert" invisible="not has_failed">
                         The last delivery failed. <field name="last_result" nolabel="1"/>
                     </div>
+                    <div class="alert alert-warning" role="alert" invisible="not mail_failure">
+                        The email server has not sent the last delivery. <field name="mail_failure" nolabel="1"/>
+                    </div>
+                    <div class="alert alert-warning d-flex align-items-center gap-3" role="alert" invisible="not id or not is_outdated">
+                        <span class="flex-grow-1">The report has changed since it was scheduled. It will not be sent until you confirm it.</span>
+                        <button name="action_approve_report" type="object" string="Confirm the Report" class="btn-primary"/>
+                    </div>
+                    <field name="is_outdated" invisible="1"/>
                     <field name="active" invisible="1"/>
                     <field name="has_failed" invisible="1"/>
                     <group>
@@ -23,6 +31,7 @@
                             <field name="user_id" readonly="1" groups="!base.group_system"/>
                             <field name="user_id" groups="base.group_system"/>
                             <field name="company_ids" widget="many2many_tags" options="{'no_create': True}" groups="base.group_multi_company"/>
+                            <field name="main_company_id" options="{'no_create': True}" groups="base.group_multi_company"/>
                         </group>
                         <group>
                             <label for="interval_number"/>
@@ -53,7 +62,7 @@
         <field name="name">emerald.report.schedule.view.list</field>
         <field name="model">emerald.report.schedule</field>
         <field name="arch" type="xml">
-            <list decoration-danger="has_failed">
+            <list decoration-danger="has_failed or mail_failure" decoration-warning="is_outdated">
                 <field name="name"/>
                 <field name="report_id"/>
                 <field name="file_format"/>
@@ -63,6 +72,8 @@
                 <field name="last_date" optional="show"/>
                 <field name="last_result" optional="show"/>
                 <field name="has_failed" column_invisible="1"/>
+                <field name="mail_failure" column_invisible="1"/>
+                <field name="is_outdated" column_invisible="1"/>
             </list>
         </field>
     </record>

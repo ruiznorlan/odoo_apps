@@ -30,3 +30,20 @@ registry.category("web_tour.tours").add("emerald_reports_mail_viewer", {
         { trigger: ".o_form_saved" },
     ],
 });
+
+const person = ".o_emerald_reports_parameter[data-name=person] input";
+
+registry.category("web_tour.tours").add("emerald_reports_mail_schedule", {
+    steps: () => [
+        { trigger: ".o_data_cell:contains(Schedule 1)", run: "click" },
+        { trigger: `${person}:value(one)` },
+        { content: "The values are the ones of each schedule", trigger: ".o_pager_next", run: "click" },
+        { trigger: `${person}:value(two)`, run: "edit discarded && click body" },
+        { trigger: ".o_form_button_cancel", run: "click" },
+        { trigger: `${person}:value(two)`, run: "edit changed && click body" },
+        { trigger: ".o_form_button_save", run: "click" },
+        { trigger: ".o_form_saved" },
+        { trigger: ".o_pager_next", run: "click" },
+        { content: "Empty on purpose", trigger: `${person}:value(/^$/)` },
+    ],
+});

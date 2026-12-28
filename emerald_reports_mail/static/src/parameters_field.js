@@ -19,21 +19,26 @@ export class ParametersField extends Component {
         this.orm = useService("orm");
         let loading;
         useEffect(() => {
-            loading = this.load(this.props.record.data.report_id?.id);
+            const { data, resId } = this.props.record;
+            loading = this.load(data.report_id?.id, JSON.stringify([resId, data.report_id?.id, data[this.props.name] || {}]));
         });
         onWillStart(() => loading);
     }
 
-    async load(reportId) {
-        if (reportId === this.reportId) {
+    /**
+     * Show the values of the record.
+     *
+     * @param {string} key record, report and values, that also change when they are discarded
+     */
+    async load(reportId, key) {
+        if (key === this.key) {
             return;
         }
-        // The values are of the previous report
-        const stored = (this.reportId === undefined && this.props.record.data[this.props.name]) || {};
-        this.reportId = reportId;
+        this.key = key;
+        const stored = JSON.parse(key)[2];
         const parameters = reportId ? await this.orm.call("emerald.report", "get_parameters", [[reportId]], { values: stored }) : [];
-        if (reportId === this.reportId) {
-            this.state.values = Object.fromEntries(parameters.map(({ name, initial }) => [name, stored[name] ?? initial]));
+        if (key === this.key) {
+            this.state.values = Object.fromEntries(parameters.map(({ name, initial }) => [name, name in stored ? stored[name] : initial]));
             this.state.parameters = parameters;
         }
     }
@@ -43,7 +48,11 @@ export class ParametersField extends Component {
         const values = this.state.parameters
             .filter(({ name, initial }) => JSON.stringify(this.state.values[name]) !== JSON.stringify(initial))
             .map(({ name }) => [name, this.state.values[name]]);
-        this.props.record.update({ [this.props.name]: JSON.parse(JSON.stringify(Object.fromEntries(values))) });
+        const stored = JSON.parse(JSON.stringify(Object.fromEntries(values)));
+        const { data, resId } = this.props.record;
+        // They are already on the screen
+        this.key = JSON.stringify([resId, data.report_id?.id, stored]);
+        this.props.record.update({ [this.props.name]: stored });
     }
 }
 

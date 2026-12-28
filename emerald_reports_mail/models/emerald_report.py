@@ -1,6 +1,9 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import hashlib
+import json
+
 from odoo import models
 from odoo.exceptions import UserError
 from odoo.tools.misc import get_lang
@@ -18,9 +21,31 @@ FORMAT_SELECTION = [
 class EmeraldReport(models.Model):
     _inherit = 'emerald.report'
 
-    def _with_owner(self, user, companies):
+    def write(self, vals):
+        if vals.keys().isdisjoint(('definition', 'model_id', 'source_type', 'sql_query')):
+            return super().write(vals)
+        schedules = self.env['emerald.report.schedule'].sudo().with_context(active_test=False).search([('report_id', 'in', self.ids)])
+        if not self.env.user.has_group('base.group_system'):
+            # The other users have to confirm that they want to send what this one has designed
+            schedules = schedules.filtered(lambda schedule: schedule.user_id == self.env.user)
+        # Neither what somebody else had changed before
+        schedules = schedules.filtered(lambda schedule: not schedule.is_outdated)
+        result = super().write(vals)
+        schedules._approve_report()
+        return result
+
+    def _get_fingerprint(self):
+        """ Return what identifies the data that the report reads and how it shows them. """
+        report = self.sudo()
+        content = json.dumps(
+            [report.source_type, report.model_id.model or '', report.sql_query or '', report.definition], sort_keys=True,
+        )
+        return hashlib.sha256(content.encode()).hexdigest()
+
+    def _with_owner(self, user, companies, main_company):
         """ Return the report as it is seen by the user in whose name it runs, with some of their companies.
 
+        :param main_company: the active one, the first of them if it is not there
         :raise UserError: if the user can no longer log in
         """
         if not user.active:
@@ -29,6 +54,7 @@ class EmeraldReport(models.Model):
             raise UserError(self.env._(
                 "%(user)s cannot work with these companies: %(companies)s", user=user.name, companies=', '.join(foreign.mapped('name')),
             ))
+        companies = (companies & main_company) | companies
         user_env = self.env(user=user.id, su=False, context={'tz': user.tz, 'allowed_company_ids': companies.ids})
         report = user_env['emerald.report'].browse(self.id)
         return report.with_context(lang=get_lang(user_env, user.lang).code)
@@ -60,6 +86,7 @@ class EmeraldReport(models.Model):
             'report_id': self.id,
             'user_id': self.env.uid,
             'company_ids': self.env.companies.ids,
+            'main_company_id': self.env.company.id,
             'file_format': file_format,
             'parameters': parameters or {},
         })
