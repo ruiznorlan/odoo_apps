@@ -187,6 +187,31 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
             [text for text in self.texts(page) if text.startswith(("City", "Others", "Top"))], ["Top", "City 7", "Others"],
         )
 
+    def test_pivots_tour(self):
+        self.env['res.partner'].create([
+            {'name': f"Emerald {color}", 'ref': "pivot", 'color': color, 'city': f"City {color}", 'function': "Cook"} for color in (1, 2, 7)
+        ])
+        report = self.create_report(
+            detail=(20, [self.element('c', 'field', field='color')]), report_footer=(20, []), page_footer=(60, []),
+        )
+        report.definition = {**report.definition, 'data': {'domain': "[('ref', '=', 'pivot')]", 'order': []}}
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer', 'emerald_reports_pivots', login='emerald_designer',
+        )
+        sections = {section['type']: section['elements'] for section in report.definition['sections']}
+        chart, crosstab = sections['report_footer']
+        self.assertEqual(len(sections['detail']), 1)
+        self.assertEqual((chart['kind'], chart['title'], chart['stacked'], chart['series']['field']), ('horizontal_bar', "By city", True, 'function'))
+        self.assertEqual(chart['category'], {
+            'field': 'city', 'interval': None, 'direction': 'desc', 'sort': {'field': 'color', 'operation': 'sum'}, 'limit': 2, 'others': True,
+        })
+        self.assertGreater(crosstab['y'], chart['height'])
+        self.assertEqual([(row['field'], row['label']) for row in crosstab['rows']], [('city', "City")])
+        self.assertEqual((crosstab['column']['field'], crosstab['column']['interval']), ('create_date', 'year'))
+        self.assertEqual([(value['field'], value['operation']) for value in crosstab['values']], [('color', 'sum'), ('color', 'count')])
+        [barcode] = sections['page_footer']
+        self.assertEqual((barcode['symbology'], barcode['text']), ('code128', 'PAGE-{:page_number}'))
+
     def test_viewer_tour(self):
         self.env['res.partner'].create([
             {'name': f"Viewer {number:02}", 'ref': "viewer", 'color': 1, 'city': f"City {number // 30}"} for number in range(90)

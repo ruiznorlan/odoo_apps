@@ -5,10 +5,12 @@ import { Component, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import {
+    BARCODE_SYMBOLOGIES,
     DATE_FORMATS,
     FIELD_WIDTHS,
     IMAGE_SOURCES,
     PAGE_FORMATS,
+    PIVOT_TYPES,
     SPECIAL_FIELDS,
 } from "../../core/report_design";
 import { FileInput } from "@web/core/file_input/file_input";
@@ -17,12 +19,13 @@ import { useFieldChooser } from "../column_popover/column_popover";
 import { DataPanel } from "../data_panel/data_panel";
 import { FormulaDialog } from "../formula_dialog/formula_dialog";
 import { HighlightDialog } from "../highlight_dialog/highlight_dialog";
+import { PivotPanel } from "../pivot_panel/pivot_panel";
 import { fromCm, toCm } from "../../core/units";
 
 /** Edits the selected object or section, or the page when nothing is selected. */
 export class PropertyPanel extends Component {
     static template = "emerald_reports.PropertyPanel";
-    static components = { DataPanel, FileInput };
+    static components = { DataPanel, FileInput, PivotPanel };
 
     props = useProps({
         design: t.object(),
@@ -32,6 +35,8 @@ export class PropertyPanel extends Component {
     });
 
     imageSources = IMAGE_SOURCES;
+    symbologies = Object.entries(BARCODE_SYMBOLOGIES);
+    pivotTypes = PIVOT_TYPES;
     specialFields = Object.entries(SPECIAL_FIELDS);
     numberOptions = [
         ["thousands", _t("Thousands separator"), true],
@@ -137,6 +142,12 @@ export class PropertyPanel extends Component {
             names = ["hidden", "color"];
         } else if (["box", "image"].includes(type)) {
             names = ["hidden", "background", "border_color"];
+        } else if (type === "chart") {
+            names = ["hidden", "color", "background", "border_color"];
+        } else if (type === "crosstab") {
+            names = ["hidden", "color"];
+        } else if (type === "barcode") {
+            names = ["hidden", "color", "background", "border_color"];
         } else {
             names = ["hidden", "color", "background", "border_color", "bold", "italic", "underline"];
         }
@@ -162,7 +173,7 @@ export class PropertyPanel extends Component {
     }
 
     canHighlight({ type }) {
-        return !["line", "box", "image"].includes(type);
+        return !["line", "box", "image", "barcode", ...PIVOT_TYPES].includes(type);
     }
 
     onClickHighlight(element) {
@@ -281,6 +292,12 @@ export class PropertyPanel extends Component {
                 return _t("Box");
             case "image":
                 return field ? this.design.fieldLabels[field] || field : _t("Image");
+            case "barcode":
+                return _t("Barcode");
+            case "chart":
+                return _t("Chart");
+            case "crosstab":
+                return _t("Cross-tab");
             case "special":
                 return SPECIAL_FIELDS[special].label;
         }

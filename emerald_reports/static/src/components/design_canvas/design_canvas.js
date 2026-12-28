@@ -3,7 +3,7 @@
 
 import { Component, t, useProps } from "@odoo/owl";
 import { user } from "@web/core/user";
-import { getSectionKey, OPERATIONS, SPECIAL_FIELDS } from "../../core/report_design";
+import { BARCODE_SYMBOLOGIES, CHART_KINDS, getSectionKey, OPERATIONS, SPECIAL_FIELDS } from "../../core/report_design";
 import { POINTS_PER_CM } from "../../core/units";
 
 /** Draws the sections of the report and their objects at their real size. */
@@ -33,6 +33,17 @@ export class DesignCanvas extends Component {
         switch (element.type) {
             case "text":
                 return element.text;
+            case "barcode":
+                return `${BARCODE_SYMBOLOGIES[element.symbology]}: ${element.text}`;
+            case "chart": {
+                const { category, kind, title, value } = element;
+                return `${title || CHART_KINDS[kind]} (${this.design.getValueLabel(value)} / ${this.design.getFieldLabel(category.field)})`;
+            }
+            case "crosstab": {
+                const fields = [...element.rows, element.column].filter(Boolean);
+                const values = element.values.map((value) => value.label || this.design.getValueLabel(value));
+                return `${fields.map(({ field }) => this.design.getFieldLabel(field)).join(" × ")}: ${values.join(", ")}`;
+            }
             case "field":
                 return this.design.fieldLabels[element.field] || element.field;
             case "summary": {
@@ -47,6 +58,19 @@ export class DesignCanvas extends Component {
                 return SPECIAL_FIELDS[element.special].label;
         }
         return "";
+    }
+
+    /** Return the icon of the objects whose content is only seen in the preview. */
+    getElementIcon({ type, kind, symbology }) {
+        switch (type) {
+            case "barcode":
+                return symbology === "qr" ? "qr_code" : "barcode";
+            case "chart":
+                return kind === "pie" ? "pie_chart" : "bar_chart";
+            case "crosstab":
+                return "table_chart";
+        }
+        return null;
     }
 
     /** Return a length of the paper in the current zoom, as CSS. */

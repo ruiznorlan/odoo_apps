@@ -225,6 +225,18 @@ $o-emerald-reports-accent: #03af89;
         overflow-wrap: anywhere;
     }
 
+    .o_emerald_reports_sketch {
+        pointer-events: none;
+        outline: 1px dashed $border-color;
+        outline-offset: -1px;
+
+        .oi {
+            font-size: 1.75rem;
+            line-height: 1;
+            opacity: 0.6;
+        }
+    }
+
     .o_emerald_reports_element_image img {
         width: 100%;
         height: 100%;
@@ -343,4 +355,14 @@ $o-emerald-reports-accent: #03af89;
 
 .o_emerald_reports_limit {
     width: 80px;
+}
+
+.o_emerald_reports_formula_select {
+    width: 44px;
+    flex-shrink: 0;
+}
+
+.o_emerald_reports_interval_select {
+    width: 96px;
+    flex-shrink: 0;
 }

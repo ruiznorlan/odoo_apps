@@ -65,6 +65,36 @@ export const IMAGE_SOURCES = {
     company_logo: _t("Company logo"),
 };
 
+export const BARCODE_SYMBOLOGIES = {
+    qr: "QR",
+    code128: "Code 128",
+    code39: "Code 39",
+    ean13: "EAN-13",
+    ean8: "EAN-8",
+    upca: "UPC-A",
+    itf: "ITF",
+};
+
+export const CHART_KINDS = {
+    bar: _t("Bars"),
+    horizontal_bar: _t("Horizontal bars"),
+    line: _t("Lines"),
+    area: _t("Areas"),
+    pie: _t("Pie"),
+};
+
+/** Objects that summarize the records of their section on their own */
+export const PIVOT_TYPES = ["chart", "crosstab"];
+
+/** Return the fields that a chart or a cross-tab uses. */
+export function getPivotFields({ type, category, series, value, rows, column, values }) {
+    if (!PIVOT_TYPES.includes(type)) {
+        return [];
+    }
+    const items = type === "chart" ? [category, series, value] : [...rows, column, ...values];
+    return items.filter(Boolean).map(({ field }) => field);
+}
+
 /** Where the definition keeps the names with each prefix */
 const NAMED_ITEMS = { "@": "formulas", "?": "parameters", "#": "running_totals" };
 
@@ -126,6 +156,7 @@ const DEFAULT_FONT_SIZE = 10;
 const DEFAULT_HEIGHT = 13;
 const IMAGE_SIZE = 56.69; // 2 cm
 const BOX_WIDTH = 141.73;
+const CHART_HEIGHT = 170;
 const GAP = 6;
 
 const DEFAULT_STYLE = {
@@ -160,6 +191,8 @@ export class ReportDesign {
     /** Changes in progress, such as typing a text, are recorded together at the end */
     isChanging = () => false;
     clipboard = [];
+    /** Fields of the model or columns of the query, to have something to begin with */
+    availableFields = [];
 
     constructor(definition) {
         this.state = proxy({ definition });
@@ -531,9 +564,19 @@ export class ReportDesign {
      * @param {{ x: number, y: number }} [position] next to the last object by default
      */
     addItem(item, sectionKey, position) {
+        const isPivot = PIVOT_TYPES.includes(item.kind);
+        if (isPivot && !this.canSummarize(this.getSection(sectionKey))) {
+            sectionKey = "report_footer";
+            position = undefined;
+        }
         const section = this.getSection(sectionKey);
         const element = this.createElement(item);
-        if (!position) {
+        if (isPivot && !position) {
+            // They take the whole width: below the other objects
+            const y = Math.max(0, ...section.elements.map((other) => other.y + other.height + GAP));
+            section.height = Math.max(section.height, y + element.height);
+            position = { x: 0, y };
+        } else if (!position) {
             const ends = section.elements.map(({ x, width }) => x + width);
             position = { x: ends.length ? Math.max(...ends) + GAP : 0, y: 0 };
         }
@@ -586,8 +629,77 @@ export class ReportDesign {
         } else if (kind === "image") {
             element.source = "company_logo";
             Object.assign(element, { width: 2 * IMAGE_SIZE, height: IMAGE_SIZE });
+        } else if (kind === "barcode") {
+            Object.assign(element, { symbology: "qr", text: "{:record_number}", show_text: true });
+            Object.assign(element, { width: IMAGE_SIZE, height: IMAGE_SIZE });
+            element.style.font_size = 8;
+        } else if (PIVOT_TYPES.includes(kind)) {
+            this.fillPivot(element);
         }
         return element;
+    }
+
+    /** Give a new chart or cross-tab the fields that will probably be wanted. */
+    fillPivot(element) {
+        const used = this.state.definition.sections
+            .flatMap(({ elements }) => elements)
+            .filter(({ type, field }) => ["field", "summary"].includes(type) && !["?", "#"].includes(field[0]))
+            .map(({ field }) => field);
+        const available = this.availableFields.map(({ name }) => name);
+        for (const { name, label, fieldType } of this.availableFields) {
+            this.fieldLabels[name] ||= label;
+            this.fieldTypes[name] ||= fieldType;
+        }
+        const names = [...new Set([...used, ...this.state.definition.groups.map(({ field }) => field), ...available])];
+        const find = (types) => names.find((name) => types.includes(this.fieldTypes[name]));
+        const dateField = find(DATE_TYPES);
+        const category = find(["many2one", "selection"]) || find(["char"]) || names[0];
+        // The available ones include technical numbers
+        const number = used.find((name) => NUMERIC_TYPES.includes(this.fieldTypes[name]));
+        const value = number ? { field: number, operation: "sum" } : { field: category, operation: "count" };
+        element.style.font_size = 8;
+        element.width = this.contentWidth();
+        const makeDimension = (field) => ({
+            field,
+            interval: DATE_TYPES.includes(this.fieldTypes[field]) ? "month" : null,
+            direction: "asc",
+        });
+        if (element.type === "chart") {
+            Object.assign(element, {
+                kind: "bar",
+                category: { ...makeDimension(dateField || category), sort: null, limit: null, others: false },
+                series: null,
+                value,
+                title: "",
+                stacked: false,
+                legend: true,
+                show_values: false,
+                chart_color: "#257DE0",
+                format: {},
+                height: CHART_HEIGHT,
+            });
+        } else {
+            Object.assign(element, {
+                rows: [{ ...makeDimension(category), label: this.getFieldLabel(category) }],
+                column: dateField ? makeDimension(dateField) : null,
+                values: [{ ...value, format: {}, label: this.getValueLabel(value) }],
+                row_totals: true,
+                column_totals: true,
+                label_width: null,
+                column_width: null,
+                header_background: "#E8F1F2",
+                height: 4 * DEFAULT_HEIGHT,
+            });
+            Object.assign(element.style, { border_width: 0.5, border_color: "#D0D5DB" });
+        }
+    }
+
+    getFieldLabel(field) {
+        return (this.fieldLabels[field] || field).split(" › ").at(-1);
+    }
+
+    getValueLabel({ field, operation }) {
+        return operation === "sum" ? this.getFieldLabel(field) : `${OPERATIONS[operation]}: ${this.getFieldLabel(field)}`;
     }
 
     /** A field dropped in the details gets its title in the page header. */
@@ -622,6 +734,9 @@ export class ReportDesign {
         const { section: origin, element } = this.find(elementId);
         const target = this.getSection(sectionKey);
         const others = this.selectedElements().filter(({ id }) => id !== elementId);
+        if (!this.canSummarize(target) && [element, ...others].some(({ type }) => PIVOT_TYPES.includes(type))) {
+            return;
+        }
         const followers = origin === target ? this.getColumns([element, ...others]) : [];
         const { x, y } = element;
         this.placeElement(element, target, position, [element, ...others, ...followers]);
@@ -892,8 +1007,11 @@ export class ReportDesign {
         const ids = [];
         let sectionKey;
         for (const copied of this.clipboard) {
-            const section = target || this.getSection(copied.sectionKey) || this.getSection("detail");
             const element = { ...JSON.parse(copied.element), id: this.generateId() };
+            let section = target || this.getSection(copied.sectionKey) || this.getSection("detail");
+            if (PIVOT_TYPES.includes(element.type) && !this.canSummarize(section)) {
+                section = this.getSection("report_footer");
+            }
             sectionKey = getSectionKey(section);
             if (sectionKey === copied.sectionKey) {
                 // Do not hide the original
@@ -925,7 +1043,7 @@ export class ReportDesign {
         if (element.special === "group_name" && !section.group) {
             element.special = "report_name";
         }
-        if (element.type === "text" && !section.group) {
+        if (["text", "barcode"].includes(element.type) && !section.group) {
             element.text = element.text.replaceAll("{:group_name}", "{:report_name}");
         }
         if (["page_header", "page_footer"].includes(section.type)) {

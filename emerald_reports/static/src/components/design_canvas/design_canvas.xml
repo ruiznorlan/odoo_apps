@@ -27,6 +27,10 @@
                          t-on-keydown="(ev) => this.onElementKeydown(ev, section, element)">
                         <img t-if="element.type === 'image' and this.getImageUrl(element)" t-att-src="this.getImageUrl(element)" alt=""
                              t-attf-style="object-position: {{ element.style.align }}"/>
+                        <div t-elif="this.getElementIcon(element)" class="o_emerald_reports_sketch d-flex flex-column align-items-center justify-content-center h-100 overflow-hidden">
+                            <i class="oi" t-att-data-icon="this.getElementIcon(element)" role="img" aria-hidden="true"/>
+                            <span class="o_emerald_reports_element_text w-100 text-center" t-out="this.getElementLabel(element)"/>
+                        </div>
                         <div t-else="" class="o_emerald_reports_element_text" t-out="this.getElementLabel(element)"/>
                         <div t-if="this.design.selectedElement() === element" class="o_emerald_reports_handle o_emerald_reports_handle_element"/>
                     </div>

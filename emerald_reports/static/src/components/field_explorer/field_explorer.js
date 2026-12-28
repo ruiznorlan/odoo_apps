@@ -39,6 +39,9 @@ export class FieldExplorer extends Component {
         { kind: "line", label: _t("Line"), icon: "remove" },
         { kind: "box", label: _t("Box"), icon: "square" },
         { kind: "image", label: _t("Image"), icon: "image" },
+        { kind: "barcode", label: _t("Barcode"), icon: "barcode" },
+        { kind: "chart", label: _t("Chart"), icon: "bar_chart" },
+        { kind: "crosstab", label: _t("Cross-tab"), icon: "table_chart" },
     ];
     specials = Object.entries(SPECIAL_FIELDS).map(([name, { label }]) => ({
         kind: "special",
@@ -53,6 +56,7 @@ export class FieldExplorer extends Component {
         this.notification = useService("notification");
         onWillStart(async () => {
             this.state.fields = await this.loadFields(this.props.resModel);
+            this.props.design.availableFields = this.state.fields;
         });
     }
 

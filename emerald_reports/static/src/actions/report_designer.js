@@ -15,7 +15,7 @@ import { FieldExplorer } from "../components/field_explorer/field_explorer";
 import { PropertyPanel } from "../components/property_panel/property_panel";
 import { ReportPreview } from "../components/report_preview/report_preview";
 import { useResizeHandle } from "../core/draggable";
-import { isField, ReportDesign } from "../core/report_design";
+import { getPivotFields, isField, ReportDesign } from "../core/report_design";
 import { PIXELS_PER_POINT, POINTS_PER_CM, snap } from "../core/units";
 
 const ARROW_MOVES = {
@@ -129,7 +129,7 @@ export class ReportDesigner extends Component {
             ...definition.data.rules.map(({ field }) => field),
             ...definition.running_totals.map(({ field }) => field),
             ...definition.sections.flatMap(({ elements }) =>
-                elements.filter(({ field }) => field).map(({ field }) => field)
+                elements.flatMap((element) => (element.field ? [element.field] : getPivotFields(element)))
             ),
         ];
         await Promise.all(

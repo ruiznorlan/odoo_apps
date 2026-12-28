@@ -8,7 +8,7 @@
             <t t-if="element" t-call="emerald_reports.PropertyPanel.Element"/>
             <t t-elif="elements.length">
                 <h3 class="h5 mb-3"><t t-out="elements.length"/> selected objects</h3>
-                <t t-call="emerald_reports.PropertyPanel.Style" element="elements.at(-1)" hasText="true" hasAlignment="true" hasColor="true" hasBorder="true"/>
+                <t t-call="emerald_reports.PropertyPanel.Style" element="elements.at(-1)" hasText="true" hasFontStyle="true" hasBackground="true" hasAlignment="true" hasColor="true" hasBorder="true"/>
             </t>
             <t t-elif="section">
                 <h3 class="h5" t-out="this.design.getSectionLabel(section)"/>
@@ -40,8 +40,17 @@
 
     <t t-name="emerald_reports.PropertyPanel.Element">
         <h3 class="h5 text-truncate" t-out="this.getElementTitle(element)" t-att-title="element.field"/>
-        <div t-if="element.type === 'text'" class="o_emerald_reports_text mb-3">
-            <label class="d-block small text-muted">Text
+        <PivotPanel t-if="this.pivotTypes.includes(element.type)" t-key="element.id" design="this.design" resModel="this.props.resModel" columns="this.props.columns" element="element"/>
+        <label t-if="element.type === 'barcode'" class="d-block small text-muted mb-2">Type of code
+            <select class="form-select form-select-sm" name="symbology" t-on-change="(ev) => element.symbology = ev.target.value">
+                <option t-foreach="this.symbologies" t-as="symbology" t-key="symbology[0]" t-att-value="symbology[0]" t-att-selected="element.symbology === symbology[0]" t-out="symbology[1]"/>
+            </select>
+        </label>
+        <label t-if="element.type === 'barcode' and element.symbology !== 'qr'" class="d-flex align-items-center gap-2 small mb-2">
+            <input type="checkbox" class="form-check-input m-0" name="show_text" t-att-checked="element.show_text" t-on-change="(ev) => element.show_text = ev.target.checked"/>Show the value below the bars
+        </label>
+        <div t-if="['text', 'barcode'].includes(element.type)" class="o_emerald_reports_text mb-3">
+            <label class="d-block small text-muted"><t t-if="element.type === 'text'">Text</t><t t-else="">Content</t>
                 <textarea class="form-control form-control-sm" name="text" rows="3" maxlength="5000" t-att-value="element.text"
                           t-on-input="(ev) => element.text = ev.target.value"/>
             </label>
@@ -111,7 +120,7 @@
         </div>
         <t t-call="emerald_reports.PropertyPanel.Format" element="element" kind="this.design.getFormatKind(element)"/>
         <t t-call="emerald_reports.PropertyPanel.Style" element="element" hasText="!['line', 'box', 'image'].includes(element.type)"
-           hasAlignment="!['line', 'box'].includes(element.type)" hasColor="!['box', 'image'].includes(element.type)" hasBorder="element.type !== 'line'"/>
+           hasAlignment="!['line', 'box', 'barcode', 'crosstab'].includes(element.type)" hasFontStyle="!this.pivotTypes.includes(element.type)" hasColor="!['box', 'image'].includes(element.type)" hasBorder="element.type !== 'line'" hasBackground="element.type !== 'crosstab'"/>
         <t t-call="emerald_reports.PropertyPanel.Conditions" item="element" canHighlight="this.canHighlight(element)"/>
     </t>
 
@@ -139,7 +148,7 @@
             </label>
         </t>
         <div t-if="hasAlignment" class="d-flex gap-2 mb-3">
-                <div t-if="hasText" class="btn-group btn-group-sm" role="group" aria-label="Font style">
+                <div t-if="hasText and hasFontStyle" class="btn-group btn-group-sm" role="group" aria-label="Font style">
                     <button t-foreach="this.fontStyles" t-as="fontStyle" t-key="fontStyle[0]" class="btn btn-secondary" t-att-name="fontStyle[0]"
                             t-att-class="{ active: element.style[fontStyle[0]] }" t-att-title="fontStyle[1]"
                             t-att-aria-pressed="element.style[fontStyle[0]] ? 'true' : 'false'"
@@ -162,8 +171,8 @@
                    t-on-input="(ev) => this.design.setStyle({ color: ev.target.value })"/>
         </label>
         <t t-if="hasBorder">
-            <div class="small text-muted">Background</div>
-            <div class="d-flex gap-2 mb-3">
+            <div t-if="hasBackground" class="small text-muted">Background</div>
+            <div t-if="hasBackground" class="d-flex gap-2 mb-3">
                 <input type="color" class="form-control form-control-sm form-control-color" name="element_background" t-att-aria-label="this.backgroundLabel"
                        t-att-value="(element.style.background or '#FFFFFF').toLowerCase()" t-on-input="(ev) => this.design.setStyle({ background: ev.target.value })"/>
                 <button t-if="element.style.background" class="btn btn-sm btn-secondary" t-on-click="() => this.design.setStyle({ background: null })">No color</button>

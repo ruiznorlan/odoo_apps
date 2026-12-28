@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.PivotPanel">
+        <div class="o_emerald_reports_pivot mb-3">
+            <t t-if="this.element.type === 'chart'">
+                <label class="d-block small text-muted mb-2">Type of chart
+                    <select class="form-select form-select-sm" name="chart_kind" t-on-change="(ev) => this.element.kind = ev.target.value">
+                        <option t-foreach="this.chartKinds" t-as="kind" t-key="kind[0]" t-att-value="kind[0]" t-att-selected="this.element.kind === kind[0]" t-out="kind[1]"/>
+                    </select>
+                </label>
+                <label class="d-block small text-muted mb-2">Title
+                    <input type="text" class="form-control form-control-sm" name="chart_title" maxlength="200" t-att-value="this.element.title" t-on-change="(ev) => this.element.title = ev.target.value"/>
+                </label>
+                <div class="small text-muted">Categories</div>
+                <div class="d-flex gap-1 mb-2">
+                    <FieldButton t-props="this.fieldProps" name="'chart_category'" field="this.element.category.field" onSelect="(field) => this.setDimension(this.element.category, field)"/>
+                    <t t-call="emerald_reports.PivotPanel.Interval" dimension="this.element.category" name="'category'"/>
+                </div>
+                <div class="small text-muted">Value</div>
+                <t t-call="emerald_reports.PivotPanel.Value" value="this.element.value" name="'chart_value'"/>
+                <t t-if="this.element.kind !== 'pie'">
+                    <div class="small text-muted">Series, one color for each</div>
+                    <div class="d-flex gap-1 mb-2">
+                        <FieldButton t-props="this.fieldProps" name="'chart_series'" field="this.element.series?.field" onSelect="(field) => this.onSeriesSelect(field)"/>
+                        <t t-if="this.element.series">
+                            <t t-call="emerald_reports.PivotPanel.Interval" dimension="this.element.series" name="'series'"/>
+                            <button class="btn btn-sm btn-link p-0" name="remove_series" title="Remove" aria-label="Remove" t-on-click="() => this.element.series = null"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                        </t>
+                    </div>
+                </t>
+                <label class="d-block small text-muted mb-2">Order
+                    <select class="form-select form-select-sm" name="chart_sort" t-on-change="(ev) => this.onSortChange(ev)">
+                        <option value="name asc" t-att-selected="!this.element.category.sort and this.element.category.direction === 'asc'">By category</option>
+                        <option value="name desc" t-att-selected="!this.element.category.sort and this.element.category.direction === 'desc'">By category, reversed</option>
+                        <option value="value desc" t-att-selected="this.element.category.sort and this.element.category.direction === 'desc'">Largest first</option>
+                        <option value="value asc" t-att-selected="this.element.category.sort and this.element.category.direction === 'asc'">Smallest first</option>
+                    </select>
+                </label>
+                <label class="d-flex align-items-center gap-2 small mb-2">Only the first
+                    <input type="number" class="o_emerald_reports_limit form-control form-control-sm" name="chart_limit" min="1" max="200" placeholder="All" t-att-value="this.element.category.limit ?? ''" t-on-change="(ev) => this.onLimitChange(ev)"/>
+                </label>
+                <label t-if="this.element.category.limit" class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" class="form-check-input m-0" name="chart_others" t-att-checked="this.element.category.others" t-on-change="(ev) => this.element.category.others = ev.target.checked"/>The rest together, as “Others”
+                </label>
+                <label t-if="this.element.series and this.element.kind !== 'pie' and this.element.kind !== 'line'" class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" class="form-check-input m-0" name="chart_stacked" t-att-checked="this.element.stacked" t-on-change="(ev) => this.element.stacked = ev.target.checked"/>Stacked
+                </label>
+                <label class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" class="form-check-input m-0" name="chart_legend" t-att-checked="this.element.legend" t-on-change="(ev) => this.element.legend = ev.target.checked"/>Legend
+                </label>
+                <label class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" class="form-check-input m-0" name="chart_values" t-att-checked="this.element.show_values" t-on-change="(ev) => this.element.show_values = ev.target.checked"/>Values, where they fit
+                </label>
+                <label t-if="!this.element.series and this.element.kind !== 'pie'" class="d-block small text-muted mb-2">Color of the chart
+                    <input type="color" class="form-control form-control-sm form-control-color" name="chart_color" t-att-value="this.element.chart_color.toLowerCase()" t-on-input="(ev) => this.element.chart_color = ev.target.value"/>
+                </label>
+            </t>
+            <t t-else="">
+                <div class="small text-muted">Rows</div>
+                <div t-foreach="this.element.rows" t-as="row" t-key="row_index" class="mb-2">
+                    <div class="d-flex gap-1">
+                        <FieldButton t-props="this.fieldProps" name="'crosstab_row'" field="row.field" onSelect="(field) => this.setDimension(row, field)"/>
+                        <t t-call="emerald_reports.PivotPanel.Interval" dimension="row" name="'row'"/>
+                        <button t-if="row_index" class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.element.rows.splice(row_index, 1)"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                    </div>
+                    <t t-call="emerald_reports.PivotPanel.Label" item="row"/>
+                </div>
+                <button t-if="this.element.rows.length &lt; this.maxRows" class="btn btn-sm btn-secondary w-100 mb-2" name="add_row" t-on-click="() => this.onAddRow()">Add a level of rows</button>
+                <div class="small text-muted">Columns</div>
+                <div class="d-flex gap-1 mb-2">
+                    <FieldButton t-props="this.fieldProps" name="'crosstab_column'" field="this.element.column?.field" onSelect="(field) => this.onColumnSelect(field)"/>
+                    <t t-if="this.element.column">
+                        <t t-call="emerald_reports.PivotPanel.Interval" dimension="this.element.column" name="'column'"/>
+                        <button class="btn btn-sm btn-link p-0" name="remove_column" title="Remove" aria-label="Remove" t-on-click="() => this.element.column = null"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                    </t>
+                </div>
+                <div class="small text-muted">Values</div>
+                <div t-foreach="this.element.values" t-as="value" t-key="value_index" class="mb-2">
+                    <t t-call="emerald_reports.PivotPanel.Value" value="value" name="'crosstab_value'"/>
+                    <div class="d-flex gap-1">
+                        <t t-call="emerald_reports.PivotPanel.Label" item="value"/>
+                        <button t-if="this.element.values.length > 1" class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.element.values.splice(value_index, 1)"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                    </div>
+                </div>
+                <button t-if="this.element.values.length &lt; this.maxValues" class="btn btn-sm btn-secondary w-100 mb-2" name="add_value" t-on-click="() => this.onAddValue()">Add a value</button>
+                <label class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" class="form-check-input m-0" name="column_totals" t-att-checked="this.element.column_totals" t-on-change="(ev) => this.element.column_totals = ev.target.checked"/>Rows with the totals
+                </label>
+                <label t-if="this.element.column" class="d-flex align-items-center gap-2 small mb-2">
+                    <input type="checkbox" class="form-check-input m-0" name="row_totals" t-att-checked="this.element.row_totals" t-on-change="(ev) => this.element.row_totals = ev.target.checked"/>Column with the totals
+                </label>
+                <div class="o_emerald_reports_grid mb-2">
+                    <label t-foreach="this.widths" t-as="width" t-key="width[0]" class="small text-muted"><t t-out="width[1]"/>
+                        <input type="number" class="form-control form-control-sm" t-att-name="width[0]" step="0.1" min="0.5" placeholder="Automatic"
+                               t-att-value="this.element[width[0]] ? this.toCm(this.element[width[0]]) : ''" t-on-change="(ev) => this.onWidthChange(ev, width[0])"/>
+                    </label>
+                </div>
+                <div class="small text-muted">Background of the header</div>
+                <div class="d-flex gap-2 mb-2">
+                    <input type="color" class="form-control form-control-sm form-control-color" name="header_background" aria-label="Background of the header"
+                           t-att-value="(this.element.header_background or '#FFFFFF').toLowerCase()" t-on-input="(ev) => this.element.header_background = ev.target.value"/>
+                    <button t-if="this.element.header_background" class="btn btn-sm btn-secondary" t-on-click="() => this.element.header_background = null">No color</button>
+                </div>
+            </t>
+        </div>
+    </t>
+
+    <t t-name="emerald_reports.PivotPanel.Interval">
+        <select t-if="this.isDate(dimension)" class="o_emerald_reports_interval_select form-select form-select-sm" t-attf-name="{{ name }}_interval" aria-label="Group the dates by" t-on-change="(ev) => dimension.interval = ev.target.value or null">
+            <option value="" t-att-selected="!dimension.interval">Exact date</option>
+            <option t-foreach="this.intervals" t-as="interval" t-key="interval[0]" t-att-value="interval[0]" t-att-selected="dimension.interval === interval[0]" t-out="interval[1]"/>
+        </select>
+    </t>
+
+    <t t-name="emerald_reports.PivotPanel.Label">
+        <input type="text" class="form-control form-control-sm mt-1" name="pivot_label" maxlength="200" placeholder="Title" aria-label="Title" t-att-value="item.label" t-on-change="(ev) => item.label = ev.target.value"/>
+    </t>
+
+    <t t-name="emerald_reports.PivotPanel.Value">
+        <div class="d-flex gap-1 mb-1">
+            <FieldButton t-props="this.fieldProps" name="name" field="value.field" onSelect="(field) => this.setValue(value, field)"/>
+        </div>
+        <div class="d-flex gap-1 mb-1">
+            <select class="form-select form-select-sm" t-attf-name="{{ name }}_operation" aria-label="Operation" t-on-change="(ev) => this.onOperationChange(ev, value)">
+                <option t-foreach="this.getOperations(value)" t-as="operation" t-key="operation[0]" t-att-value="operation[0]" t-att-selected="value.operation === operation[0]" t-out="operation[1]"/>
+            </select>
+            <t t-set="formatted" t-value="this.element.type === 'chart' ? this.element : value"/>
+            <select class="form-select form-select-sm" t-attf-name="{{ name }}_decimals" aria-label="Decimals" title="Decimals" t-on-change="(ev) => this.setDecimals(formatted, ev.target.value)">
+                <option value="" t-att-selected="formatted.format.decimals === undefined">Decimals</option>
+                <option t-foreach="this.decimals" t-as="count" t-key="count" t-att-value="count" t-att-selected="formatted.format.decimals === count" t-out="count"/>
+            </select>
+        </div>
+    </t>
+</templates>
