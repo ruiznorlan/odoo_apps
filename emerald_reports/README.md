@@ -25,9 +25,12 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - Con el módulo `emerald_reports_account`, reportes como plantilla de factura de un diario o un cliente.
 - Vista previa inmediata con datos reales, sin guardar.
 - PDF idéntico a la vista previa.
+- Exportación a Excel, CSV, Word y página web.
+- Árbol de grupos, búsqueda en todas las páginas y acceso a los registros de cada total.
+- Con el módulo `emerald_reports_mail`, envíos programados por correo y generación en segundo plano.
 - Cada persona ve solo los datos que ya puede leer en Odoo.
 
-Todavía no hay gráficos ni exportación a Excel: están en la [hoja de ruta](#hoja-de-ruta).
+Todavía no hay gráficos ni tablas cruzadas: están en la [hoja de ruta](#hoja-de-ruta).
 
 ## Instalación
 
@@ -55,7 +58,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 | 3 | Reportes a partir de consultas SQL de solo lectura y plantillas de factura | Hecho en 1.3.0 |
 | 4 | Fórmulas y formato condicional | Hecho en 1.4.0 |
 | 5 | Parámetros, mejores N, porcentajes, jerarquías y acumulados | Hecho en 1.5.0 |
-| 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Pendiente |
+| 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Hecho en 1.6.0 |
 | 7 | Tablas cruzadas, gráficos y códigos de barras | Pendiente |
 | 8 | Subreportes, alertas, asistentes y plantillas | Pendiente |
 | 9 | Accesibilidad, rendimiento y traducciones | Pendiente |

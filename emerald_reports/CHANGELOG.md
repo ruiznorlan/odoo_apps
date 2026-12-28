@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.6.0] - 2026-12-28
+
+Visor y distribución.
+
+### Añadido
+
+- Exportar a Excel con el diseño o solo los datos, CSV, Word y página web. Los números y las fechas se escriben como tales.
+- Árbol de grupos en el visor, con la página de cada uno.
+- Búsqueda en todo el reporte, sin distinguir mayúsculas ni tildes.
+- Ver el detalle: un total abre los registros que suma, y una línea, el suyo.
+- Módulo `emerald_reports_mail`: envíos programados y generación en segundo plano.
+
 ## [1.5.0] - 2026-12-28
 
 Parámetros y análisis.

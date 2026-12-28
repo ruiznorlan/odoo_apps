@@ -25,6 +25,15 @@ La vista previa compone solo la página pedida. El PDF lee los registros en lote
 - Las condiciones de una sección se evalúan en la primera pasada, porque pueden cambiar la paginación. Las de un objeto, también en la segunda.
 - Una función nueva se añade a `FUNCTIONS`, y a `formula_functions.js` para que aparezca en el editor.
 
+### Exportación
+
+- `ReportRun.iter_sections()` entrega cada sección impresa sin paginar, y `get_content()` el texto y el valor real de cada objeto. El PDF usa la misma función, así que los importes coinciden.
+- `engine/rows.py` convierte las secciones en filas de una cuadrícula (`Grid`), con columnas deducidas de la posición de los objetos, o en una fila por registro (`Table`).
+- `spreadsheet.py` (XlsxWriter y CSV), `docx.py` (XML directo) y `html.py` solo escriben. Un formato nuevo se añade a `EXPORT_FORMATS`.
+- Un texto nunca se escribe como fórmula. En CSV, los que lo parecen llevan delante un apóstrofo.
+- Otros módulos añaden opciones al menú con el registro `emerald_reports.export_actions`.
+- `find_text` compone todas las páginas; `get_page(with_groups=True)` añade el árbol de grupos.
+
 ### Parámetros y análisis
 
 - `engine/parameters.py` convierte y comprueba los valores que envía el navegador (`ParameterSet`). Busca los registros con los permisos del usuario, de modo que nadie obtiene el nombre de uno que no puede leer.

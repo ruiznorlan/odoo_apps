@@ -177,6 +177,32 @@ Quien solo consulta reportes usa el botón **Ver** de la lista.
 
 ![Visor](../static/description/img/05_visor.png)
 
+### Recorrer el reporte
+
+- **Grupos** muestra a la izquierda los grupos y su página. Pulse uno para ir a él.
+- **Buscar en el reporte** recorre todas las páginas. Pulse Entrar para ir al siguiente y Mayús+Entrar para volver al anterior. No distingue mayúsculas ni tildes.
+- Pulse un total para abrir los registros que suma, o un campo del detalle para abrir su registro. No está disponible en los reportes SQL.
+
+### Exportar
+
+![Menú Exportar](../static/description/img/16_visor_exportar.png)
+
+| Formato | Contenido |
+|---|---|
+| Excel, con el diseño | Las secciones del reporte, con sus grupos, subtotales y colores. Los grupos se pueden plegar |
+| Excel, solo datos | Una fila por registro, con sus grupos y los campos del detalle |
+| CSV, solo datos | Lo mismo, con punto decimal y fechas como `2026-01-31` |
+| Word | Una tabla que se puede modificar |
+| Página web (HTML) | Las páginas, en un solo archivo |
+
+- En Excel, los importes son números con su moneda y las fechas son fechas.
+- En los formatos de solo datos, cada importe lleva al lado una columna con su moneda. Los títulos son los que haya escrito sobre cada columna.
+- Excel y Word no incluyen imágenes ni el pie de página. Word numera las páginas.
+
+### Envíos programados y segundo plano
+
+Con el módulo `emerald_reports_mail`, que se instala solo si usa Correo, el menú **Exportar** también permite programar un envío o generar un reporte grande sin esperar. Consulte [su guía](../../emerald_reports_mail/README.md).
+
 ## Imprimir desde otras aplicaciones
 
 ![Menú Imprimir](../static/description/img/09_menu_imprimir.png)
