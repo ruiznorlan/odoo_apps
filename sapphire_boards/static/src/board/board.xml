@@ -2,14 +2,24 @@
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Board">
         <t t-set="board" t-value="this.state.board"/>
-        <div class="o_action o_sapphire_board d-flex flex-column h-100" t-att-class="{ o_sapphire_dark: this.state.isDark, o_sapphire_editing: this.state.isEditing, o_sapphire_arranging: this.canArrange() }">
-            <ControlPanel/>
+        <div class="o_action o_sapphire_board d-flex flex-column h-100" t-ref="this.rootRef" t-att-class="{ o_sapphire_dark: this.isDark(), o_sapphire_printing: this.state.isPrinting, o_sapphire_editing: this.state.isEditing, o_sapphire_arranging: this.canArrange() }">
+            <ControlPanel t-if="!this.props.tvBoard"/>
             <div class="o_sapphire_bar">
                 <input t-if="this.state.isEditing" type="text" class="o_sapphire_title o_sapphire_input" aria-label="Name of the board" t-att-value="board.name" t-on-change="(ev) => this.rename(ev)"/>
                 <h1 t-else="" class="o_sapphire_title" t-out="board.name"/>
+                <span t-if="this.props.tvBoard or this.state.isPrinting" class="o_sapphire_note o_sapphire_summary" t-out="this.summary()"/>
+                <t t-if="!this.props.tvBoard">
                 <button type="button" class="o_sapphire_button o_sapphire_toggle_dark" t-att-aria-pressed="this.state.isDark ? 'true' : 'false'" t-on-click="() => this.toggleDark()">
                     <t t-if="this.state.isDark">Light</t><t t-else="">Dark</t>
                 </button>
+                <Dropdown t-if="board.pieces.length" position="'bottom-end'">
+                    <button type="button" class="o_sapphire_button o_sapphire_menu">More</button>
+                    <t t-set-slot="content">
+                        <DropdownItem class="'o_sapphire_menu_tv'" onSelected="() => this.showOnTv()">Show on a television</DropdownItem>
+                        <DropdownItem class="'o_sapphire_menu_pdf'" onSelected="() => this.print()">Print or save as PDF</DropdownItem>
+                        <DropdownItem class="'o_sapphire_menu_export'" onSelected="() => this.exportBoard()">Export the board to a file</DropdownItem>
+                    </t>
+                </Dropdown>
                 <button t-if="board.can_share" type="button" class="o_sapphire_button o_sapphire_share" t-on-click="() => this.share()">Share</button>
                 <button t-if="this.canArrange() and board.pieces.length" type="button" class="o_sapphire_button o_sapphire_tidy" title="Move the pieces up to fill the gaps" t-on-click="() => this.tidyUp()">Tidy up</button>
                 <t t-if="board.can_edit">
@@ -18,10 +28,11 @@
                     </button>
                     <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_add" t-on-click="() => this.openPanel({})">Add piece</button>
                 </t>
+                </t>
             </div>
-            <FilterBar t-if="board.pieces.length" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes"
+            <FilterBar t-if="board.pieces.length and !this.props.tvBoard" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes" boardPeriod="board.period"
                        onPeriod="(period) => this.changeChoices({ period })" onValues="(filter, values) => this.changeValues(filter, values)" onRemoveClick="(pieceId) => this.removeClick(pieceId)"
-                       onChangeFilters="(...args) => this.changeFilters(...args)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)"/>
+                       onChangeFilters="(...args) => this.changeFilters(...args)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)" onChangeBoardPeriod="(period) => this.changeBoardPeriod(period)"/>
             <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size.</div>
             <div class="o_sapphire_work">
                 <div class="o_sapphire_scroll">
@@ -37,7 +48,7 @@
                             <div class="grid-stack-item-content">
                                 <t t-set="request" t-value="this.getPieceQuery(piece)"/>
                                 <Piece piece="piece" query="request.key" filterLabels="request.labels" version="this.state.version" selected="this.getSelected(piece)"
-                                       colors="this.colors()" isEditing="this.state.isEditing" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onModify="this.modify" onRemove="this.remove"/>
+                                       colors="this.colors()" isEditing="this.state.isEditing" mustLoad="this.state.isPrinting" canExport="board.can_export" onExportExcel="this.exportExcel" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onModify="this.modify" onRemove="this.remove"/>
                             </div>
                         </div>
                     </div>

@@ -18,6 +18,21 @@
                         <small t-if="board.owner_id[0] !== this.userId" class="text-muted" t-out="board.owner_id[1]"/>
                     </button>
                 </div>
+                <section t-if="this.state.templates.length" class="mt-4">
+                    <h2 class="fs-5">Start with a template</h2>
+                    <div class="o_sapphire_home_boards">
+                        <button t-foreach="this.state.templates" t-as="template" t-key="template.id" type="button" class="o_sapphire_home_board o_sapphire_home_template" t-att-data-id="template.id"
+                                t-att-disabled="this.state.isCreating" t-on-click="() => this.createFromTemplate(template)">
+                            <strong t-out="template.name"/>
+                            <small class="text-muted" t-out="template.description"/>
+                        </button>
+                    </div>
+                </section>
+                <p class="mt-4 text-muted">
+                    Do you have the file of a board?
+                    <button type="button" class="btn btn-link p-0 align-baseline o_sapphire_import" t-att-disabled="this.state.isCreating" t-on-click="() => this.fileRef().click()">Import it</button>
+                    <input type="file" class="d-none" accept=".json,application/json" t-ref="this.fileRef" t-on-change="(ev) => this.readFile(ev)"/>
+                </p>
             </div>
         </div>
     </t>

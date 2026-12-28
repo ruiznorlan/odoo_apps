@@ -20,13 +20,17 @@ export class FilterBar extends Component {
         canClick: t.boolean(),
         candidates: t.array(),
         refreshMinutes: t.number(),
+        boardPeriod: t.string(),
         onPeriod: t.function(),
         onValues: t.function(),
         onRemoveClick: t.function(),
         onChangeFilters: t.function(),
         onChangeRefresh: t.function(),
+        onChangeBoardPeriod: t.function(),
     });
     periods = PERIODS;
+    // Other dates are only for who chooses them
+    boardPeriods = Object.keys(PERIODS).filter((id) => id !== "custom");
 
     refreshOptions() {
         const { refreshMinutes } = this.props;

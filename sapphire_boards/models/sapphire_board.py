@@ -44,6 +44,14 @@ class SapphireBoard(models.Model):
     piece_ids = fields.One2many('sapphire.piece', 'board_id', string="Pieces", copy=True)
 
     filters = fields.Json(help="What can be filtered in the whole board: a list with the model and the field of each one.")
+    period = fields.Selection(
+        [
+            ('all', "All dates"), ('day', "Today"), ('week', "This week"), ('month', "This month"), ('quarter', "This quarter"),
+            ('year', "This year"), ('last_30_days', "Last 30 days"), ('last_month', "Last month"),
+            ('last_quarter', "Last quarter"), ('last_year', "Last year"),
+        ],
+        string="Opens with", required=True, default='all', help="The period of the board until who looks at it chooses another one.",
+    )
     refresh_minutes = fields.Integer(string="Update every (minutes)", help="0 to update only when the board is opened.")
 
     _refresh_minutes = models.Constraint(
@@ -91,6 +99,8 @@ class SapphireBoard(models.Model):
             'pieces': [piece._get_client_values() for piece in self.piece_ids],
             'filters': self._describe_filters(self.filters or []),
             'refresh_minutes': self.refresh_minutes,
+            'period': self.period,
+            'can_export': self.env.user.has_group('base.group_allow_export'),
         }
 
     @api.readonly

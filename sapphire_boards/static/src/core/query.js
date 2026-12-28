@@ -35,19 +35,23 @@ function read(storage, boardId) {
 /**
  * What a person chose the last time: the period and the filters stay in the browser, and the clicks on the charts only
  * until it is closed.
+ *
+ * @param {string} boardPeriod the one that the board opens with. It is used until another one is chosen
  */
-export function readChoices(boardId) {
+export function readChoices(boardId, boardPeriod) {
     const { period, values } = read(localStorage, boardId);
     const { clicks } = read(sessionStorage, boardId);
     return {
-        period: period?.id in PERIODS ? period : { id: "all" },
+        period: period?.id in PERIODS ? period : { id: boardPeriod },
         values: values && typeof values === "object" ? values : {},
         clicks: Array.isArray(clicks) ? clicks : [],
     };
 }
 
-export function saveChoices(boardId, { period, values, clicks }) {
-    localStorage.setItem(getStorageKey(boardId), JSON.stringify({ period, values }));
+export function saveChoices(boardId, { period, values, clicks }, boardPeriod) {
+    // Who did not choose follows the period of the board, also when it changes
+    const chosen = period.id === boardPeriod ? undefined : period;
+    localStorage.setItem(getStorageKey(boardId), JSON.stringify({ period: chosen, values }));
     sessionStorage.setItem(getStorageKey(boardId), JSON.stringify({ clicks }));
 }
 

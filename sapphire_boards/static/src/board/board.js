@@ -10,12 +10,15 @@ import {
     onWillUnmount,
     proxy,
     signal,
+    t,
     useOnChange,
     useProps,
 } from "@odoo/owl";
 import { loadBundle } from "@web/core/assets";
 import { Domain } from "@web/core/domain";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { Mutex } from "@web/core/utils/concurrency";
@@ -23,17 +26,24 @@ import { useService } from "@web/core/utils/hooks";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
-import { getFilterKey, getQuery, readChoices, saveChoices } from "../core/query";
+import { saveBoard, saveExcel } from "../core/files";
+import { getFilterKey, getQuery, PERIODS, readChoices, saveChoices } from "../core/query";
 import { RequestQueue } from "../core/request_queue";
 import { getColors, readDarkMode, saveDarkMode } from "../core/theme";
+import { NotesDialog } from "../home/import_dialog";
 import { PiecePanel } from "../panel/piece_panel";
 import { Piece } from "../piece/piece";
 import { DATA_FIELDS, isSameGroup, pick, pieceTypes } from "../piece/piece_types";
+import { TvDialog } from "../tv/tv_dialog";
 import { FilterBar } from "./filter_bar";
 
 // Small cells, for the pieces to stay almost where they are dropped. The limit of the columns is also in sapphire.piece
 const COLUMNS = 24;
 const ROW_HEIGHT = 20;
+// On a television, that is seen from far away, smaller rows would not be read: then the board is cut
+const MIN_TV_ROW_HEIGHT = 10;
+const PRINT_WIDTH = 1160;
+const PRINT_TIMEOUT = 60000;
 const SPEC_FIELDS = ["name", "options", "shares_total", ...DATA_FIELDS];
 
 /** The first gap where a new piece fits, from top to bottom and from left to right. */
@@ -51,12 +61,19 @@ export function findPlace(pieces, { w, h }) {
 
 export class Board extends Component {
     static template = "sapphire_boards.Board";
-    static components = { ControlPanel, FilterBar, Piece, PiecePanel };
+    static components = { ControlPanel, Dropdown, DropdownItem, FilterBar, Piece, PiecePanel };
 
-    props = useProps(standardActionServiceProps);
+    props = useProps({
+        ...standardActionServiceProps,
+        // On a television, the board that was already read: only its pieces are shown
+        tvBoard: t.object().optional(),
+    });
+    rootRef = signal.ref();
     gridRef = signal.ref();
-    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null, choices: null, candidates: [], version: 0 });
-    colors = computed(() => getColors(this.state.isDark));
+    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null, choices: null, candidates: [], version: 0, isPrinting: false });
+    // On paper, always on white
+    isDark = computed(() => this.state.isDark && !this.state.isPrinting);
+    colors = computed(() => getColors(this.isDark()));
 
     setup() {
         this.orm = useService("orm");
@@ -64,7 +81,6 @@ export class Board extends Component {
         this.ui = useService("ui");
         this.action = useService("action");
         this.boardId = this.props.action.context.active_id;
-        this.state.choices = readChoices(this.boardId);
         this.queue = new RequestQueue();
         this.saveMutex = new Mutex();
         this.grid = null;
@@ -73,6 +89,11 @@ export class Board extends Component {
         onMounted(() => this.updateGrid());
         onPatched(() => this.updateGrid());
         onWillUnmount(() => this.destroyGrid());
+        if (this.props.tvBoard) {
+            const onResize = () => this.fitToScreen();
+            onMounted(() => window.addEventListener("resize", onResize));
+            onWillUnmount(() => window.removeEventListener("resize", onResize));
+        }
         useOnChange(
             () => [this.canArrange()],
             (canArrange) => this.grid?.setStatic(!canArrange)
@@ -90,6 +111,7 @@ export class Board extends Component {
         this.loadData = (piece) => this.loadPieceData(piece);
         this.select = (piece, data, row) => this.selectRow(piece, data, row);
         this.openRecords = (piece, data) => this.openPieceRecords(piece, data);
+        this.exportExcel = (piece) => this.exportPiece(piece);
         this.modify = (piece) => this.openPanel(piece);
         this.remove = (piece) => this.removePiece(piece);
         this.savePiece = (values) => this.storePiece(values);
@@ -97,7 +119,8 @@ export class Board extends Component {
     }
 
     async loadBoard() {
-        this.state.board = await this.orm.call("sapphire.board", "get_board", [this.boardId]);
+        this.state.board = this.props.tvBoard || (await this.orm.call("sapphire.board", "get_board", [this.boardId]));
+        this.state.choices = readChoices(this.boardId, this.state.board.period);
         this.env.config.setDisplayName(this.state.board.name);
     }
 
@@ -128,7 +151,7 @@ export class Board extends Component {
 
     changeChoices(choices) {
         Object.assign(this.state.choices, choices);
-        saveChoices(this.boardId, this.state.choices);
+        saveChoices(this.boardId, this.state.choices, this.state.board.period);
     }
 
     changeValues(filter, values) {
@@ -178,6 +201,24 @@ export class Board extends Component {
             ],
             domain: Domain.and([data.domain, row ? row.domain : []]).toList({}),
         });
+    }
+
+    /** What the figures are of, where the filters cannot be seen: on paper and on a television. */
+    summary() {
+        const { period, clicks } = this.state.choices;
+        const dates = period.id === "custom" ? [period.start || "...", period.stop || "..."].join(" – ") : PERIODS[period.id].toString();
+        const { labels } = getQuery({ period, values: this.state.choices.values, clicks: [] }, this.state.board.filters);
+        const parts = [dates, ...clicks.map(({ groupLabel, label }) => `${groupLabel}: ${label}`)];
+        if (labels.length) {
+            parts.push(_t("Filtered by %s", labels.join(", ")));
+        }
+        return parts.join(" · ");
+    }
+
+    async changeBoardPeriod(period) {
+        await this.orm.write("sapphire.board", [this.boardId], { period });
+        this.state.board.period = period;
+        this.changeChoices({ period: { id: period } });
     }
 
     // -------------------------------------------------------------------------
@@ -239,6 +280,7 @@ export class Board extends Component {
                 el
             );
             this.grid.on("dragstop resizestop", () => this.saveLayout());
+            this.fitToScreen();
             return;
         }
         for (const item of el.querySelectorAll(":scope > .grid-stack-item")) {
@@ -246,6 +288,18 @@ export class Board extends Component {
                 this.grid.makeWidget(item);
             }
         }
+    }
+
+    /** On a television nobody scrolls: the rows grow or shrink to fill the screen. */
+    fitToScreen() {
+        const scroll = this.gridRef()?.parentElement;
+        if (!this.props.tvBoard || !this.grid || !scroll || this.grid.getColumn() !== COLUMNS) {
+            return;
+        }
+        const { paddingTop, paddingBottom } = getComputedStyle(scroll);
+        const height = scroll.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
+        const rows = Math.max(...this.state.board.pieces.map(({ y, h }) => y + h));
+        this.grid.cellHeight(Math.max(MIN_TV_ROW_HEIGHT, Math.floor((height / rows) * 100) / 100));
     }
 
     destroyGrid() {
@@ -333,6 +387,60 @@ export class Board extends Component {
         if (this.state.isEditing) {
             this.loadCandidates();
         }
+    }
+
+    async exportPiece(piece) {
+        saveExcel(await this.orm.call("sapphire.piece", "get_excel", [piece.id, this.getPieceQuery(piece).query]), piece.name);
+    }
+
+    async exportBoard() {
+        const { data, left_out } = await this.orm.call("sapphire.board", "export_board", [this.boardId]);
+        saveBoard(data, data.name);
+        if (left_out.length) {
+            this.dialog.add(NotesDialog, {
+                title: _t("These pieces are not in the file"),
+                notes: left_out.map((name) => _t("“%s”: only an advanced author can export its SQL or its Python.", name)),
+            });
+        }
+    }
+
+    showOnTv() {
+        this.dialog.add(TvDialog, { boardId: this.boardId });
+    }
+
+    /** The browser makes the PDF, with real text, on one page of the size of the board: no piece is cut in two. */
+    async print() {
+        const style = document.createElement("style");
+        this.state.isEditing = false;
+        this.state.draft = null;
+        this.state.isPrinting = true;
+        document.documentElement.classList.add("o_sapphire_print_page");
+        document.head.append(style);
+        try {
+            await this.waitForPieces();
+            const { height } = this.rootRef().getBoundingClientRect();
+            style.textContent = `
+                @page { size: ${PRINT_WIDTH}px ${Math.ceil(height) + 1}px; margin: 0; }
+                .o_sapphire_print_page { --Sapphire-grid-height: ${this.gridRef()?.offsetHeight || 0}px; }
+            `;
+            // It waits until the dialog is closed
+            window.print();
+        } finally {
+            style.remove();
+            document.documentElement.classList.remove("o_sapphire_print_page");
+            this.state.isPrinting = false;
+        }
+    }
+
+    /** Also those that nobody has seen yet, and once their charts have the size of the page. */
+    async waitForPieces() {
+        const start = Date.now();
+        const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
+        do {
+            await wait(400);
+        } while (this.rootRef()?.querySelector("[aria-busy=true]") && Date.now() - start < PRINT_TIMEOUT);
+        // The animation of the charts
+        await wait(1200);
     }
 
     toggleDark() {

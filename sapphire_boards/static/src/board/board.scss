@@ -10,11 +10,12 @@
 }
 
 .o_sapphire_home,
-.o_sapphire_board {
+.o_sapphire_board,
+.o_sapphire_tv {
     @include o-sapphire-light;
 }
 
-.o_sapphire_board.o_sapphire_dark {
+.o_sapphire_dark {
     --Sapphire-background: #15171c;
     --Sapphire-card: #1f2229;
     --Sapphire-text: #eceff4;
@@ -505,5 +506,124 @@
             flex: 1;
             min-width: 0;
         }
+    }
+}
+
+// Another place for the same board: a whole television
+.o_sapphire_tv {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    cursor: none;
+
+    .o_sapphire_scroll {
+        overflow: hidden;
+        padding-bottom: 11px;
+    }
+
+    .o_sapphire_title {
+        flex: 0 1 auto;
+        font-size: 28px;
+    }
+
+    .o_sapphire_summary {
+        font-size: 18px;
+    }
+
+    // They open what a television does not need
+    .o_sapphire_records,
+    .o_sapphire_save_as {
+        display: none;
+    }
+}
+
+.o_sapphire_tv_controls {
+    position: absolute;
+    top: 12px;
+    right: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--Sapphire-text);
+    opacity: 0;
+    transition: opacity 0.2s;
+
+    // With the keyboard, not after a click
+    &:has(:focus-visible) {
+        opacity: 1;
+    }
+}
+
+.o_sapphire_tv_active {
+    cursor: auto;
+
+    .o_sapphire_tv_controls {
+        opacity: 1;
+    }
+}
+
+.o_sapphire_tv_boards {
+    max-height: 40vh;
+    overflow: auto;
+}
+
+// And one page, as high as the board. Also on the screen while it is prepared, for the charts to take that size
+.o_sapphire_print_page {
+    &,
+    body,
+    .o_action_manager,
+    .o_web_client {
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+    }
+
+    .o_main_navbar,
+    .o-main-components-container,
+    .o_control_panel,
+    .o_sapphire_filters,
+    .o_sapphire_button,
+    .o_sapphire_icon {
+        display: none !important;
+    }
+
+    .o_sapphire_board {
+        width: 1160px;
+        height: auto !important;
+        print-color-adjust: exact;
+    }
+
+    .o_sapphire_work,
+    .o_sapphire_scroll {
+        display: block;
+        overflow: visible;
+    }
+
+    // On paper GridStack puts the pieces one after another: here they stay in their places
+    @media print {
+        .o_sapphire_scroll > .grid-stack {
+            position: relative !important;
+            height: var(--Sapphire-grid-height) !important;
+
+            > .grid-stack-item {
+                position: absolute !important;
+                top: calc(var(--gs-y) * var(--gs-cell-height)) !important;
+                left: calc(var(--gs-x) * var(--gs-column-width)) !important;
+                width: calc(var(--gs-w) * var(--gs-column-width)) !important;
+                height: calc(var(--gs-h) * var(--gs-cell-height)) !important;
+
+                > .grid-stack-item-content {
+                    position: absolute !important;
+                    inset: var(--gs-item-margin-top) var(--gs-item-margin-right) var(--gs-item-margin-bottom) var(--gs-item-margin-left) !important;
+                    margin: 0 !important;
+                    overflow: hidden !important;
+                }
+            }
+        }
+    }
+
+    .o_sapphire_piece {
+        box-shadow: none;
     }
 }

@@ -242,7 +242,7 @@ class SapphirePieceFilter(models.AbstractModel):
     def _find_link(self, Model, field):
         """ Return the field of some data that links to the same as a field of other data, or ``None``.
 
-        The one with the same name, or the only one: among several, choosing would be guessing.
+        The one with the same name, the main one or the only one: among several, choosing would be guessing.
         """
         if Model._name == field.comodel_name:
             return 'id'
@@ -253,7 +253,18 @@ class SapphirePieceFilter(models.AbstractModel):
         ]
         if field.name in links:
             return field.name
+        main_link = self._get_main_links().get(Model._name, {}).get(field.comodel_name)
+        if main_link in links:
+            return main_link
         return links[0] if len(links) == 1 else None
+
+    @api.model
+    def _get_main_links(self):
+        """ Return, by model, the field that is meant when others talk about its customer or its salesperson.
+
+        Other modules add here those of their application, as ``{model: {linked model: field}}``.
+        """
+        return {}
 
     @api.model
     def _has_partner(self, Model):

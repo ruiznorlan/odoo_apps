@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sapphire_boards.Tv">
+        <div class="o_action o_sapphire_tv" t-att-class="{ o_sapphire_dark: this.isDark, o_sapphire_tv_active: this.state.hasControls }" t-on-mousemove="() => this.showControls()">
+            <Board t-key="this.state.board.id + '-' + (this.state.turn || 0)" t-props="this.boardProps()"/>
+            <div class="o_sapphire_tv_controls">
+                <span t-if="this.boards.length > 1" class="o_sapphire_tv_count"><t t-out="this.state.index + 1"/> / <t t-out="this.boards.length"/></span>
+                <t t-if="this.boards.length > 1">
+                    <button type="button" class="o_sapphire_button o_sapphire_tv_previous" t-on-click="() => this.move(-1)">Previous</button>
+                    <button type="button" class="o_sapphire_button o_sapphire_tv_pause" t-on-click="() => this.togglePause()"><t t-if="this.state.isPaused">Continue</t><t t-else="">Pause</t></button>
+                    <button type="button" class="o_sapphire_button o_sapphire_tv_next" t-on-click="() => this.move(1)">Next</button>
+                </t>
+                <button type="button" class="o_sapphire_button o_sapphire_tv_close" t-on-click="() => this.close()">Exit</button>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="sapphire_boards.TvDialog">
+        <Dialog title.translate="Show on a television" size="'md'">
+            <p>The boards fill the screen and take turns. Press Esc to exit.</p>
+            <fieldset>
+                <legend class="fs-6 fw-bold">Boards</legend>
+                <div class="o_sapphire_tv_boards">
+                    <label t-foreach="this.state.boards" t-as="board" t-key="board.id" class="d-flex gap-2 py-1">
+                        <input type="checkbox" t-att-value="board.id" t-att-checked="this.state.chosen.includes(board.id)" t-on-change="(ev) => this.toggle(board.id, ev.target.checked)"/>
+                        <span t-out="board.name"/>
+                    </label>
+                </div>
+            </fieldset>
+            <label t-if="this.state.chosen.length > 1" class="d-block mt-3">Change every
+                <select class="form-select d-inline-block w-auto ms-2" name="seconds" t-on-change="(ev) => { this.state.seconds = Math.round(ev.target.value); }">
+                    <option t-foreach="this.seconds" t-as="seconds" t-key="seconds" t-att-value="seconds" t-att-selected="seconds === this.state.seconds">
+                        <t t-if="seconds &lt; 60"><t t-out="seconds"/> seconds</t><t t-else=""><t t-out="seconds / 60"/> min</t>
+                    </option>
+                </select>
+            </label>
+            <label class="d-flex gap-2 mt-3">
+                <input type="checkbox" name="dark" t-att-checked="this.state.isDark" t-on-change="(ev) => { this.state.isDark = ev.target.checked; }"/> Dark background
+            </label>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary o_sapphire_tv_start" t-att-disabled="!this.state.chosen.length" t-on-click="() => this.start()">Start</button>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
