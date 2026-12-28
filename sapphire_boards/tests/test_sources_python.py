@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from datetime import date
+from unittest.mock import patch
 
 from odoo import Command
 from odoo.exceptions import UserError
@@ -124,6 +125,24 @@ class TestSourcesPython(TransactionCase):
             with self.subTest(code=code), self.assertRaises(UserError):
                 self.source(f"{code}\nresult = []")
 
+    def test_ambiguous_methods_of_the_records(self):
+        """ Some of them open a connection that writes, as the one of iap.account. """
+        calls = []
+        self.startPatcher(patch.object(self.registry['res.partner'], 'get', lambda self, *args: calls.append(args), create=True))
+        for code in (
+            "env['res.partner'].get('a')",
+            "call = env['res.partner'].get\ncall('a')",
+            "list(map(lambda record: record.get('a'), env['res.partner'].search([], limit=1)))",
+            "f\"{env['res.partner'].get('a')}\"",
+            "sapphire_get_attribute = lambda value, name: None\nenv['res.partner'].get('a')",
+            "ſapphire_get_attribute = lambda value, name: None\nenv['res.partner'].get('a')",
+            "sapphire_get_attribute(env['res.partner'], 'env')",
+            "match env['res.partner']:\n    case object(get=call):\n        call('a')",
+        ):
+            with self.subTest(code=code), self.assertRaises(UserError):
+                self.source(f"{code}\nresult = []")._run()
+        self.assertFalse(calls)
+
     def test_fields_and_reading_methods(self):
         """ What a source needs is not refused, also if a method of some model has the same name. """
         source = self.source(
@@ -132,7 +151,7 @@ class TestSourcesPython(TransactionCase):
             "for partner in partners.filtered('color').sorted('name'):\n"
             "    colors.setdefault(partner.color, []).append(partner.ref or partner.name.upper())\n"
             "rows = partners.read(['name'])\n"
-            "colors.update({9: [str(len(rows)), str(partners[0].create_date.year)]})\n"
+            "colors.update({colors.get('no', 9): [str(len(rows)), str(partners[0].create_date.year)]})\n"
             "groups = env['res.partner'].formatted_read_group([('id', 'in', partners.ids)], ['color'], ['__count'])\n"
             "result = [{'color': color, 'names': ', '.join(names), 'groups': len(groups)} for color, names in colors.items()]",
         )
@@ -159,7 +178,7 @@ class TestSourcesPython(TransactionCase):
             f"env['res.partner'].browse({partner.id}).write({{'name': 'Sapphire written'}})",
             f"env['res.partner'].browse({partner.id}).name = 'Sapphire written'",
             f"env['res.partner'].browse({partner.id}).unlink()",
-            # These are not refused when they are saved: the connection only reads
+            # These are not refused when they are saved, but when they run
             f"env['res.partner'].browse({partner.id}).copy()",
             f"env['res.partner'].browse({partner.id}).update({{'name': 'Sapphire written'}})\nenv['res.partner'].search([('name', '=', 'a')])",
         ):

@@ -15,7 +15,7 @@ import logging
 
 import psycopg2
 
-from odoo import api, fields
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import safe_eval
 
@@ -36,9 +36,29 @@ READING_METHODS = {
     'ids', 'mapped', 'read', 'search', 'search_count', 'search_fetch', 'search_read', 'sorted', 'union', 'with_company',
     'with_context',
 }
-# The methods of some model that are also a common field, or a method of the texts, the lists, the dictionaries or the
-# dates. The ones that write fail in a connection that only reads
-HARMLESS_METHODS = {'add', 'barcode', 'copy', 'get', 'month', 'ref', 'remove', 'update', 'year'}
+# The methods of some model that are also a common field, or a method of the lists, the dictionaries or the dates.
+# Whose they are is only known when the code runs: see _get_attribute
+AMBIGUOUS_METHODS = {'add', 'barcode', 'copy', 'get', 'month', 'ref', 'remove', 'update', 'year'}
+
+# The name of _get_attribute in the code
+GETTER = 'sapphire_get_attribute'
+
+
+def _get_attribute(value, name):
+    """ Return an ambiguous attribute, unless it is a method of a record: some open a connection that writes. """
+    if isinstance(value, models.BaseModel) and not isinstance(getattr(type(value), name, None), fields.Field):
+        raise UserError(value.env._("“%s” cannot be used on the records of a source.", name))
+    return getattr(value, name)
+
+
+class _AmbiguousAttributes(ast.NodeTransformer):
+    """ Read the ambiguous attributes with _get_attribute. """
+
+    def visit_Attribute(self, node):
+        self.generic_visit(node)
+        if node.attr not in AMBIGUOUS_METHODS or not isinstance(node.ctx, ast.Load):
+            return node
+        return ast.Call(ast.Name(GETTER, ast.Load()), [node.value, ast.Constant(node.attr)], [])
 
 
 def _is_refused(env, name):
@@ -48,7 +68,7 @@ def _is_refused(env, name):
     """
     if name.startswith('_') or name in FORBIDDEN_ATTRIBUTES:
         return True
-    if name in READING_METHODS or name in HARMLESS_METHODS:
+    if name in READING_METHODS or name in AMBIGUOUS_METHODS:
         return False
     values = (getattr(Model, name, None) for Model in env.registry.values())
     return any(value is not None and not isinstance(value, fields.Field) for value in values)
@@ -64,16 +84,18 @@ def check_code(env, code):
         id(node.value) for node in ast.walk(tree)
         if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and node.attr in ENV_ATTRIBUTES)
     }
+    # Not in the text: Python takes some different letters as the same name
+    if GETTER in ast.unparse(tree):
+        raise UserError(env._("“%s” is a reserved name.", GETTER))
     for node in ast.walk(tree):
-        names = []
+        name = None
         if isinstance(node, ast.Name) and node.id == 'env' and id(node) not in allowed_names:
-            names = ['env']
-        elif isinstance(node, ast.Attribute):
-            names = [node.attr]
-        elif isinstance(node, ast.MatchClass):
+            name = 'env'
+        elif isinstance(node, ast.Attribute) and _is_refused(env, node.attr):
+            name = node.attr
+        elif isinstance(node, ast.MatchClass) and node.kwd_attrs:
             # case object(env=found)
-            names = node.kwd_attrs
-        name = next((name for name in names if name == 'env' or _is_refused(env, name)), None)
+            name = node.kwd_attrs[0]
         if name:
             raise UserError(env._("Line %(line)s: “%(name)s” cannot be used in this way in a source.", line=node.lineno, name=name))
     return tree
@@ -98,7 +120,7 @@ def run_code(env, code, values, timeout, show_errors=False):
     :raise UserError: if the code fails
     :raise AccessError: if it reads what the user cannot
     """
-    check_code(env, code)
+    checked_code = ast.unparse(_AmbiguousAttributes().visit(check_code(env, code)))
     with env.registry.cursor(readonly=True) as cr:
         cr.execute("SELECT set_config('statement_timeout', %s, true)", [str(timeout * 1000)])
         context = {
@@ -107,9 +129,10 @@ def run_code(env, code, values, timeout, show_errors=False):
             'dateutil': safe_eval.dateutil,
             'time': safe_eval.time,
             **values,
+            GETTER: _get_attribute,
         }
         try:
-            safe_eval.safe_eval(code.strip(), context, mode='exec')
+            safe_eval.safe_eval(checked_code, context, mode='exec')
             # Before the connection is closed, that some values can need
             return _read_result(context.get('result'), env.lang)
         except AccessError:

@@ -2696,6 +2696,12 @@ msgstr "“%s” no se puede medir."
 
 #. module: sapphire_boards
 #. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "“%s” cannot be used on the records of a source."
+msgstr "“%s” no se puede usar en los registros de una fuente."
+
+#. module: sapphire_boards
+#. odoo-python
 #: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
 msgid ""
 "“%s” filters by some records of the database it comes from: check its "
@@ -2709,6 +2715,12 @@ msgstr ""
 #: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
 msgid "“%s” has no table in the database."
 msgstr "“%s” no tiene tabla en la base de datos."
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "“%s” is a reserved name."
+msgstr "“%s” es un nombre reservado."
 
 #. module: sapphire_boards
 #. odoo-python

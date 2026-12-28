@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 21:20+0000\n"
-"PO-Revision-Date: 2026-12-28 21:20+0000\n"
+"POT-Creation-Date: 2026-12-28 21:31+0000\n"
+"PO-Revision-Date: 2026-12-28 21:31+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2612,6 +2612,12 @@ msgstr ""
 
 #. module: sapphire_boards
 #. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "“%s” cannot be used on the records of a source."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
 #: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
 msgid ""
 "“%s” filters by some records of the database it comes from: check its "
@@ -2622,6 +2628,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
 msgid "“%s” has no table in the database."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "“%s” is a reserved name."
 msgstr ""
 
 #. module: sapphire_boards
