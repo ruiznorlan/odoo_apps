@@ -1,0 +1,2647 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* sapphire_boards
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 21:11+0000\n"
+"PO-Revision-Date: 2026-12-28 21:11+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: sapphire_boards
+#: model:ir.module.module,description:base.module_sapphire_boards
+msgid ""
+"\n"
+"Interactive boards for Odoo Community: choose the data, what to measure and how\n"
+"to split it, and get the chart. Everyone sees only the data they can read.\n"
+"\n"
+"Developed by Norlan Ruiz with the assistance of AI (Claude Code).\n"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "%(rows)s rows and %(columns)s columns in %(time)s ms"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_task.py:0
+msgid "%(user)s, %(date)s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.js:0
+msgid "%(what)s by %(group)s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "%s in use"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/map.js:0
+msgid "%s more"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "(suggested)"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__refresh_minutes
+msgid "0 to update only when the board is opened."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "1. Which data?"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "2. What do you want to measure?"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "3. How do we split it?"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>:company_ids</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>:date_from</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>:date_until</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>:filter_partner_id</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>:lang</code>, <code>:tz</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>:user_id</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>company_ids</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>date_from</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>date_until</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>filters['filter_partner_id']</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>lang</code>, <code>tz</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "<code>user_id</code>"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.constraint,message:sapphire_boards.constraint_sapphire_board_refresh_minutes
+msgid "A board is updated at least once a day, or never."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__measure
+msgid "A field and how to add it up, such as amount_total:sum."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__groupby
+msgid "A field, with its period if it is a date, such as date_order:month."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_filter.py:0
+msgid "A filter of the board is not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "A goal is only for a total."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "A map needs the data split by country or by province."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "A name after a parenthesis is not allowed: (…).%s"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"A query does not know the access rights of Odoo: who can use the source sees"
+" everything that it returns."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "About"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__active
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__active
+msgid "Active"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Add"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Add a task"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Add filter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Add filter..."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Add piece"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Add the piece and write its tasks on the board."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Add to the board"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:res.groups,name:sapphire_boards.sapphire_boards_group_manager
+msgid "Administrator"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:res.groups,name:sapphire_boards.sapphire_boards_group_author
+msgid "Advanced Author"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_sql_table_view_list
+msgid "After updating or installing modules, to allow their new columns"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Against"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "All"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__all
+msgid "All dates"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__monetary
+msgid "Amount"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__groupby2
+msgid "And by"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.module.module,summary:base.module_sapphire_boards
+msgid "Answer business questions with boards that anyone can build"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Any period"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__shares_total
+msgid ""
+"Anyone who can open the board sees the total as its author does, also "
+"without access to the data. Only advanced authors decide it, and it is "
+"undone if someone else changes what the piece measures."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid ""
+"Anyone who can open the board sees the total as you do, also without access "
+"to the data"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_sql_table_view_list
+msgid "Apply Permissions Again"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_search
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_search
+msgid "Archived"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/area.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__area
+msgid "Area"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Bar"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/bar.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__bar
+msgid "Bars"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Before:"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: model:ir.actions.client,name:sapphire_boards.sapphire_board_action_open
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__board_id
+msgid "Board"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+#: model:ir.actions.client,name:sapphire_boards.sapphire_board_action_home
+#: model:ir.ui.menu,name:sapphire_boards.sapphire_board_menu
+msgid "Boards"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__sort__group
+msgid "By name or date"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.actions.act_window,help:sapphire_boards.sapphire_source_action
+msgid "Calculate what cannot be measured by choosing fields"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form_share
+msgid "Can edit"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form_share
+msgid "Can view"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Cancel"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Careful"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Change every"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Change the filter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/home.js:0
+msgid "Check the new board"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/goal.js:0
+msgid "Choose a period to see the goal."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "Choose how to split the data."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Choose the data to start."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid ""
+"Choose the data, what to measure and how to split it. The chart is suggested"
+" for you."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.actions.act_window,help:sapphire_boards.sapphire_sql_table_action
+msgid "Choose the tables that the SQL sources can read"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "Choose two different ways to split the data."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Click on a chart to filter the whole board."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_test_view_form
+msgid "Close"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Color"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__name
+msgid "Column"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "Column %(x)s, row %(y)s, width %(w)s, height %(h)s"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__column_ids
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Columns"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Companies that the user has active."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__company_id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__company_id
+msgid "Company"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__compare
+msgid "Compare with"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.ui.menu,name:sapphire_boards.sapphire_board_menu_configuration
+msgid "Configuration"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "Contacts"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Continue"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/home.xml:0
+#: model_terms:ir.actions.act_window,help:sapphire_boards.sapphire_board_action
+msgid "Create a board and add the charts that answer it."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__create_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__create_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__create_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__create_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__create_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__create_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__create_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__create_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__create_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__create_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__create_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__create_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Dark"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Dark background"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__model
+msgid "Data"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__date
+msgid "Date"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__datetime
+msgid "Date and time"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__date_field
+msgid "Date of the period"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__goal_per__day
+msgid "Day"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece_filter__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__display_name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/home.xml:0
+msgid "Do you have the file of a board?"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__is_done
+msgid "Done"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__done_by_id
+msgid "Done by"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__done_on
+msgid "Done on"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/donut.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__donut
+msgid "Donut"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid ""
+"Drag a piece to move it. Drag its edges or corners to change its size. With "
+"the keyboard, use the arrows on its move button."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Each day"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Each month"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Each quarter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Each year"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Edit"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__model
+msgid "Empty in the pieces with contents of their own."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
+msgid "Every %s min"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Every company"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form_share
+msgid "Everyone sees only the data that they can already read in Odoo."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Excel"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Exit"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Export the board to a file"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Exported by"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Exported on"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__domain
+msgid "Filter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Filter the data"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Filtered by"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "Filtered by %s"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__filters
+msgid "Filters"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Filters of the board"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "First day of the period of the board. Empty with all the dates."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/sankey.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__sankey
+msgid "Flow"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "For"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "From"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/funnel.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__funnel
+msgid "Funnel"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Gauge"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: code:addons/sapphire_boards/static/src/piece/contents/goal.js:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__goal
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__goal
+msgid "Goal"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__goal_per
+msgid "Goal per"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form_share
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Groups"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__editor_group_ids
+msgid "Groups that can edit"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__reader_group_ids
+msgid "Groups that can use it"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__reader_group_ids
+msgid "Groups that can view"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__h
+msgid "H"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/heatmap.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__heatmap
+msgid "Heat map"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Help"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__hidden_columns
+msgid "Hidden Columns"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__sort__value
+msgid "Highest first"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__options
+msgid "How the piece looks: color, labels, unit and shape."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece_filter__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__id
+msgid "ID"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Image"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/home.xml:0
+msgid "Import it"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+msgid "Import the board"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "In Python"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "In SQL"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/figure.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__kpi
+msgid "Indicator"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "It could not be updated."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "It could not be updated. Figures of"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "Its columns are not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__label
+msgid "Label"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__last_30_days
+msgid "Last 30 days"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__write_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__write_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__write_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__write_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__write_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__write_uid
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__write_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__write_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__write_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__write_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__write_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__write_date
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__last_month
+msgid "Last month"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__last_quarter
+msgid "Last quarter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__last_year
+msgid "Last year"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__company_id
+msgid "Leave it empty to use the board in every company."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_source__company_id
+msgid "Leave it empty to use the source in every company."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Light"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__limit
+msgid "Limit"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "Line %(line)s: “%(name)s” cannot be used in this way in a source."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/line.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__line
+msgid "Lines"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Loading..."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__sort__value_asc
+msgid "Lowest first"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.actions.act_window,name:sapphire_boards.sapphire_board_action
+#: model:ir.ui.menu,name:sapphire_boards.sapphire_board_menu_manage
+msgid "Manage Boards"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:res.groups,comment:sapphire_boards.sapphire_boards_group_manager
+msgid ""
+"Manage the boards of everyone. Every employee can already create boards and "
+"share them."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/map.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__map
+msgid "Map"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__measure
+msgid "Measure"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__model_id
+msgid "Model"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__model
+msgid "Model Name"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Modify"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Modify piece"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__goal_per__month
+msgid "Month"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "More"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "More options"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Move the pieces up to fill the gaps"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Move with the arrow keys. With Shift, change the size."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_search
+msgid "My Boards"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__name
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__name
+msgid "Name"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Name of the board"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "Names that start with “pg_” are not allowed: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/home.js:0
+#: code:addons/sapphire_boards/static/src/home/home.xml:0
+msgid "New board"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "New piece"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Next"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+#: model:res.groups.privilege,placeholder:sapphire_boards.res_groups_privilege_sapphire_boards
+msgid "No"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "None"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "None: always all of them"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Not every group is here: the piece shows only %s."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Not filtered by:"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/map.js:0
+msgid "Not on the map: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Nothing"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__float
+msgid "Number"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_task.py:0
+msgid "Only a task list has tasks."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "Only a total can be shown to everyone."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "Only advanced authors can bring sources in SQL or Python."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "Only advanced authors can show a total to everyone."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/heatmap.js:0
+#: code:addons/sapphire_boards/static/src/piece/charts/sankey.js:0
+msgid "Only the biggest groups are shown."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Only the first"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece_content.js:0
+msgid "Only the first %s are shown."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__limit
+msgid "Only the first groups. 0 means all of them."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Only the last"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece_content.js:0
+msgid "Only the last %s are shown."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+msgid "Only the owner of a board decides who can open it."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Only the total"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+msgid "Open Board"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__period
+msgid "Opens with"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__options
+msgid "Options"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Order"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Other data..."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+msgid "Other dates..."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/donut.js:0
+msgid "Others"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__owner_id
+msgid "Owner"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Pause"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form_share
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "People"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: code:addons/sapphire_boards/static/src/piece/piece.js:0
+msgid "Period"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/pie.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__pie
+msgid "Pie"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__piece_id
+msgid "Piece"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__piece_ids
+msgid "Pieces"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Previous"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__compare__previous
+msgid "Previous period"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__compare__year
+msgid "Previous year"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Print or save as PDF"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source__source_type__python
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_search
+msgid "Python"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__code
+msgid "Python Code"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "Quantity"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__goal_per__quarter
+msgid "Quarter"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_sql_table__hidden_columns
+msgid ""
+"Queries cannot read these columns: Odoo only shows them to certain groups, "
+"or they can contain secrets."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Query"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+msgid "Read this before importing"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Remove"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Remove all"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Remove the filter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "Remove the piece?"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Remove the task"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "Result"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_source_test
+msgid "Result of a Sapphire Source"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Run it, read its columns and show the first rows"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "SELECT ..."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"SELECT o.date_order, o.state, o.amount_untaxed / o.currency_rate AS subtotal\n"
+"  FROM sale_order o\n"
+" WHERE o.company_id = ANY(:company_ids)\n"
+"   AND (:filter_partner_id IS NULL OR o.partner_id = ANY(:filter_partner_id))"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source__source_type__sql
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_search
+msgid "SQL"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__is_sql_configured
+msgid "SQL Is Configured"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__query
+msgid "SQL Query"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_sql_table
+msgid "SQL Table Allowed in the Sources"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.actions.act_window,name:sapphire_boards.sapphire_sql_table_action
+#: model:ir.ui.menu,name:sapphire_boards.sapphire_sql_table_menu
+msgid "SQL Tables"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__sample
+msgid "Sample"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_board
+msgid "Sapphire Board"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.module.module,shortdesc:base.module_sapphire_boards
+#: model:ir.ui.menu,name:sapphire_boards.sapphire_boards_menu_root
+#: model:res.groups.privilege,name:sapphire_boards.res_groups_privilege_sapphire_boards
+msgid "Sapphire Boards"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_piece
+msgid "Sapphire Piece"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_piece_filter
+msgid "Sapphire Piece: period and filters"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_source
+msgid "Sapphire Source"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_source_column
+msgid "Sapphire Source Column"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model,name:sapphire_boards.model_sapphire_task
+msgid "Sapphire Task"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Save"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Save as"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/scatter.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__scatter
+msgid "Scatter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Search by name"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__measure2
+msgid "Second measure"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "See all"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__sequence
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Shape"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Share"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "Share the board"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Show as"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Show on a television"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__shares_total
+msgid "Show the total to everyone"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__piece_type
+msgid "Shown as"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Since %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Some filters or the period do not apply to this data."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/donut.js:0
+#: code:addons/sapphire_boards/static/src/piece/charts/funnel.js:0
+#: code:addons/sapphire_boards/static/src/piece/charts/sankey.js:0
+msgid ""
+"Some values are negative, and this chart cannot show them. Choose bars or a "
+"table."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__sort
+msgid "Sort"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__source_id
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__source_id
+msgid "Source"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.actions.act_window,name:sapphire_boards.sapphire_source_action
+#: model:ir.ui.menu,name:sapphire_boards.sapphire_source_menu
+msgid "Sources"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__groupby
+msgid "Split by"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "Start"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/home.xml:0
+msgid "Start with a template"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__summary
+msgid "Summary"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/rows.js:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_sql_table__table_name
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__table
+msgid "Table"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__name
+msgid "Task"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/tasks.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__task
+msgid "Task list"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__task_ids
+msgid "Tasks"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Test"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"Test the source to read its columns. Choose “Amount” for those in the "
+"currency of the company."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__char
+msgid "Text"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid ""
+"The PostgreSQL user of the SQL sources has too many privileges. Ask your "
+"administrator."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
+msgid ""
+"The PostgreSQL user of the configuration file does not exist, or it is the "
+"one of Odoo."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"The SQL sources are not ready: they need their own PostgreSQL user, or an "
+"administrator must allow them without one."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+msgid "The board cannot be filtered by “%s”."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+msgid "The board has the same filter twice."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid ""
+"The board was exported with another version of Sapphire Boards. Update the "
+"module first."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "The boards fill the screen and take turns. Press Esc to exit."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "The code has failed: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+msgid "The code is not valid: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"The code runs with the access rights of the person viewing the board. Store "
+"a list of dictionaries in “result”."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "The data cannot be split by “%s”."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "The data could not be loaded."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "The data of a source are filtered in the source."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "The data “%s” is not available."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__date_field
+msgid ""
+"The date that the period of the board filters. Empty for the main one of the"
+" data, and “none” for no date."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "The day after the last one of the period: compare with “less than”."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The file is damaged: it is not a complete board."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The file is not a board of Sapphire Boards."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The file is too big to be a board."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The filter by “%s” was left out."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "The filter has a value that is not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "The filter is not valid: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+msgid "The filters of the board are not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/goal.js:0
+msgid "The goal depends on the period, and this data does not follow it."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__goal_per
+msgid ""
+"The goal grows with the period of the board. Empty if it is the same for any"
+" period."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__measure2
+msgid "The height of the points of a scatter chart."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"The ids chosen in the filter of that field, or empty. It works with any "
+"field that links to a record. 0 in SQL, and False in Python, is for those "
+"without it."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "The map could not be loaded."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid ""
+"The names of the filters can only have letters without accents, digits and "
+"underscores."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "The options of the piece are not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_piece__groupby2
+msgid "The other side of a heat map or of a flow."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_filter.py:0
+msgid "The period ends before it starts."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_filter.py:0
+msgid "The period is not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__period
+msgid ""
+"The period of the board until the person viewing it chooses another one."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
+msgid "The permissions of the tables are up to date."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "The person viewing the board."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+msgid "The piece has a value that is not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.constraint,message:sapphire_boards.constraint_sapphire_piece_place
+msgid "The piece is outside the board."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.actions.act_window,help:sapphire_boards.sapphire_sql_table_action
+msgid ""
+"The queries cannot read anything else. They ignore the access rights: add "
+"only what is needed."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid ""
+"The query is not valid:\n"
+"\n"
+"%s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "The query is too long: it can have %s characters."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid ""
+"The query must be a single SELECT that only reads. This is not allowed: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid "The query must be a single SELECT."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid "The query returns a date that cannot be shown."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid ""
+"The query returns two columns with the same name. Rename one of them with "
+"AS."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid ""
+"The query uses something that is not allowed. If it is a table, an administrator can add it in Configuration › SQL Tables.\n"
+"\n"
+"%s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "The source has no code yet."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "The source has no query yet."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "The source no longer returns “%s”. Ask its author to test it again."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "The source returns more than %s rows. It has to add them up."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid ""
+"The source takes more than %s seconds, the limit set by the administrator."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The source “%(name)s” was left out: %(reason)s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The source “%s” was left out: its columns are not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
+msgid "The table of “%s” cannot be used in the sources."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid ""
+"The table “%s” is not allowed. An administrator can add it in Configuration "
+"› SQL Tables."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The tasks are not valid."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "The template is no longer available."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid ""
+"The user of the SQL sources cannot connect to the database. Ask your "
+"administrator."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Their language and their time zone."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "There are no tasks yet."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.js:0
+msgid "There is no chart to save."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "There is no data to show."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid ""
+"These boards use the source: %s. Archive it, or remove their pieces first."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "These pieces are not in the file"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+msgid ""
+"This board brings its own SQL or Python. It will run with your access rights"
+" when you open the board, so import it only if you understand it or trust "
+"who wrote it."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "This board has no pieces yet."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "This function is not allowed: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__month
+msgid "This month"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "This operator is not allowed: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/charts/line.js:0
+#: code:addons/sapphire_boards/static/src/piece/contents/rows.js:0
+msgid "This period"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "This piece has no data to export."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__quarter
+msgid "This quarter"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/python_code.py:0
+#: code:addons/sapphire_boards/engine/sql_query.py:0
+msgid "This source has failed. Ask its author to review it."
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.constraint,message:sapphire_boards.constraint_sapphire_sql_table_model_uniq
+msgid "This table is already allowed."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "This type is not allowed: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__week
+msgid "This week"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__year
+msgid "This year"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Tidy up"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__name
+msgid "Title"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "To"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/core/query.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__period__day
+msgid "Today"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__total_user_id
+msgid "Total seen as"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__column_type
+msgid "Type"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/home/import_dialog.xml:0
+msgid "Understood"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Unit"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "Until %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "Until today:"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "Update"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__refresh_minutes
+msgid "Update every (minutes)"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__editor_ids
+msgid "Users who can edit"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__reader_ids
+msgid "Users who can use it"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__reader_ids
+msgid "Users who can view"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/rows.js:0
+msgid "Value"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "View as a table"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "View records"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__w
+msgid "W"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__filters
+msgid ""
+"What can be filtered in the whole board: a list with the model and the field"
+" of each one."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+#: code:addons/sapphire_boards/static/src/home/home.xml:0
+#: model_terms:ir.actions.act_window,help:sapphire_boards.sapphire_board_action
+msgid "What do you want to know?"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "What it is"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
+msgid "When it is opened"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "Who can use it"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__integer
+msgid "Whole number"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"Without the dates in the source, the period filters its first column with "
+"dates."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/contents/goal.js:0
+msgid "Write a goal greater than zero."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.actions.act_window,help:sapphire_boards.sapphire_source_action
+msgid ""
+"Write a query or some code once, and choose who can build pieces with it."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "Write it without its schema: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:res.groups,comment:sapphire_boards.sapphire_boards_group_author
+msgid ""
+"Write sources in SQL and Python, and show totals to people who cannot read "
+"their data. Only for trusted people: a query reads the allowed tables "
+"without the access rights of Odoo."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "Write the columns with the name of their table only: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "Write the tables without their schema: %s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "Write the values"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source__source_type
+msgid "Written in"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__x
+msgid "X"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__y
+msgid "Y"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__goal_per__year
+msgid "Year"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "Yes"
+msgstr ""
+
+#. module: sapphire_boards
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_source_column__column_type__boolean
+msgid "Yes or no"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "You are not allowed to export data. Ask your administrator."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board.py:0
+msgid "You do not belong to that company, and you would lose the board."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "You do not have access to this data."
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid "e.g. Margin by family"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_board_view_form
+msgid "e.g. Sales of the year"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
+msgid "kg, hours..."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "min"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "of"
+msgstr ""
+
+#. module: sapphire_boards
+#: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form
+msgid ""
+"orders = env['sale.order'].search([('state', '=', 'sale')])\n"
+"result = [{'day': order.date_order, 'lines': len(order.order_line)} for order in orders]"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/tv/tv.xml:0
+msgid "seconds"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
+msgid "until today"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid "“%(name)s” was left out: %(reason)s"
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "“%s” cannot be measured."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
+msgid ""
+"“%s” filters by some records of the database it comes from: check its "
+"filter, as here they can be others."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
+msgid "“%s” has no table in the database."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_sql_table.py:0
+msgid ""
+"“%s” is a view with data of other tables. Allow those tables and use them in"
+" the query."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/engine/sql_check.py:0
+msgid "“%s” is also a function of PostgreSQL. Give that column another name."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "“%s” is not a date."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-python
+#: code:addons/sapphire_boards/models/sapphire_piece.py:0
+#: code:addons/sapphire_boards/models/sapphire_source.py:0
+msgid "“%s” is not available."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid ""
+"“%s” will be removed from the board for everyone. Its records are not "
+"touched."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "“%s”: only an advanced author can export its SQL or its Python."
+msgstr ""
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/piece/piece.xml:0
+msgid "✓ Goal reached:"
+msgstr ""

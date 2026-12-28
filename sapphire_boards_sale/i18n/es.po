@@ -1,0 +1,183 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* sapphire_boards_sale
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 21:05+0000\n"
+"PO-Revision-Date: 2026-12-28 21:05+0000\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: sapphire_boards_sale
+#: model:ir.module.module,description:base.module_sapphire_boards_sale
+msgid ""
+"\n"
+"Simple names for the data of Sales in Sapphire Boards, and a board ready to use.\n"
+"It is installed by itself when both applications are.\n"
+"\n"
+"Developed by Norlan Ruiz with the assistance of AI (Claude Code).\n"
+msgstr ""
+"\n"
+"Nombres sencillos para los datos de Ventas en Sapphire Boards, y un tablero listo para usar.\n"
+"Se instala solo cuando están las dos aplicaciones.\n"
+"\n"
+"Desarrollado por Norlan Ruiz con asistencia de IA (Claude Code).\n"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Amount with taxes"
+msgstr "Importe con impuestos"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Amount without taxes"
+msgstr "Importe sin impuestos"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "Best customers"
+msgstr "Mejores clientes"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "Best products"
+msgstr "Mejores productos"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Country of the customer"
+msgstr "País del cliente"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Customer"
+msgstr "Cliente"
+
+#. module: sapphire_boards_sale
+#: model:ir.model.fields,field_description:sapphire_boards_sale.field_sapphire_board__display_name
+#: model:ir.model.fields,field_description:sapphire_boards_sale.field_sapphire_piece__display_name
+msgid "Display Name"
+msgstr "Nombre a mostrar"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "How much is sold, to whom, what and by whom."
+msgstr "Cuánto se vende, a quién, qué y quién lo vende."
+
+#. module: sapphire_boards_sale
+#: model:ir.model.fields,field_description:sapphire_boards_sale.field_sapphire_board__id
+#: model:ir.model.fields,field_description:sapphire_boards_sale.field_sapphire_piece__id
+msgid "ID"
+msgstr "ID"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Month"
+msgstr "Mes"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "Open quotations"
+msgstr "Cotizaciones abiertas"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "Orders"
+msgstr "Pedidos"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Product"
+msgstr "Producto"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Product category"
+msgstr "Categoría de producto"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Products sold"
+msgstr "Productos vendidos"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Province of the customer"
+msgstr "Provincia del cliente"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Quotations"
+msgstr "Cotizaciones"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Sales"
+msgstr "Ventas"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "Sales by month"
+msgstr "Ventas por mes"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_board.py:0
+msgid "Sales by salesperson"
+msgstr "Ventas por vendedor"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Sales team"
+msgstr "Equipo de ventas"
+
+#. module: sapphire_boards_sale
+#: model:ir.module.module,summary:base.module_sapphire_boards_sale
+msgid "Sales, ready for Sapphire Boards"
+msgstr "Las ventas, listas para los tableros de Sapphire"
+
+#. module: sapphire_boards_sale
+#. odoo-python
+#: code:addons/sapphire_boards_sale/models/sapphire_piece.py:0
+msgid "Salesperson"
+msgstr "Vendedor"
+
+#. module: sapphire_boards_sale
+#: model:ir.model,name:sapphire_boards_sale.model_sapphire_board
+msgid "Sapphire Board"
+msgstr "Tablero de Sapphire"
+
+#. module: sapphire_boards_sale
+#: model:ir.module.module,shortdesc:base.module_sapphire_boards_sale
+msgid "Sapphire Boards: Sales"
+msgstr "Sapphire Boards: Ventas"
+
+#. module: sapphire_boards_sale
+#: model:ir.model,name:sapphire_boards_sale.model_sapphire_piece
+msgid "Sapphire Piece"
+msgstr "Pieza de Sapphire"

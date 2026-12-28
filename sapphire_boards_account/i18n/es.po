@@ -1,0 +1,189 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* sapphire_boards_account
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 21:05+0000\n"
+"PO-Revision-Date: 2026-12-28 21:05+0000\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: sapphire_boards_account
+#: model:ir.module.module,description:base.module_sapphire_boards_account
+msgid ""
+"\n"
+"Simple names for the data of Invoicing in Sapphire Boards, and a board ready to use.\n"
+"It is installed by itself when both applications are.\n"
+"\n"
+"Developed by Norlan Ruiz with the assistance of AI (Claude Code).\n"
+msgstr ""
+"\n"
+"Nombres sencillos para los datos de Facturación en Sapphire Boards, y un tablero listo para usar.\n"
+"Se instala solo cuando están las dos aplicaciones.\n"
+"\n"
+"Desarrollado por Norlan Ruiz con asistencia de IA (Claude Code).\n"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Amount with taxes"
+msgstr "Importe con impuestos"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Amount without taxes"
+msgstr "Importe sin impuestos"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Best customers"
+msgstr "Mejores clientes"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Country of the customer"
+msgstr "País del cliente"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Customer"
+msgstr "Cliente"
+
+#. module: sapphire_boards_account
+#: model:ir.model.fields,field_description:sapphire_boards_account.field_sapphire_board__display_name
+#: model:ir.model.fields,field_description:sapphire_boards_account.field_sapphire_piece__display_name
+msgid "Display Name"
+msgstr "Nombre a mostrar"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Due month"
+msgstr "Mes de vencimiento"
+
+#. module: sapphire_boards_account
+#: model:ir.model.fields,field_description:sapphire_boards_account.field_sapphire_board__id
+#: model:ir.model.fields,field_description:sapphire_boards_account.field_sapphire_piece__id
+msgid "ID"
+msgstr "ID"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Invoiced"
+msgstr "Facturado"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Invoiced by month"
+msgstr "Facturado por mes"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Invoices"
+msgstr "Facturas"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Invoices by payment"
+msgstr "Facturas por estado de pago"
+
+#. module: sapphire_boards_account
+#: model:ir.module.module,summary:base.module_sapphire_boards_account
+msgid "Invoices, ready for Sapphire Boards"
+msgstr "Las facturas, listas para los tableros de Sapphire"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Invoicing"
+msgstr "Facturación"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Month"
+msgstr "Mes"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Overdue"
+msgstr "Vencido"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Payment"
+msgstr "Pago"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Salesperson"
+msgstr "Vendedor"
+
+#. module: sapphire_boards_account
+#: model:ir.model,name:sapphire_boards_account.model_sapphire_board
+msgid "Sapphire Board"
+msgstr "Tablero de Sapphire"
+
+#. module: sapphire_boards_account
+#: model:ir.module.module,shortdesc:base.module_sapphire_boards_account
+msgid "Sapphire Boards: Invoicing"
+msgstr "Sapphire Boards: Facturación"
+
+#. module: sapphire_boards_account
+#: model:ir.model,name:sapphire_boards_account.model_sapphire_piece
+msgid "Sapphire Piece"
+msgstr "Pieza de Sapphire"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Supplier"
+msgstr "Proveedor"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "Supplier bills"
+msgstr "Facturas de proveedor"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "To collect"
+msgstr "Por cobrar"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_piece.py:0
+msgid "To pay"
+msgstr "Por pagar"
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "What is invoiced, what is still to collect and what is late."
+msgstr "Lo facturado, lo que falta por cobrar y lo que está atrasado."
+
+#. module: sapphire_boards_account
+#. odoo-python
+#: code:addons/sapphire_boards_account/models/sapphire_board.py:0
+msgid "Who is late"
+msgstr "Quién está atrasado"
