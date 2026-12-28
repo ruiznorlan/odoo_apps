@@ -41,7 +41,8 @@
                             </div>
                             <field name="start_date"/>
                             <field name="nextcall" invisible="not active"/>
-                            <field name="send_empty"/>
+                            <field name="only_alerts"/>
+                            <field name="send_empty" invisible="only_alerts"/>
                             <field name="last_date" invisible="not last_date"/>
                             <field name="last_result" invisible="not last_result or has_failed"/>
                         </group>

@@ -73,6 +73,28 @@ class TestSchedule(EmeraldReportsMailCommon):
             schedule._send()
         self.assertEqual(len(self._new_mails), 1)
 
+    def test_only_with_alerts(self):
+        with self.assertRaisesRegex(ValidationError, "no alerts"):
+            self.create_schedule(only_alerts=True)
+        self.report.definition = {**self.report.definition, 'alerts': [
+            {'name': "Look <b>", 'condition': '{name} = "nobody"', 'message': "It is {name}"},
+        ]}
+        schedule = self.create_schedule(only_alerts=True, body="<p>Hello</p>")
+        with self.mock_mail_gateway():
+            schedule._send()
+        self.assertFalse(self._new_mails)
+        self.assertIn("no record meets the alerts", schedule.last_result)
+        self.assertFalse(schedule.has_failed)
+        self.report.definition = {**self.report.definition, 'alerts': [
+            {'name': "Look <b>", 'condition': '{name} = "Ana"', 'message': "It is {name}"},
+        ]}
+        schedule.action_approve_report()
+        with self.mock_mail_gateway(mail_unlink_sent=False):
+            schedule._send()
+        self.assertEqual(len(self._new_mails), 1)
+        self.assertIn("<strong>Look &lt;b&gt;</strong> (1): It is Ana", self._new_mails.body_html)
+        self.assertIn("<p>Hello</p>", self._new_mails.body_html)
+
     @mute_logger('odoo.addons.emerald_reports_mail.models.emerald_report_schedule')
     def test_the_user_loses_the_access(self):
         schedule = self.create_schedule()

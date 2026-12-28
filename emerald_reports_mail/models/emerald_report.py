@@ -63,7 +63,9 @@ class EmeraldReport(models.Model):
 
     def _render_file(self, file_format, parameters=None):
         """ Return the name and the content of a file, and how many records it has. """
-        run = self._prepare_run(parameters=parameters)
+        return self._render_run_file(self._prepare_run(parameters=parameters), file_format)
+
+    def _render_run_file(self, run, file_format):
         extension, _mimetype = EXPORT_FORMATS[file_format]
         return f"{self.name.replace('/', '-')}.{extension}", self._render_run(run, file_format), run.record_count
 

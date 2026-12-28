@@ -48,6 +48,9 @@ class EmeraldReportSchedule(models.Model):
     partner_ids = fields.Many2many('res.partner', string="Recipients", required=True)
     body = fields.Html(string="Message")
     send_empty = fields.Boolean(string="Send without Records", help="Also send the report when it has no records.")
+    only_alerts = fields.Boolean(
+        string="Only with Alerts", help="Send the report only when some record meets one of its alerts. Their messages are added to the email.",
+    )
 
     start_date = fields.Datetime(
         string="First Delivery", required=True, default=lambda self: fields.Datetime.now().replace(minute=0, second=0) + relativedelta(hours=1),
@@ -167,13 +170,16 @@ class EmeraldReportSchedule(models.Model):
             # The constraints run as superuser
             schedule.partner_ids.with_user(self.env.user).check_access('read')
 
-    @api.constrains('report_id', 'parameters', 'user_id', 'company_ids', 'main_company_id', 'active')
+    @api.constrains('report_id', 'parameters', 'user_id', 'company_ids', 'main_company_id', 'active', 'only_alerts')
     def _check_report(self):
         for schedule in self.filtered('active'):
             if schedule.report_id.source_type == 'sql' and schedule.report_id.sudo().model_id:
                 raise ValidationError(self.env._("A report of documents is printed from each document. It cannot be scheduled."))
             report = schedule._get_report()
-            ParameterSet(report.env, report._read_definition(), schedule.parameters or None)
+            definition = report._read_definition()
+            ParameterSet(report.env, definition, schedule.parameters or None)
+            if schedule.only_alerts and not definition['alerts']:
+                raise ValidationError(self.env._("“%s” has no alerts. Add one in its design, or send it always.", report.name))
 
     def _get_report(self):
         """ Return the report as the user of the schedule. """
@@ -227,9 +233,13 @@ class EmeraldReportSchedule(models.Model):
             with self.env.cr.savepoint():
                 report = self._get_report()
                 self.with_env(env)._check_approved()
-                name, content, count = report._render_file(self.file_format, self.parameters or None)
-                if count or self.send_empty:
-                    values['last_mail_id'] = self._send_email(name, content).id
+                run = report._prepare_run(parameters=self.parameters or None)
+                alerts = run.get_alerts() if self.only_alerts else []
+                if self.only_alerts and not alerts:
+                    values['last_result'] = env._("Not sent: no record meets the alerts of the report.")
+                elif run.record_count or self.send_empty:
+                    name, content, _count = report._render_run_file(run, self.file_format)
+                    values['last_mail_id'] = self._send_email(name, content, alerts).id
                     values['last_result'] = env._("Delivered to the email server for %s recipients.", len(self.partner_ids))
                 else:
                     values['last_result'] = env._("Not sent: the report has no records.")
@@ -250,7 +260,14 @@ class EmeraldReportSchedule(models.Model):
                 "The report has changed since it was scheduled. Look at it and confirm in its schedule that you want to send it.",
             ))
 
-    def _send_email(self, name, content):
+    def _get_alert_list(self, alerts):
+        if not alerts:
+            return Markup()
+        return Markup('<ul>%s</ul>') % Markup().join(
+            Markup('<li><strong>%s</strong> (%s): %s</li>') % (alert['name'], alert['count'], alert['message']) for alert in alerts
+        )
+
+    def _send_email(self, name, content, alerts=()):
         if not self.partner_ids:
             raise UserError(self.env._("There are no recipients, or they are archived."))
         without_email = self.partner_ids.filtered(lambda partner: not partner.email)
@@ -258,7 +275,7 @@ class EmeraldReportSchedule(models.Model):
             raise UserError(self.env._("These recipients have no email: %s", ', '.join(without_email.mapped('name'))))
         mail = self.env['mail.mail'].sudo().create({
             'subject': self.name,
-            'body_html': self.body or '',
+            'body_html': self._get_alert_list(alerts) + (self.body or Markup()),
             'email_from': self.user_id.email_formatted,
             'author_id': self.user_id.partner_id.id,
             'recipient_ids': [Command.set(self.partner_ids.ids)],
