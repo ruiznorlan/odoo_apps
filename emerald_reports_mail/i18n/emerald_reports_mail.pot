@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:49+0000\n"
-"PO-Revision-Date: 2026-12-28 10:49+0000\n"
+"POT-Creation-Date: 2026-12-28 11:38+0000\n"
+"PO-Revision-Date: 2026-12-28 11:38+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -330,6 +330,12 @@ msgstr ""
 #. module: emerald_reports_mail
 #. odoo-python
 #: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Not sent: no record meets the alerts of the report."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
 msgid "Not sent: the report has no records."
 msgstr ""
 
@@ -342,6 +348,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
 msgid "Only an administrator can send reports as another user."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__only_alerts
+msgid "Only with Alerts"
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -429,6 +440,13 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports_mail/static/src/export_actions.js:0
 msgid "Send on a schedule..."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__only_alerts
+msgid ""
+"Send the report only when some record meets one of its alerts. Their "
+"messages are added to the email."
 msgstr ""
 
 #. module: emerald_reports_mail
@@ -613,6 +631,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
 msgid "“%s” could not be sent"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "“%s” has no alerts. Add one in its design, or send it always."
 msgstr ""
 
 #. module: emerald_reports_mail

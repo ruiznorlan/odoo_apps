@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 10:49+0000\n"
-"PO-Revision-Date: 2026-12-28 10:49+0000\n"
+"POT-Creation-Date: 2026-12-28 11:38+0000\n"
+"PO-Revision-Date: 2026-12-28 11:38+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -40,7 +40,9 @@ msgstr "%(user)s no puede trabajar con estas empresas: %(companies)s"
 msgid ""
 "<span class=\"flex-grow-1\">The report has changed since it was scheduled. "
 "It will not be sent until you confirm it.</span>"
-msgstr "<span class=\"flex-grow-1\">El reporte ha cambiado desde que se programó. No se enviará hasta que lo confirme.</span>"
+msgstr ""
+"<span class=\"flex-grow-1\">El reporte ha cambiado desde que se programó. No"
+" se enviará hasta que lo confirme.</span>"
 
 #. module: emerald_reports_mail
 #. odoo-python
@@ -337,6 +339,12 @@ msgstr "Próximo envío"
 #. module: emerald_reports_mail
 #. odoo-python
 #: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Not sent: no record meets the alerts of the report."
+msgstr "No se envió: ningún registro cumple las alertas del reporte."
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
 msgid "Not sent: the report has no records."
 msgstr "No enviado: el reporte no tiene registros."
 
@@ -351,6 +359,11 @@ msgstr "Nada generado en segundo plano"
 msgid "Only an administrator can send reports as another user."
 msgstr ""
 "Solo un administrador puede enviar reportes en nombre de otra persona."
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__only_alerts
+msgid "Only with Alerts"
+msgstr "Solo con alertas"
 
 #. module: emerald_reports_mail
 #: model_terms:ir.actions.act_window,help:emerald_reports_mail.emerald_report_job_action
@@ -440,6 +453,15 @@ msgstr "Programe el envío de un reporte"
 #: code:addons/emerald_reports_mail/static/src/export_actions.js:0
 msgid "Send on a schedule..."
 msgstr "Programar envío..."
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__only_alerts
+msgid ""
+"Send the report only when some record meets one of its alerts. Their "
+"messages are added to the email."
+msgstr ""
+"Enviar el reporte solo cuando algún registro cumple una de sus alertas. Sus "
+"mensajes se agregan al correo."
 
 #. module: emerald_reports_mail
 #: model:ir.module.module,summary:base.module_emerald_reports_mail
@@ -634,6 +656,12 @@ msgstr "«%s» no se pudo generar"
 #: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
 msgid "“%s” could not be sent"
 msgstr "«%s» no se pudo enviar"
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "“%s” has no alerts. Add one in its design, or send it always."
+msgstr "«%s» no tiene alertas. Agregue una en su diseño o envíelo siempre."
 
 #. module: emerald_reports_mail
 #. odoo-python
