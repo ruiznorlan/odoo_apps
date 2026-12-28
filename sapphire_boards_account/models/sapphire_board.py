@@ -29,24 +29,24 @@ class SapphireBoard(models.Model):
                 'period': 'year',
                 'filters': [{'model': 'account.move', 'field': 'invoice_user_id'}, {'model': 'account.move', 'field': 'partner_id'}],
                 'pieces': [
-                    {**amount, 'name': self.env._("Invoiced"), 'piece_type': 'kpi', 'compare': 'year', 'x': 0, 'y': 0, 'w': 8, 'h': 7},
-                    {**residual, 'domain': UNPAID, 'name': self.env._("To collect"), 'piece_type': 'kpi', 'x': 8, 'y': 0, 'w': 8, 'h': 7},
-                    {**residual, 'domain': OVERDUE, 'name': self.env._("Overdue"), 'piece_type': 'kpi', 'x': 16, 'y': 0, 'w': 8, 'h': 7},
+                    {**amount, 'name': self.env._("Invoiced"), 'piece_type': 'kpi', 'compare': 'year', 'x': 0, 'y': 0, 'w': 8, 'h': 8},
+                    {**residual, 'domain': UNPAID, 'name': self.env._("To collect"), 'piece_type': 'kpi', 'options': {'color': 3}, 'x': 8, 'y': 0, 'w': 8, 'h': 8},
+                    {**residual, 'domain': OVERDUE, 'name': self.env._("Overdue"), 'piece_type': 'kpi', 'options': {'color': 1}, 'x': 16, 'y': 0, 'w': 8, 'h': 8},
                     {
                         **amount, 'name': self.env._("Invoiced by month"), 'piece_type': 'line', 'groupby': 'invoice_date:month',
-                        'sort': 'group', 'compare': 'year', 'x': 0, 'y': 7, 'w': 16, 'h': 15,
+                        'sort': 'group', 'compare': 'year', 'x': 0, 'y': 8, 'w': 16, 'h': 15,
                     },
                     {
                         **invoices, 'domain': ONLY_INVOICES, 'measure': 'amount_total_signed:sum', 'name': self.env._("Invoices by payment"), 'piece_type': 'donut',
-                        'groupby': 'payment_state', 'x': 16, 'y': 7, 'w': 8, 'h': 15,
+                        'groupby': 'payment_state', 'x': 16, 'y': 8, 'w': 8, 'h': 15,
                     },
                     {
                         **amount, 'name': self.env._("Best customers"), 'piece_type': 'bar', 'groupby': 'partner_id', 'limit': 10,
-                        'x': 0, 'y': 22, 'w': 12, 'h': 16,
+                        'options': {'color': 2}, 'x': 0, 'y': 23, 'w': 12, 'h': 16,
                     },
                     {
                         **residual, 'domain': OVERDUE, 'name': self.env._("Who is late"), 'piece_type': 'table', 'groupby': 'partner_id',
-                        'limit': 20, 'x': 12, 'y': 22, 'w': 12, 'h': 16,
+                        'limit': 20, 'options': {'color': 1}, 'x': 12, 'y': 23, 'w': 12, 'h': 16,
                     },
                 ],
             },

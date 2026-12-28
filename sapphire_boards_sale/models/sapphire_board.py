@@ -25,27 +25,27 @@ class SapphireBoard(models.Model):
                 'period': 'year',
                 'filters': [{'model': 'sale.order', 'field': 'user_id'}, {'model': 'sale.order', 'field': 'partner_id'}],
                 'pieces': [
-                    {**amount, 'name': self.env._("Sales"), 'piece_type': 'kpi', 'compare': 'year', 'x': 0, 'y': 0, 'w': 8, 'h': 7},
-                    {**orders, 'name': self.env._("Orders"), 'piece_type': 'kpi', 'compare': 'year', 'x': 8, 'y': 0, 'w': 8, 'h': 7},
+                    {**amount, 'name': self.env._("Sales"), 'piece_type': 'kpi', 'compare': 'year', 'x': 0, 'y': 0, 'w': 8, 'h': 8},
+                    {**orders, 'name': self.env._("Orders"), 'piece_type': 'kpi', 'compare': 'year', 'options': {'color': 2}, 'x': 8, 'y': 0, 'w': 8, 'h': 8},
                     {
                         'model': 'sale.order', 'domain': QUOTATIONS, 'measure': 'amount_untaxed:sum', 'name': self.env._("Open quotations"),
-                        'piece_type': 'kpi', 'date_field': 'none', 'x': 16, 'y': 0, 'w': 8, 'h': 7,
+                        'piece_type': 'kpi', 'date_field': 'none', 'options': {'color': 3}, 'x': 16, 'y': 0, 'w': 8, 'h': 8,
                     },
                     {
                         **amount, 'name': self.env._("Sales by month"), 'piece_type': 'line', 'groupby': 'date_order:month', 'sort': 'group',
-                        'compare': 'year', 'x': 0, 'y': 7, 'w': 16, 'h': 15,
+                        'compare': 'year', 'x': 0, 'y': 8, 'w': 16, 'h': 15,
                     },
                     {
                         **amount, 'name': self.env._("Sales by salesperson"), 'piece_type': 'bar', 'groupby': 'user_id', 'limit': 10,
-                        'x': 16, 'y': 7, 'w': 8, 'h': 15,
+                        'options': {'color': 4}, 'x': 16, 'y': 8, 'w': 8, 'h': 15,
                     },
                     {
                         **amount, 'name': self.env._("Best customers"), 'piece_type': 'bar', 'groupby': 'partner_id', 'limit': 10,
-                        'x': 0, 'y': 22, 'w': 12, 'h': 16,
+                        'options': {'color': 2}, 'x': 0, 'y': 23, 'w': 12, 'h': 16,
                     },
                     {
                         **products, 'name': self.env._("Best products"), 'piece_type': 'bar', 'groupby': 'product_id', 'limit': 10,
-                        'x': 12, 'y': 22, 'w': 12, 'h': 16,
+                        'options': {'color': 1}, 'x': 12, 'y': 23, 'w': 12, 'h': 16,
                     },
                 ],
             },

@@ -27,9 +27,10 @@ class SapphirePiece(models.Model):
             },
         }
         return [
-            {'id': 'sales', 'label': self.env._("Sales"), 'domain': SALES, **orders},
+            {'id': 'sales', 'label': self.env._("Sales"), 'domain': SALES, 'icon': 'shopping_cart', **orders},
             {
                 'id': 'sold_products', 'label': self.env._("Products sold"), 'domain': SOLD_PRODUCTS, 'model': 'sale.order.line',
+                'icon': 'inventory_2',
                 # The one of the line is when it was written, and not when the order was confirmed
                 'date_field': 'order_id.date_order',
                 # Not the quantity as “Units”: it would add up dozens and units
@@ -42,7 +43,7 @@ class SapphirePiece(models.Model):
                     'salesman_id': self.env._("Salesperson"),
                 },
             },
-            {'id': 'quotations', 'label': self.env._("Quotations"), 'domain': QUOTATIONS, **orders},
+            {'id': 'quotations', 'label': self.env._("Quotations"), 'domain': QUOTATIONS, 'icon': 'description', **orders},
             *super()._get_catalog(),
         ]
 

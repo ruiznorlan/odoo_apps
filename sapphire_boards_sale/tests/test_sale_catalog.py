@@ -51,6 +51,21 @@ class TestSaleCatalog(TransactionCase):
                 self.assertEqual([key in sources for key in ENTRIES], [offered] * len(ENTRIES))
                 self.assertEqual('sales' in templates, offered)
 
+    def test_trend_of_an_amount_with_empty_months(self):
+        order, other = self.order(100), self.order(50)
+        (order + other).action_confirm()
+        order.date_order, other.date_order = '2025-01-10 12:00:00', '2025-04-10 12:00:00'
+        Piece = self.env['sapphire.piece'].with_user(self.manager)
+        query = {'period': {'id': 'custom', 'start': '2025-01-01', 'stop': '2025-06-30'}, 'trend': True}
+        for model, date_field, measure in (
+            ('sale.order', 'date_order', 'amount_untaxed:sum'), ('sale.order.line', 'order_id.date_order', 'price_subtotal:sum'),
+        ):
+            with self.subTest(model):
+                link = 'order_id' if model == 'sale.order.line' else 'id'
+                spec = {'model': model, 'date_field': date_field, 'measure': measure, 'domain': str([(link, 'in', (order + other).ids)])}
+                data = Piece.preview_data(spec, query)
+                self.assertEqual(data['trend'] and data['trend']['values'], [100, 0, 0, 50, 0, 0], data)
+
     def test_measures_and_groups(self):
         Piece = self.env['sapphire.piece'].with_user(self.manager)
         catalog = {entry['id']: entry for entry in Piece._get_catalog()}

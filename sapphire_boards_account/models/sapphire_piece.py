@@ -18,7 +18,7 @@ class SapphirePiece(models.Model):
             'amount_total_signed:sum': self.env._("Amount with taxes"),
         }
         groups = {'invoice_date:month': self.env._("Month")}
-        invoices = {'model': 'account.move', 'date_field': 'invoice_date'}
+        invoices = {'model': 'account.move', 'date_field': 'invoice_date', 'icon': 'payments'}
         return [
             {
                 'id': 'invoices', 'label': self.env._("Invoices"), 'domain': INVOICES, **invoices,
