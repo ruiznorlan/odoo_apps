@@ -2,7 +2,7 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, t, useProps } from "@odoo/owl";
-import { SECTION_LABELS, SPECIAL_FIELDS } from "../../core/report_design";
+import { getSectionKey, OPERATIONS, SPECIAL_FIELDS } from "../../core/report_design";
 import { POINTS_PER_CM } from "../../core/units";
 
 const ARROW_MOVES = {
@@ -20,7 +20,7 @@ export class DesignCanvas extends Component {
         design: t.object(),
     });
 
-    sectionLabels = SECTION_LABELS;
+    getSectionKey = getSectionKey;
 
     get design() {
         return this.props.design;
@@ -32,7 +32,7 @@ export class DesignCanvas extends Component {
 
     isSectionSelected(section) {
         const selection = this.design.selection();
-        return selection?.sectionType === section.type && !selection.elementId;
+        return selection?.sectionKey === getSectionKey(section) && !selection.elementId;
     }
 
     getElementLabel(element) {
@@ -41,10 +41,19 @@ export class DesignCanvas extends Component {
                 return element.text;
             case "field":
                 return this.design.fieldLabels[element.field] || element.field;
+            case "summary": {
+                const label = this.design.fieldLabels[element.field] || element.field;
+                return `${OPERATIONS[element.operation]}: ${label}`;
+            }
             case "special":
                 return SPECIAL_FIELDS[element.special].label;
         }
         return "";
+    }
+
+    getSectionStyle({ height, background }) {
+        const color = background ? `background-color: ${background};` : "";
+        return `width: ${this.design.contentWidth()}pt; height: ${height}pt; ${color}`;
     }
 
     getElementStyle({ type, x, y, width, height, style }) {
@@ -66,13 +75,13 @@ export class DesignCanvas extends Component {
     onElementKeydown(ev, section, element) {
         if (ev.key === "Delete" || ev.key === "Backspace") {
             ev.preventDefault();
-            this.design.select(section.type, element.id);
+            this.design.select(getSectionKey(section), element.id);
             this.design.removeSelectedElement();
         } else if (ev.key in ARROW_MOVES) {
             ev.preventDefault();
             const [dx, dy] = ARROW_MOVES[ev.key];
             const step = POINTS_PER_CM / 10;
-            this.design.moveElement(element.id, section.type, {
+            this.design.moveElement(element.id, getSectionKey(section), {
                 x: element.x + dx * step,
                 y: element.y + dy * step,
             });

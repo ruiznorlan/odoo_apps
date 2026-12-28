@@ -5,24 +5,24 @@
             <div class="o_emerald_reports_ruler o_emerald_reports_ruler_top" t-attf-style="width: {{ this.design.contentWidth() }}pt">
                 <span t-foreach="this.getRulerMarks(this.design.contentWidth())" t-as="cm" t-key="cm" t-attf-style="left: {{ cm }}cm" t-out="cm"/>
             </div>
-            <div t-foreach="this.design.state.definition.sections" t-as="section" t-key="section.type"
-                 class="o_emerald_reports_section d-flex" t-att-class="{ o_selected: this.isSectionSelected(section) }"
-                 t-att-data-section="section.type">
-                <button class="o_emerald_reports_section_name btn text-start" t-on-click="() => this.design.select(section.type)"
-                        t-out="this.sectionLabels[section.type]"/>
+            <div t-foreach="this.design.state.definition.sections" t-as="section" t-key="this.getSectionKey(section)"
+                 class="o_emerald_reports_section d-flex" t-att-class="{ o_selected: this.isSectionSelected(section), o_emerald_reports_hidden: section.hidden }"
+                 t-att-data-section="this.getSectionKey(section)">
+                <button class="o_emerald_reports_section_name btn text-start" t-on-click="() => this.design.select(this.getSectionKey(section))"
+                        t-att-title="this.design.getSectionLabel(section)" t-out="this.design.getSectionLabel(section)"/>
                 <div class="o_emerald_reports_ruler o_emerald_reports_ruler_side" t-attf-style="height: {{ section.height }}pt">
                     <span t-foreach="this.getRulerMarks(section.height)" t-as="cm" t-key="cm" t-attf-style="top: {{ cm }}cm" t-out="cm || ''"/>
                 </div>
                 <div class="o_emerald_reports_section_body position-relative"
-                     t-attf-style="width: {{ this.design.contentWidth() }}pt; height: {{ section.height }}pt"
-                     t-on-click.self="() => this.design.select(section.type)">
+                     t-att-style="this.getSectionStyle(section)"
+                     t-on-click.self="() => this.design.select(this.getSectionKey(section))">
                     <div t-foreach="section.elements" t-as="element" t-key="element.id"
                          class="o_emerald_reports_element position-absolute" role="button" tabindex="0"
                          t-attf-class="o_emerald_reports_element_{{ element.type }}"
                          t-att-class="{ o_selected: this.design.selection()?.elementId === element.id }"
                          t-att-style="this.getElementStyle(element)" t-att-data-id="element.id" t-att-data-type="element.type"
                          t-att-aria-label="this.getElementLabel(element) || element.type"
-                         t-on-pointerdown="() => this.design.select(section.type, element.id)"
+                         t-on-pointerdown="() => this.design.select(this.getSectionKey(section), element.id)"
                          t-on-keydown="(ev) => this.onElementKeydown(ev, section, element)">
                         <div class="o_emerald_reports_element_text" t-out="this.getElementLabel(element)"/>
                         <div t-if="this.design.selection()?.elementId === element.id" class="o_emerald_reports_handle o_emerald_reports_handle_element"/>

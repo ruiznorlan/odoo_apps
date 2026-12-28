@@ -33,7 +33,7 @@ $o-emerald-reports-accent: #03af89;
 }
 
 .o_emerald_reports_properties {
-    width: 240px;
+    width: 260px;
     flex-shrink: 0;
 
     .o_emerald_reports_grid {
@@ -134,6 +134,13 @@ $o-emerald-reports-accent: #03af89;
                 box-shadow: inset 4px 0 0 $o-emerald-reports-accent;
                 font-weight: 700;
             }
+        }
+    }
+
+    .o_emerald_reports_hidden {
+        .o_emerald_reports_section_name,
+        .o_emerald_reports_section_body {
+            opacity: 0.45;
         }
     }
 

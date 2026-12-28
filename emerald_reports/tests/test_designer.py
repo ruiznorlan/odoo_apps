@@ -33,3 +33,31 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
             'emerald_reports_preview_error', login='emerald_designer',
         )
         self.assertEqual(report.definition['sections'][2]['height'], 1500)
+
+    def test_groups_tour(self):
+        country = self.env.ref('base.cr')
+        self.env['res.partner'].create([
+            {'name': "AAA Emerald Customer", 'country_id': country.id},
+            {'name': "BBB Emerald Customer", 'country_id': country.id},
+        ])
+        report = self.create_report(detail=(20, [
+            {'id': 'name', 'type': 'field', 'field': 'name', 'x': 30, 'y': 2, 'width': 150, 'height': 14},
+        ]))
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer',
+            'emerald_reports_groups', login='emerald_designer',
+        )
+        definition = report.definition
+        self.assertEqual(
+            [(group['field'], group['interval'], group['repeat_header']) for group in definition['groups']],
+            [('create_date', 'year', False), ('country_id', None, True)],
+        )
+        self.assertEqual(definition['data']['order'], [{'field': 'name', 'direction': 'desc'}])
+        sections = {(section['type'], section.get('group')): section for section in definition['sections']}
+        self.assertTrue(sections['detail', None]['hidden'])
+        for key in (('group_footer', 'group_1'), ('group_footer', 'group_2'), ('report_footer', None)):
+            [summary] = sections[key]['elements']
+            self.assertEqual(
+                (summary['type'], summary['field'], summary['operation'], summary['x']),
+                ('summary', 'name', 'count', 30),
+            )

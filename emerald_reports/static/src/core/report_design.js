@@ -14,10 +14,12 @@ export const PAGE_FORMATS = {
     a5: { label: "A5", width: 419.53, height: 595.28 },
 };
 
-export const SECTION_LABELS = {
+const SECTION_LABELS = {
     report_header: _t("Report Header"),
     page_header: _t("Page Header"),
+    group_header: _t("Group Header"),
     detail: _t("Details"),
+    group_footer: _t("Group Footer"),
     report_footer: _t("Report Footer"),
     page_footer: _t("Page Footer"),
 };
@@ -33,7 +35,26 @@ export const SPECIAL_FIELDS = {
     report_name: { label: _t("Report Name"), width: 250 },
     company_name: { label: _t("Company"), width: 200 },
     user_name: { label: _t("User"), width: 150 },
+    group_name: { label: _t("Group Name"), width: 250 },
 };
+
+export const OPERATIONS = {
+    sum: _t("Sum"),
+    count: _t("Count"),
+    average: _t("Average"),
+    minimum: _t("Minimum"),
+    maximum: _t("Maximum"),
+};
+
+export const INTERVALS = {
+    day: _t("Day"),
+    week: _t("Week"),
+    month: _t("Month"),
+    quarter: _t("Quarter"),
+    year: _t("Year"),
+};
+
+export const MAX_GROUPS = 5;
 
 /** Field types that can be printed, with the initial width of their column */
 export const FIELD_WIDTHS = {
@@ -48,7 +69,14 @@ export const FIELD_WIDTHS = {
     selection: 80,
     text: 200,
 };
-const NUMERIC_TYPES = ["integer", "float", "monetary"];
+export const NUMERIC_TYPES = ["integer", "float", "monetary"];
+export const DATE_TYPES = ["date", "datetime"];
+const SUMMARY_SECTIONS = ["report_header", "group_header", "group_footer", "report_footer"];
+
+/** Identifies a section: its type, or its type and its group. */
+export function getSectionKey({ type, group }) {
+    return group ? `${type}:${group}` : type;
+}
 
 /** Must match MAX_LENGTH in engine/definition.py */
 const MAX_LENGTH = 2000;
@@ -69,10 +97,11 @@ const DEFAULT_STYLE = {
 
 /** Report being designed: its definition, the selection and the operations on them. */
 export class ReportDesign {
-    /** @type {{ sectionType: string, elementId?: string } | null} */
+    /** @type {{ sectionKey: string, elementId?: string } | null} */
     selection = signal(null);
     /** Description of the field paths, for display only */
     fieldLabels = proxy({});
+    fieldTypes = proxy({});
     savedDefinition = signal("");
 
     constructor(definition) {
@@ -86,7 +115,7 @@ export class ReportDesign {
 
     selectedSection = computed(() => {
         const selection = this.selection();
-        return selection ? this.getSection(selection.sectionType) : null;
+        return selection ? this.getSection(selection.sectionKey) : null;
     });
 
     selectedElement = computed(() => {
@@ -138,21 +167,46 @@ export class ReportDesign {
         return true;
     }
 
-    getSection(type) {
-        return this.state.definition.sections.find((section) => section.type === type);
+    /** Load the label and the type of a field path. */
+    async loadField(fieldService, resModel, path) {
+        const [{ displayNames }, { fieldDef }] = await Promise.all([
+            fieldService.loadPathDescription(resModel, path),
+            fieldService.loadFieldInfo(resModel, path),
+        ]);
+        this.fieldLabels[path] = displayNames.join(" › ");
+        this.fieldTypes[path] = fieldDef?.type;
     }
 
-    select(sectionType, elementId) {
-        this.selection.set(sectionType ? { sectionType, elementId } : null);
+    getSection(key) {
+        return this.state.definition.sections.find((section) => getSectionKey(section) === key);
+    }
+
+    getSectionLabel({ type, group }) {
+        const label = SECTION_LABELS[type].toString();
+        if (!group) {
+            return label;
+        }
+        const { groups } = this.state.definition;
+        const position = groups.findIndex(({ id }) => id === group);
+        const { field } = groups[position];
+        return `${label} ${position + 1}: ${this.fieldLabels[field] || field}`;
+    }
+
+    canSummarize({ type }) {
+        return SUMMARY_SECTIONS.includes(type);
+    }
+
+    select(sectionKey, elementId) {
+        this.selection.set(sectionKey ? { sectionKey, elementId } : null);
     }
 
     /**
      * @param {{ kind: string, name?: string, label?: string, fieldType?: string }} item
-     * @param {string} sectionType
+     * @param {string} sectionKey
      * @param {{ x: number, y: number }} [position] next to the last object by default
      */
-    addItem(item, sectionType, position) {
-        const section = this.getSection(sectionType);
+    addItem(item, sectionKey, position) {
+        const section = this.getSection(sectionKey);
         const element = this.createElement(item);
         if (!position) {
             const ends = section.elements.map(({ x, width }) => x + width);
@@ -160,10 +214,10 @@ export class ReportDesign {
         }
         this.placeElement(element, section, position);
         section.elements.push(element);
-        if (item.kind === "field" && sectionType === "detail") {
+        if (item.kind === "field" && sectionKey === "detail") {
             this.addColumnTitle(element, item.label);
         }
-        this.select(sectionType, element.id);
+        this.select(sectionKey, element.id);
     }
 
     createElement({ kind, name, fieldType }) {
@@ -219,11 +273,11 @@ export class ReportDesign {
         return `object_${number}`;
     }
 
-    moveElement(elementId, sectionType, position) {
+    moveElement(elementId, sectionKey, position) {
         const origin = this.state.definition.sections.find(({ elements }) =>
             elements.some(({ id }) => id === elementId)
         );
-        const target = this.getSection(sectionType);
+        const target = this.getSection(sectionKey);
         const index = origin.elements.findIndex(({ id }) => id === elementId);
         const element = origin.elements[index];
         this.placeElement(element, target, position);
@@ -231,7 +285,8 @@ export class ReportDesign {
             origin.elements.splice(index, 1);
             target.elements.push(element);
         }
-        this.select(sectionType, elementId);
+        this.adaptElement(element, target);
+        this.select(sectionKey, elementId);
     }
 
     placeElement(element, section, { x, y }) {
@@ -254,13 +309,117 @@ export class ReportDesign {
     }
 
     removeSelectedElement() {
-        const { sectionType, elementId } = this.selection();
-        const { elements } = this.getSection(sectionType);
+        const { sectionKey, elementId } = this.selection();
+        const { elements } = this.getSection(sectionKey);
         elements.splice(
             elements.findIndex(({ id }) => id === elementId),
             1
         );
-        this.select(sectionType);
+        this.select(sectionKey);
+    }
+
+    /** Some objects are only valid in certain sections. */
+    adaptElement(element, section) {
+        if (element.type === "summary" && !this.canSummarize(section)) {
+            this.setOperation(element, "");
+        }
+        if (element.special === "group_name" && !section.group) {
+            element.special = "report_name";
+        }
+        if (["page_header", "page_footer"].includes(section.type)) {
+            delete element.can_grow;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Groups and summaries
+    // -------------------------------------------------------------------------
+
+    /** Print a summary of the field instead of its value, or its value without `operation`. */
+    setOperation(element, operation) {
+        if (operation) {
+            element.type = "summary";
+            element.operation = operation;
+        } else {
+            element.type = "field";
+            delete element.operation;
+        }
+    }
+
+    /** Copy a field of the details, as a summary, below its column in every footer. */
+    addSummaries(element, operation) {
+        for (const section of this.state.definition.sections) {
+            if (!["group_footer", "report_footer"].includes(section.type)) {
+                continue;
+            }
+            const summary = {
+                ...element,
+                id: this.generateId(),
+                y: 0,
+                style: { ...element.style, bold: true },
+            };
+            delete summary.can_grow;
+            this.setOperation(summary, operation);
+            section.elements.push(summary);
+            this.fitSection(section);
+        }
+    }
+
+    addGroup(field) {
+        const { groups, sections } = this.state.definition;
+        const ids = groups.map(({ id }) => id);
+        let number = 1;
+        while (ids.includes(`group_${number}`)) {
+            number++;
+        }
+        const id = `group_${number}`;
+        groups.push({
+            id,
+            field,
+            interval: null,
+            direction: "asc",
+            keep_together: false,
+            repeat_header: false,
+        });
+        const detail = sections.findIndex(({ type }) => type === "detail");
+        const name = this.createElement({ kind: "special", name: "group_name" });
+        name.y = 2.83;
+        name.style.bold = true;
+        const height = DEFAULT_HEIGHT + 5.67;
+        sections.splice(
+            detail,
+            1,
+            { type: "group_header", group: id, height, elements: [name] },
+            sections[detail],
+            { type: "group_footer", group: id, height, elements: [] }
+        );
+        return groups.at(-1);
+    }
+
+    removeGroup(groupId) {
+        const { definition } = this.state;
+        this.selection.set(null);
+        definition.groups = definition.groups.filter(({ id }) => id !== groupId);
+        definition.sections = definition.sections.filter(({ group }) => group !== groupId);
+    }
+
+    /** Move a group one level up, that is, outside the previous one. */
+    raiseGroup(index) {
+        const { definition } = this.state;
+        const groups = [...definition.groups];
+        groups.splice(index - 1, 2, groups[index], groups[index - 1]);
+        const find = (type, { id }) => this.getSection(getSectionKey({ type, group: id }));
+        const single = (type) => this.getSection(type);
+        definition.sections = [
+            single("report_header"),
+            single("page_header"),
+            ...groups.map((group) => find("group_header", group)),
+            single("detail"),
+            ...groups.toReversed().map((group) => find("group_footer", group)),
+            single("report_footer"),
+            single("page_footer"),
+        ];
+        definition.groups = groups;
     }
 
     resizeSection(section, height) {

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.DataPanel.Direction">
+        <button class="o_emerald_reports_direction btn btn-sm btn-link p-0" t-on-click="() => this.toggleDirection(item)"
+                t-att-title="this.directionLabels[item.direction]"
+                t-att-aria-label="this.directionLabels[item.direction]" t-att-data-direction="item.direction">
+            <i class="oi" t-att-data-icon="item.direction === 'asc' ? 'north' : 'south'" role="img" aria-hidden="true"/>
+        </button>
+    </t>
+
+    <t t-name="emerald_reports.DataPanel">
+        <section class="mb-4">
+            <h3 class="h5">Filter</h3>
+            <div class="o_emerald_reports_filter small mb-2">
+                <DomainSelector resModel="this.props.resModel" domain="this.definition.data.domain" readonly="true"/>
+            </div>
+            <button class="o_emerald_reports_edit_filter btn btn-sm btn-secondary w-100" t-on-click="this.onEditFilter">
+                <i class="oi me-1" data-icon="filter_alt" role="img" aria-hidden="true"/>Edit filter
+            </button>
+        </section>
+        <section class="mb-4">
+            <h3 class="h5">Groups</h3>
+            <div t-foreach="this.definition.groups" t-as="group" t-key="group.id" class="o_emerald_reports_group border rounded p-2 mb-2">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="fw-bold text-truncate flex-grow-1" t-out="group_index + 1 + '. ' + this.props.design.fieldLabels[group.field]" t-att-title="group.field"/>
+                    <t t-call="emerald_reports.DataPanel.Direction" item="group"/>
+                    <button t-if="group_index" class="o_emerald_reports_raise_group btn btn-sm btn-link p-0" title="Move out of the previous group" aria-label="Move out of the previous group"
+                            t-on-click="() => this.props.design.raiseGroup(group_index)"><i class="oi" data-icon="keyboard_arrow_up" role="img" aria-hidden="true"/></button>
+                    <button class="o_emerald_reports_remove_group btn btn-sm btn-link p-0" title="Remove the group and its sections" aria-label="Remove the group and its sections"
+                            t-on-click="() => this.props.design.removeGroup(group.id)"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                </div>
+                <select t-if="this.canChooseInterval(group)" class="form-select form-select-sm mb-2" name="interval" aria-label="Interval"
+                        t-on-change="(ev) => group.interval = ev.target.value or null">
+                    <option value="" t-att-selected="!group.interval">Each value</option>
+                    <option t-foreach="Object.entries(this.intervals)" t-as="interval" t-key="interval[0]" t-att-value="interval[0]"
+                            t-att-selected="group.interval === interval[0]" t-out="interval[1]"/>
+                </select>
+                <label class="d-flex align-items-center gap-2 small">
+                    <input type="checkbox" class="form-check-input m-0" name="keep_together" t-att-checked="group.keep_together"
+                           t-on-change="(ev) => group.keep_together = ev.target.checked"/>Keep together on a page
+                </label>
+                <label class="d-flex align-items-center gap-2 small">
+                    <input type="checkbox" class="form-check-input m-0" name="repeat_header" t-att-checked="group.repeat_header"
+                           t-on-change="(ev) => group.repeat_header = ev.target.checked"/>Repeat header on each page
+                </label>
+            </div>
+            <button t-if="this.definition.groups.length &lt; this.maxGroups" class="o_emerald_reports_add_group btn btn-sm btn-secondary w-100" t-on-click="this.onClickAddGroup">
+                <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Group by a field
+            </button>
+        </section>
+        <section class="mb-4">
+            <h3 class="h5">Order of the records</h3>
+            <div t-foreach="this.definition.data.order" t-as="item" t-key="item.field" class="o_emerald_reports_order d-flex align-items-center gap-2 mb-1">
+                <span class="flex-grow-1 fw-bold text-truncate" t-out="this.props.design.fieldLabels[item.field]" t-att-title="item.field"/>
+                <t t-call="emerald_reports.DataPanel.Direction" item="item"/>
+                <button class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.definition.data.order.splice(item_index, 1)">
+                    <i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+            </div>
+            <button t-if="this.definition.data.order.length &lt; 5" class="o_emerald_reports_add_order btn btn-sm btn-secondary w-100" t-on-click="this.onClickAddOrder">
+                <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Sort by a field
+            </button>
+        </section>
+    </t>
+</templates>

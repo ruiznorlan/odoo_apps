@@ -22,7 +22,7 @@
                 <t t-if="this.state.tab === 'design'">
                     <FieldExplorer resModel="this.report.model" onAdd="(item) => this.addItem(item)"/>
                     <DesignCanvas design="this.design"/>
-                    <PropertyPanel design="this.design"/>
+                    <PropertyPanel design="this.design" resModel="this.report.model"/>
                 </t>
                 <ReportPreview t-else="" t-key="this.state.previewKey" reportId="this.reportId" definition="this.getUnsavedDefinition()" beforeDownload="() => this.save()"/>
             </div>

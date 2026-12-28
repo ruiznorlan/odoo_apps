@@ -25,13 +25,27 @@ El modelo no se puede cambiar después de guardar.
 |---|---|
 | Encabezado de reporte | Una vez, al principio |
 | Encabezado de página | Arriba en cada página |
+| Encabezado de grupo | Antes del primer registro de cada grupo |
 | Detalle | Una vez por registro |
+| Pie de grupo | Después del último registro de cada grupo |
 | Pie de reporte | Una vez, después del último registro |
 | Pie de página | Abajo en cada página |
 
-Un campo colocado en un encabezado muestra el valor del primer registro de la página. En un pie, el del último.
+Un campo colocado en un encabezado muestra el valor del primer registro de la página o del grupo. En un pie, el del último.
 
 Para cambiar el alto de una sección, arrastre su borde inferior. Una sección nunca es más baja que los objetos que contiene.
+
+Pulse el nombre de una sección para ver sus opciones:
+
+| Opción | Efecto |
+|---|---|
+| Ocultar | No se imprime. Sus registros siguen contando en los resúmenes: oculte el detalle para obtener solo los totales |
+| Ocultar si está vacía | No se imprime cuando ninguno de sus textos tiene contenido |
+| Página nueva antes o después | Empieza una página antes o después de la sección |
+| Fondo | Color de toda la sección |
+| Fondo de las filas alternas | Color de una fila de cada dos del detalle |
+
+Las secciones de página solo admiten ocultar y fondo.
 
 ## Colocar objetos
 
@@ -41,7 +55,7 @@ A la izquierda están los objetos disponibles:
 
 - **Texto** y **Línea**.
 - **Campos** del modelo. La flecha junto a un campo abre los del registro relacionado; por ejemplo, el país del cliente. El buscador encuentra los campos que ya están a la vista: abra antes la relación que le interese.
-- **Campos especiales**: número de página, total de páginas, «Página N de M», número y total de registros, fecha y hora de impresión, nombre del reporte, empresa y usuario.
+- **Campos especiales**: número de página, total de páginas, «Página N de M», número y total de registros, fecha y hora de impresión, nombre del reporte, empresa, usuario y nombre del grupo. Este último solo sirve en las secciones de un grupo.
 
 Arrastre el objeto a una sección. También puede hacer doble clic, o pulsar Intro, para añadirlo al final del detalle. Al soltar un campo en el detalle se crea su título en el encabezado de página.
 
@@ -54,12 +68,48 @@ Arrastre el objeto a una sección. También puede hacer doble clic, o pulsar Int
 | Cambiar el tamaño | Arrastre el cuadro de su esquina inferior derecha |
 | Eliminar | Tecla Supr o botón **Quitar** |
 
-El panel derecho muestra las propiedades de lo seleccionado. Con un clic en el fondo gris se quita la selección y aparecen el papel, la orientación y los márgenes.
+El panel derecho muestra las propiedades de lo seleccionado. Con un clic en el fondo gris se quita la selección y aparecen el filtro, los grupos, el orden, el papel, la orientación y los márgenes.
 
 ### Cuando un valor no cabe
 
 - **Textos:** ocupan más líneas si el objeto tiene alto suficiente. Lo que sobra se sustituye por «…».
+- **Crecer con el texto:** con esta opción, el objeto y su sección aumentan de alto hasta mostrar todo el texto. Lo que está debajo se desplaza. No está disponible en las secciones de página.
 - **Números:** se muestran como `####`, para que nunca se lea una cifra incompleta. Ensanche el objeto.
+
+## Filtrar, agrupar y ordenar
+
+![Grupos](../static/description/img/06_grupos.png)
+
+Haga clic en el fondo gris del diseñador, sin nada seleccionado, para ver estas opciones a la derecha.
+
+**Filtro.** Pulse **Editar filtro** y añada reglas, como en las listas de Odoo. Las fechas pueden ser relativas, como «hoy» o los últimos seis meses, y se calculan cada vez que se abre el reporte. No se admiten expresiones de Python, como `uid`.
+
+**Grupos.** Pulse **Agrupar por un campo** y elija el campo. Se crean el encabezado del grupo, con su nombre, y el pie, vacío.
+
+- Las fechas se agrupan por mes. Puede cambiarlo a día, semana, trimestre, año o cada valor.
+- La flecha hacia arriba o abajo cambia entre orden ascendente y descendente. Los registros sin valor quedan siempre al final, en el grupo «Ninguno».
+- El botón **Sacar del grupo anterior** cambia el orden de los grupos.
+- **Mantener junto en una página** pasa el grupo a la página siguiente si no cabe en la actual. Si es más alto que una página, se divide.
+- **Repetir encabezado en cada página** lo vuelve a imprimir cuando el grupo continúa.
+
+**Orden de los registros.** Pulse **Ordenar por un campo**. Se aplica dentro de cada grupo. Solo admite campos del propio modelo.
+
+## Subtotales y totales
+
+![Subtotales](../static/description/img/07_subtotales.png)
+
+1. Seleccione el campo en el detalle, por ejemplo *Total*.
+2. En **Añadir un resumen a los pies**, elija la operación. El resumen aparece bajo la columna, en el pie de cada grupo y en el del reporte.
+
+También puede arrastrar un campo a un encabezado o pie, de grupo o de reporte, y elegir la operación en **Mostrar**.
+
+| Operación | Campos |
+|---|---|
+| Suma y promedio | Números e importes |
+| Mínimo y máximo | Números, importes y fechas |
+| Cuenta | Todos. Cuenta los registros con valor; el cero es un valor |
+
+**Varias monedas.** Los importes se resumen por separado y ocupan una línea por moneda. No se convierten ni se suman entre sí. La sección crece para mostrarlas todas.
 
 ## Vista previa y PDF
 
@@ -75,7 +125,8 @@ Quien solo consulta reportes usa el botón **Ver** de la lista.
 
 ## Límites de esta versión
 
-- Sin grupos, subtotales, filtros ni orden propio: se imprimen todos los registros que la persona puede leer, en el orden habitual del modelo.
+- Sin fórmulas ni parámetros. El filtro es el mismo para todas las personas.
+- **Descartar** deshace todos los cambios sin guardar; todavía no se pueden deshacer uno a uno.
 - No se pueden imprimir imágenes, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
 - La letra incluida cubre alfabetos latino, griego y cirílico, no árabe, chino ni emojis.
 - Un reporte admite hasta 50.000 registros. El administrador puede cambiarlo; vea la [guía técnica](guia_tecnica.md#configuración).

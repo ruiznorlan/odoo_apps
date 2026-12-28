@@ -75,14 +75,15 @@ export class ReportDesigner extends Component {
     }
 
     async loadFieldLabels({ model, definition }) {
-        const paths = definition.sections.flatMap(({ elements }) =>
-            elements.filter(({ type }) => type === "field").map(({ field }) => field)
-        );
+        const paths = [
+            ...definition.groups.map(({ field }) => field),
+            ...definition.data.order.map(({ field }) => field),
+            ...definition.sections.flatMap(({ elements }) =>
+                elements.filter(({ field }) => field).map(({ field }) => field)
+            ),
+        ];
         await Promise.all(
-            [...new Set(paths)].map(async (path) => {
-                const { displayNames } = await this.fieldService.loadPathDescription(model, path);
-                this.design.fieldLabels[path] = displayNames.join(" › ");
-            })
+            [...new Set(paths)].map((path) => this.design.loadField(this.fieldService, model, path))
         );
     }
 
@@ -99,7 +100,7 @@ export class ReportDesigner extends Component {
                 const body = section.querySelector(".o_emerald_reports_section_body");
                 const { left, top } = body.getBoundingClientRect();
                 return {
-                    sectionType: section.dataset.section,
+                    sectionKey: section.dataset.section,
                     position: {
                         x: (x - left) / PIXELS_PER_POINT,
                         y: (y - top) / PIXELS_PER_POINT,
@@ -113,15 +114,17 @@ export class ReportDesigner extends Component {
     onItemDrop({ kind, name, label, fieldType }, x, y) {
         const target = this.locate(x, y);
         if (target) {
-            this.addItem({ kind, name, label, fieldType }, target.sectionType, target.position);
+            this.addItem({ kind, name, label, fieldType }, target.sectionKey, target.position);
         }
     }
 
-    addItem(item, sectionType = "detail", position) {
+    addItem(item, sectionKey = "detail", position) {
         if (item.kind === "field") {
             this.design.fieldLabels[item.name] ||= item.label;
+            this.design.fieldTypes[item.name] ||= item.fieldType;
         }
-        this.design.addItem(item, sectionType, position);
+        this.design.addItem(item, sectionKey, position);
+        this.design.adaptElement(this.design.selectedElement(), this.design.selectedSection());
     }
 
     onElementDrop(element) {
@@ -130,7 +133,7 @@ export class ReportDesigner extends Component {
         const target = this.locate(left + 1, top + height / 2);
         if (target) {
             const { x, y } = target.position;
-            this.design.moveElement(element.dataset.id, target.sectionType, {
+            this.design.moveElement(element.dataset.id, target.sectionKey, {
                 x,
                 y: y - height / 2 / PIXELS_PER_POINT,
             });

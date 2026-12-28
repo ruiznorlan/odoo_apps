@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 04:11+0000\n"
-"PO-Revision-Date: 2026-12-28 04:11+0000\n"
+"POT-Creation-Date: 2026-12-28 04:41+0000\n"
+"PO-Revision-Date: 2026-12-28 04:41+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -34,6 +34,12 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
+msgid "A report cannot have more than %s groups."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
 msgid "A report cannot have more than %s objects."
 msgstr ""
 
@@ -46,6 +52,12 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__active
 msgid "Active"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Add a summary to the footers"
 msgstr ""
 
 #. module: emerald_reports
@@ -80,6 +92,30 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.js:0
+msgid "Ascending"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Average"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Background"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Background of alternate rows"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "Bold"
 msgstr ""
@@ -100,6 +136,12 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Choose..."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Color"
 msgstr ""
 
@@ -108,6 +150,12 @@ msgstr ""
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__company_id
 msgid "Company"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Count"
 msgstr ""
 
 #. module: emerald_reports
@@ -137,8 +185,20 @@ msgid "Data Model"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Day"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__definition
 msgid "Definition"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.js:0
+msgid "Descending"
 msgstr ""
 
 #. module: emerald_reports
@@ -200,6 +260,18 @@ msgid "Drag to change the height of the section"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Each value"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Edit filter"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model,name:emerald_reports.model_emerald_report
 msgid "Emerald Report"
 msgstr ""
@@ -219,6 +291,18 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Filter"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.js:0
+msgid "Filter of the report"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Font size (pt)"
 msgstr ""
@@ -231,8 +315,56 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Group Footer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Group Header"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Group Name"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Group by a field"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Groups"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Grow with the text"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Height (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Hide"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Hide if blank"
 msgstr ""
 
 #. module: emerald_reports
@@ -242,8 +374,20 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Interval"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "Italic"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Keep together on a page"
 msgstr ""
 
 #. module: emerald_reports
@@ -305,13 +449,49 @@ msgid "Margins (cm)"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Maximum"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Minimum"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__model
 msgid "Model Name"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Month"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Move out of the previous group"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__name
 msgid "Name"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "New page after"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "New page before"
 msgstr ""
 
 #. module: emerald_reports
@@ -323,8 +503,26 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "No color"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "No field found"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/grouping.py:0
+msgid "None"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "Only dates can be grouped by interval."
 msgstr ""
 
 #. module: emerald_reports
@@ -332,6 +530,12 @@ msgstr ""
 msgid ""
 "Open the reports and download them, with the data that the user can already "
 "read."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Order of the records"
 msgstr ""
 
 #. module: emerald_reports
@@ -415,13 +619,32 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Quarter"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Record Number"
 msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Remove"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Remove the group and its sections"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Repeat header on each page"
 msgstr ""
 
 #. module: emerald_reports
@@ -495,14 +718,46 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Show"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "Show related fields"
 msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Sort by a field"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "Special fields"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Sum"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid ""
+"Summaries can only be placed in the headers and footers of the groups and of"
+" the report."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Summary added to the footers"
 msgstr ""
 
 #. module: emerald_reports
@@ -535,7 +790,32 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/datasource.py:0
+msgid "The field “%s” cannot be summarized with that operation."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
 msgid "The field “%s” has a type that reports cannot print yet."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.js:0
+msgid "The filter can only contain values, not expressions."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The filter of the report is not valid."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The group name can only be placed in the sections of a group."
 msgstr ""
 
 #. module: emerald_reports
@@ -548,6 +828,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "The records cannot be sorted by the field “%s”."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
 msgid "The report definition is not valid."
 msgstr ""
@@ -555,6 +841,7 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/pagination.py:0
+#: code:addons/emerald_reports/engine/report_run.py:0
 msgid ""
 "The sections are taller than the page. Reduce their height or the margins."
 msgstr ""
@@ -562,8 +849,7 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
-msgid ""
-"There are too many objects on each page. Make the details section taller."
+msgid "There are too many objects on each page. Make the sections taller."
 msgstr ""
 
 #. module: emerald_reports
@@ -617,6 +903,12 @@ msgid "User"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Value"
+msgstr ""
+
+#. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_list
 msgid "View"
 msgstr ""
@@ -624,6 +916,18 @@ msgstr ""
 #. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 msgid "View Report"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Week"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/grouping.py:0
+msgid "Week %(week)s of %(year)s"
 msgstr ""
 
 #. module: emerald_reports
@@ -635,6 +939,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Width (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Year"
 msgstr ""
 
 #. module: emerald_reports

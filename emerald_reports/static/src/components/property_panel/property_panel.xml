@@ -6,13 +6,29 @@
             <t t-set="section" t-value="this.design.selectedSection()"/>
             <t t-if="element" t-call="emerald_reports.PropertyPanel.Element"/>
             <t t-elif="section">
-                <h3 class="h5" t-out="this.sectionLabels[section.type]"/>
-                <label class="d-block small text-muted">Height (cm)
+                <h3 class="h5" t-out="this.design.getSectionLabel(section)"/>
+                <label class="d-block small text-muted mb-3">Height (cm)
                     <input type="number" class="form-control form-control-sm" name="section_height" step="0.1" min="0"
                            t-att-value="this.toCm(section.height)" t-on-change="(ev) => this.onSectionHeightChange(ev, section)"/>
                 </label>
+                <label t-foreach="this.getSectionOptions(section)" t-as="option" t-key="option[0]" class="d-flex align-items-center gap-2 mb-2">
+                    <input type="checkbox" class="form-check-input m-0" t-att-name="option[0]" t-att-checked="section[option[0]]"
+                           t-on-change="(ev) => section[option[0]] = ev.target.checked"/><t t-out="option[1]"/>
+                </label>
+                <t t-foreach="section.type === 'detail' ? ['background', 'alternate_background'] : ['background']" t-as="background" t-key="background">
+                    <div class="small text-muted mt-3" t-out="background === 'background' ? this.backgroundLabel : this.alternateLabel"/>
+                    <div class="d-flex gap-2">
+                        <input type="color" class="form-control form-control-sm form-control-color" t-att-name="background"
+                               t-att-aria-label="background === 'background' ? this.backgroundLabel : this.alternateLabel"
+                               t-att-value="(section[background] or '#FFFFFF').toLowerCase()" t-on-input="(ev) => section[background] = ev.target.value"/>
+                        <button t-if="section[background]" class="btn btn-sm btn-secondary" t-on-click="() => section[background] = null">No color</button>
+                    </div>
+                </t>
             </t>
-            <t t-else="" t-call="emerald_reports.PropertyPanel.Page"/>
+            <t t-else="">
+                <DataPanel design="this.design" resModel="this.props.resModel"/>
+                <t t-call="emerald_reports.PropertyPanel.Page"/>
+            </t>
         </aside>
     </t>
 
@@ -21,6 +37,23 @@
         <label t-if="element.type === 'text'" class="d-block small text-muted mb-3">Text
             <textarea class="form-control form-control-sm" name="text" rows="3" maxlength="5000" t-att-value="element.text"
                       t-on-input="(ev) => element.text = ev.target.value"/>
+        </label>
+        <label t-if="['field', 'summary'].includes(element.type) and this.design.canSummarize(section)" class="d-block small text-muted mb-3">Show
+            <select class="form-select form-select-sm" name="operation" t-on-change="(ev) => this.design.setOperation(element, ev.target.value)">
+                <option value="" t-att-selected="element.type === 'field'">Value</option>
+                <option t-foreach="this.getOperations(element)" t-as="operation" t-key="operation[0]" t-att-value="operation[0]"
+                        t-att-selected="element.operation === operation[0]" t-out="operation[1]"/>
+            </select>
+        </label>
+        <label t-if="element.type === 'field' and section.type === 'detail'" class="d-block small text-muted mb-3">Add a summary to the footers
+            <select class="form-select form-select-sm" name="add_summaries" t-on-change="(ev) => this.onAddSummaries(ev, element)">
+                <option value="">Choose...</option>
+                <option t-foreach="this.getOperations(element)" t-as="operation" t-key="operation[0]" t-att-value="operation[0]" t-out="operation[1]"/>
+            </select>
+        </label>
+        <label t-if="this.canGrow(element, section)" class="d-flex align-items-center gap-2 mb-3">
+            <input type="checkbox" class="form-check-input m-0" name="can_grow" t-att-checked="element.can_grow"
+                   t-on-change="(ev) => element.can_grow = ev.target.checked"/>Grow with the text
         </label>
         <div class="o_emerald_reports_grid mb-3">
             <label class="small text-muted">Left (cm)

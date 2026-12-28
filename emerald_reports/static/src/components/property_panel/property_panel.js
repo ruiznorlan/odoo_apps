@@ -4,20 +4,30 @@
 import { Component, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
-import { PAGE_FORMATS, SECTION_LABELS, SPECIAL_FIELDS } from "../../core/report_design";
+import {
+    DATE_TYPES,
+    NUMERIC_TYPES,
+    OPERATIONS,
+    PAGE_FORMATS,
+    SPECIAL_FIELDS,
+} from "../../core/report_design";
+import { DataPanel } from "../data_panel/data_panel";
 import { fromCm, toCm } from "../../core/units";
 
 /** Edits the selected object or section, or the page when nothing is selected. */
 export class PropertyPanel extends Component {
     static template = "emerald_reports.PropertyPanel";
+    static components = { DataPanel };
 
     props = useProps({
         design: t.object(),
+        resModel: t.string(),
     });
 
     pageFormats = PAGE_FORMATS;
-    sectionLabels = SECTION_LABELS;
     toCm = toCm;
+    backgroundLabel = _t("Background");
+    alternateLabel = _t("Background of alternate rows");
     margins = [
         ["margin_top", _t("Top")],
         ["margin_bottom", _t("Bottom")],
@@ -41,6 +51,47 @@ export class PropertyPanel extends Component {
 
     get design() {
         return this.props.design;
+    }
+
+    sectionOptions = [
+        ["hidden", _t("Hide")],
+        ["suppress_blank", _t("Hide if blank")],
+        ["new_page_before", _t("New page before")],
+        ["new_page_after", _t("New page after")],
+    ];
+
+    getSectionOptions({ type }) {
+        return ["page_header", "page_footer"].includes(type)
+            ? this.sectionOptions.slice(0, 1)
+            : this.sectionOptions;
+    }
+
+    canGrow({ type }, section) {
+        return ["text", "field"].includes(type) && !["page_header", "page_footer"].includes(section.type);
+    }
+
+    /** Operations allowed by the type of the field. */
+    getOperations({ field }) {
+        const type = this.design.fieldTypes[field];
+        return Object.entries(OPERATIONS).filter(([operation]) => {
+            switch (operation) {
+                case "sum":
+                case "average":
+                    return NUMERIC_TYPES.includes(type);
+                case "minimum":
+                case "maximum":
+                    return NUMERIC_TYPES.includes(type) || DATE_TYPES.includes(type);
+            }
+            return true;
+        });
+    }
+
+    onAddSummaries(ev, element) {
+        if (ev.target.value) {
+            this.design.addSummaries(element, ev.target.value);
+            this.notification.add(_t("Summary added to the footers"), { type: "success" });
+            ev.target.value = "";
+        }
     }
 
     getElementTitle({ type, field, special }) {

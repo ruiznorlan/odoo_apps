@@ -83,3 +83,64 @@ registry.category("web_tour.tours").add("emerald_reports_preview_error", {
         { trigger: ".o_emerald_reports_preview .alert:contains(taller than the page)" },
     ],
 });
+
+const selectField = (name) => ({
+    trigger: `.o_model_field_selector_popover_item[data-name=${name}] .o_model_field_selector_popover_item_name`,
+    run: "click",
+});
+
+registry.category("web_tour.tours").add("emerald_reports_groups", {
+    steps: () => [
+        { trigger: ".o_emerald_reports_add_group", run: "click" },
+        {
+            content: "Looking at the fields of a relation does not add a group",
+            trigger:
+                ".o_model_field_selector_popover_item[data-name=country_id] .o_model_field_selector_popover_item_relation",
+            run: "click",
+        },
+        { trigger: ".o_model_field_selector_popover_title:contains(Country)" },
+        { trigger: ".o_model_field_selector_popover_close", run: "click" },
+        { trigger: "body:not(:has(.o_model_field_selector_popover)):not(:has(.o_emerald_reports_group))" },
+        { trigger: ".o_emerald_reports_add_group", run: "click" },
+        selectField("country_id"),
+        { trigger: ".o_emerald_reports_group:contains(Country)" },
+        {
+            content: "The group has its own sections",
+            trigger: "[data-section='group_header:group_1']:contains(Group Header 1: Country)",
+        },
+        { trigger: ".o_emerald_reports_group input[name=repeat_header]", run: "click" },
+        { trigger: ".o_emerald_reports_add_group", run: "click" },
+        selectField("create_date"),
+        {
+            content: "Dates are grouped by month by default",
+            trigger: ".o_emerald_reports_group:eq(1) select[name=interval]:value(month)",
+            run: "select year",
+        },
+        {
+            content: "Group first by the date",
+            trigger: ".o_emerald_reports_group:eq(1) .o_emerald_reports_raise_group",
+            run: "click",
+        },
+        { trigger: ".o_emerald_reports_group:eq(0):contains(Created on)" },
+        { trigger: ".o_emerald_reports_add_order", run: "click" },
+        selectField("name"),
+        { trigger: ".o_emerald_reports_order .o_emerald_reports_direction", run: "click" },
+        { trigger: ".o_emerald_reports_order [data-direction=desc]" },
+        {
+            content: "Summarize a column",
+            trigger: `${body("detail")} .o_emerald_reports_element`,
+            run: "click",
+        },
+        { trigger: ".o_emerald_reports_properties select[name=add_summaries]", run: "select count" },
+        { trigger: "[data-section='group_footer:group_1'] .o_emerald_reports_element:contains(Count)" },
+        { trigger: "[data-section='group_footer:group_2'] .o_emerald_reports_element:contains(Count)" },
+        { trigger: `${body("report_footer")} .o_emerald_reports_element:contains(Count)` },
+        { trigger: "[data-section=detail] .o_emerald_reports_section_name", run: "click" },
+        { trigger: ".o_emerald_reports_properties input[name=hidden]", run: "click" },
+        { trigger: "[data-section=detail].o_emerald_reports_hidden" },
+        { trigger: ".o_emerald_reports_tab_preview", run: "click" },
+        { trigger: ".o_emerald_reports_page text:contains(Costa Rica)" },
+        { trigger: ".o_emerald_reports_save", run: "click" },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+    ],
+});
