@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_groups_privilege_emerald_reports" model="res.groups.privilege">
+        <field name="name">Emerald Reports</field>
+        <field name="sequence">50</field>
+        <field name="category_id" ref="base.module_category_productivity"/>
+    </record>
+
+    <record id="emerald_reports_group_user" model="res.groups">
+        <field name="name">User</field>
+        <field name="sequence">10</field>
+        <field name="comment">Open the reports and download them, with the data that the user can already read.</field>
+        <field name="privilege_id" ref="res_groups_privilege_emerald_reports"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
+    <record id="emerald_reports_group_designer" model="res.groups">
+        <field name="name">Designer</field>
+        <field name="sequence">20</field>
+        <field name="comment">Create, modify and delete reports.</field>
+        <field name="privilege_id" ref="res_groups_privilege_emerald_reports"/>
+        <field name="implied_ids" eval="[Command.link(ref('emerald_reports_group_user'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
+</odoo>

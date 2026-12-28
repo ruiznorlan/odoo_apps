@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ReportViewer">
+        <div class="o_action o_emerald_reports_viewer d-flex flex-column h-100">
+            <ControlPanel/>
+            <ReportPreview reportId="this.props.action.context.active_id"/>
+        </div>
+    </t>
+</templates>

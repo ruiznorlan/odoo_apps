@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+emerald_report_access_user,Emerald Report: users open reports,emerald.report,emerald_reports.emerald_reports_group_user,r,
+emerald_report_access_designer,Emerald Report: designers manage reports,emerald.report,emerald_reports.emerald_reports_group_designer,crud,
+emerald_report_access_multi_company,Emerald Report: multi-company,emerald.report,,crud,"[('company_id', 'in', company_ids + [False])]"
+ir_model_access_designer,Models: designers choose the data model,ir.model,emerald_reports.emerald_reports_group_designer,r,

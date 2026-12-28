@@ -1,0 +1,15 @@
+// Same files that the PDF embeds, so both measure the same.
+@each $weight, $style, $file in (
+    (400, normal, "Regular"),
+    (700, normal, "Bold"),
+    (400, italic, "Italic"),
+    (700, italic, "BoldItalic"),
+) {
+    @font-face {
+        font-family: "Emerald Sans";
+        src: url("/emerald_reports/static/fonts/LiberationSans-#{$file}.ttf") format("truetype");
+        font-weight: $weight;
+        font-style: $style;
+        font-display: block;
+    }
+}

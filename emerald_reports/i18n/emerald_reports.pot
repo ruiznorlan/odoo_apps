@@ -1,0 +1,666 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* emerald_reports
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 04:11+0000\n"
+"PO-Revision-Date: 2026-12-28 04:11+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: emerald_reports
+#: model:ir.module.module,description:base.module_emerald_reports
+msgid ""
+"\n"
+"Visual designer of banded reports for Odoo Community: drag fields to the report\n"
+"sections, preview the pages with real data and download the same pages as PDF.\n"
+"\n"
+"Developed by Norlan Ruiz with the assistance of AI (Claude Code).\n"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "%s (copy)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "A report cannot have more than %s objects."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "A text cannot have more than %s characters."
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__active
+msgid "Active"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Align center"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Align left"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Align right"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Alignment"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_search
+msgid "Archived"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Bold"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Bottom"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.actions.act_window,help:emerald_reports.emerald_report_action
+msgid ""
+"Choose a data model, drag its fields to the report sections and preview the "
+"pages with your data."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Color"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__company_id
+msgid "Company"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.actions.act_window,help:emerald_reports.emerald_report_action
+msgid "Create your first report"
+msgstr ""
+
+#. module: emerald_reports
+#: model:res.groups,comment:emerald_reports.emerald_reports_group_designer
+msgid "Create, modify and delete reports."
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__model_id
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_search
+msgid "Data Model"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__definition
+msgid "Definition"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__description
+msgid "Description"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_list
+msgid "Design"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.module.module,summary:base.module_emerald_reports
+msgid "Design banded reports by dragging fields, preview them and get the PDF"
+msgstr ""
+
+#. module: emerald_reports
+#: model:res.groups,name:emerald_reports.emerald_reports_group_designer
+msgid "Designer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Details"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+msgid "Discard"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "Download PDF"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "Drag to a section, or double-click to add to the details"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_canvas/design_canvas.xml:0
+msgid "Drag to change the height of the section"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model,name:emerald_reports.model_emerald_report
+msgid "Emerald Report"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.module.module,shortdesc:base.module_emerald_reports
+#: model:ir.ui.menu,name:emerald_reports.emerald_reports_menu_root
+#: model:res.groups.privilege,name:emerald_reports.res_groups_privilege_emerald_reports
+msgid "Emerald Reports"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "Field explorer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Font size (pt)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Font style"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Height (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__id
+msgid "ID"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Italic"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Landscape"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__company_id
+msgid "Leave empty to share the report among all companies."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Left"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Left (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Legal"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Letter"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Line"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Margins (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__model
+msgid "Model Name"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__name
+msgid "Name"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+#: model:res.groups.privilege,placeholder:emerald_reports.res_groups_privilege_emerald_reports
+msgid "No"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "No field found"
+msgstr ""
+
+#. module: emerald_reports
+#: model:res.groups,comment:emerald_reports.emerald_reports_group_user
+msgid ""
+"Open the reports and download them, with the data that the user can already "
+"read."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Orientation"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Page"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid "Page %(number)s of %(total)s"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Page Footer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Page Header"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Page N of M"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Page Number"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Paper size"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Portrait"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+msgid "Preview"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Print Date"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Print Time"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Properties"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Record Number"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Remove"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.actions.client,name:emerald_reports.emerald_report_action_designer
+msgid "Report Designer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Report Footer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Report Header"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Report Name"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.actions.client,name:emerald_reports.emerald_report_action_viewer
+msgid "Report Viewer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.js:0
+msgid "Report saved"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.actions.act_window,name:emerald_reports.emerald_report_action
+#: model:ir.ui.menu,name:emerald_reports.emerald_report_menu
+msgid "Reports"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Right"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+msgid "Save"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "Search fields"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "Search fields..."
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "Shared among all companies"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "Show related fields"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
+msgid "Special fields"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Text"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The data model of this report is not available."
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__model_id
+msgid "The detail section is printed once per record of this model."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "The field “%(path)s” does not exist in %(model)s."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "The field “%s” has a type that reports cannot print yet."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "The margins leave no room to print."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The report definition is not valid."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/pagination.py:0
+msgid ""
+"The sections are taller than the page. Reduce their height or the margins."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"There are too many objects on each page. Make the details section taller."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"This report has more than %s records, the limit set by the administrator."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "This report was saved with an unsupported format version."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Top"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Top (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Total Page Count"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Total Record Count"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Underline"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+#: model:res.groups,name:emerald_reports.emerald_reports_group_user
+msgid "User"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_list
+msgid "View"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "View Report"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "What the report shows and who uses it"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Width (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "Yes"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "Zoom"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "e.g. Sales Order"
+msgstr ""
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "e.g. Sales by customer"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "records"
+msgstr ""

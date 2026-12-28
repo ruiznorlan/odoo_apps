@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="emerald_report_demo_contacts" model="emerald.report">
+        <field name="name">Contact Directory</field>
+        <field name="description">Name, email, phone and country of every contact.</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="definition" eval="{
+            'version': 1,
+            'page': {'format': 'letter', 'orientation': 'portrait', 'margin_top': 42.52, 'margin_right': 42.52, 'margin_bottom': 42.52, 'margin_left': 42.52},
+            'sections': [
+                {'type': 'report_header', 'height': 42.52, 'elements': [
+                    {'id': 'title', 'type': 'special', 'special': 'report_name', 'x': 0, 'y': 4, 'width': 526, 'height': 24, 'style': {'font_size': 16, 'bold': True, 'color': '#005E7A'}},
+                ]},
+                {'type': 'page_header', 'height': 22.68, 'elements': [
+                    {'id': 'h_name', 'type': 'text', 'text': 'Name', 'x': 0, 'y': 4, 'width': 180, 'height': 13, 'style': {'font_size': 9, 'bold': True}},
+                    {'id': 'h_email', 'type': 'text', 'text': 'Email', 'x': 185, 'y': 4, 'width': 160, 'height': 13, 'style': {'font_size': 9, 'bold': True}},
+                    {'id': 'h_phone', 'type': 'text', 'text': 'Phone', 'x': 350, 'y': 4, 'width': 85, 'height': 13, 'style': {'font_size': 9, 'bold': True}},
+                    {'id': 'h_country', 'type': 'text', 'text': 'Country', 'x': 440, 'y': 4, 'width': 87, 'height': 13, 'style': {'font_size': 9, 'bold': True}},
+                    {'id': 'h_line', 'type': 'line', 'x': 0, 'y': 19, 'width': 527, 'height': 0.75, 'style': {'color': '#1AD3BB'}},
+                ]},
+                {'type': 'detail', 'height': 15, 'elements': [
+                    {'id': 'name', 'type': 'field', 'field': 'display_name', 'x': 0, 'y': 1, 'width': 180, 'height': 13, 'style': {'font_size': 9}},
+                    {'id': 'email', 'type': 'field', 'field': 'email', 'x': 185, 'y': 1, 'width': 160, 'height': 13, 'style': {'font_size': 9}},
+                    {'id': 'phone', 'type': 'field', 'field': 'phone', 'x': 350, 'y': 1, 'width': 85, 'height': 13, 'style': {'font_size': 9}},
+                    {'id': 'country', 'type': 'field', 'field': 'country_id.name', 'x': 440, 'y': 1, 'width': 87, 'height': 13, 'style': {'font_size': 9}},
+                ]},
+                {'type': 'report_footer', 'height': 22.68, 'elements': []},
+                {'type': 'page_footer', 'height': 22.68, 'elements': [
+                    {'id': 'date', 'type': 'special', 'special': 'print_date', 'x': 0, 'y': 6, 'width': 200, 'height': 12, 'style': {'font_size': 8, 'color': '#6B7280'}},
+                    {'id': 'page', 'type': 'special', 'special': 'page_n_of_m', 'x': 327, 'y': 6, 'width': 200, 'height': 12, 'style': {'font_size': 8, 'color': '#6B7280', 'align': 'right'}},
+                ]},
+            ],
+        }"/>
+    </record>
+</odoo>

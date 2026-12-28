@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ReportPreview">
+        <div class="o_emerald_reports_preview d-flex flex-column flex-grow-1 overflow-hidden">
+            <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom bg-view">
+                <button class="o_emerald_reports_download btn btn-secondary btn-sm" t-att-disabled="this.state.isDownloading" t-on-click="this.downloadPdf">
+                    <i class="oi me-1" data-icon="download" role="img" aria-hidden="true"/>Download PDF
+                </button>
+                <select class="o_emerald_reports_zoom form-select form-select-sm w-auto" aria-label="Zoom"
+                        t-on-change="(ev) => this.state.zoom = Number(ev.target.value)">
+                    <option t-foreach="this.zoomLevels" t-as="zoom" t-key="zoom" t-att-value="zoom"
+                            t-att-selected="zoom === this.state.zoom" t-out="zoom + ' %'"/>
+                </select>
+                <t t-if="this.state.page">
+                    <span class="text-muted small ms-auto"><t t-out="this.state.page.record_count"/> records</span>
+                    <Pager offset="this.state.page.number - 1" limit="1" total="this.state.page.page_count"
+                           onUpdate="({ offset }) => this.loadPage(offset + 1)"/>
+                </t>
+            </div>
+            <div class="o_emerald_reports_pages flex-grow-1 overflow-auto p-4" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
+                <div t-if="this.state.error" class="alert alert-warning mx-auto" role="alert" t-out="this.state.error"/>
+                <svg t-if="this.state.page" class="o_emerald_reports_page d-block mx-auto shadow" t-att-style="this.getSvgStyle(this.state.page)"
+                     t-attf-viewBox="0 0 {{ this.state.page.width }} {{ this.state.page.height }}"
+                     t-att-data-page="this.state.page.number">
+                    <t t-foreach="this.state.page.items" t-as="item" t-key="item_index">
+                        <rect t-if="item.type === 'rect'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height" t-att-fill="item.color"/>
+                        <text t-else="" t-att-x="item.x" t-att-y="item.y" t-att-fill="item.color" t-att-font-size="item.font_size"
+                              t-att-font-weight="item.bold ? 700 : 400" t-att-font-style="item.italic ? 'italic' : 'normal'" t-out="item.text"/>
+                    </t>
+                </svg>
+            </div>
+        </div>
+    </t>
+</templates>

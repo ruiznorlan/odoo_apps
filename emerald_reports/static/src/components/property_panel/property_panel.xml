@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.PropertyPanel">
+        <aside class="o_emerald_reports_properties border-start bg-view overflow-auto p-3" aria-label="Properties">
+            <t t-set="element" t-value="this.design.selectedElement()"/>
+            <t t-set="section" t-value="this.design.selectedSection()"/>
+            <t t-if="element" t-call="emerald_reports.PropertyPanel.Element"/>
+            <t t-elif="section">
+                <h3 class="h5" t-out="this.sectionLabels[section.type]"/>
+                <label class="d-block small text-muted">Height (cm)
+                    <input type="number" class="form-control form-control-sm" name="section_height" step="0.1" min="0"
+                           t-att-value="this.toCm(section.height)" t-on-change="(ev) => this.onSectionHeightChange(ev, section)"/>
+                </label>
+            </t>
+            <t t-else="" t-call="emerald_reports.PropertyPanel.Page"/>
+        </aside>
+    </t>
+
+    <t t-name="emerald_reports.PropertyPanel.Element">
+        <h3 class="h5 text-truncate" t-out="this.getElementTitle(element)" t-att-title="element.field"/>
+        <label t-if="element.type === 'text'" class="d-block small text-muted mb-3">Text
+            <textarea class="form-control form-control-sm" name="text" rows="3" maxlength="5000" t-att-value="element.text"
+                      t-on-input="(ev) => element.text = ev.target.value"/>
+        </label>
+        <div class="o_emerald_reports_grid mb-3">
+            <label class="small text-muted">Left (cm)
+                <input type="number" class="form-control form-control-sm" name="x" step="0.1" min="0" t-att-value="this.toCm(element.x)"
+                       t-on-change="(ev) => this.onPositionChange(ev, element, section, 'x')"/>
+            </label>
+            <label class="small text-muted">Top (cm)
+                <input type="number" class="form-control form-control-sm" name="y" step="0.1" min="0" t-att-value="this.toCm(element.y)"
+                       t-on-change="(ev) => this.onPositionChange(ev, element, section, 'y')"/>
+            </label>
+            <label class="small text-muted">Width (cm)
+                <input type="number" class="form-control form-control-sm" name="width" step="0.1" min="0.01" t-att-value="this.toCm(element.width)"
+                       t-on-change="(ev) => this.onSizeChange(ev, element, section, 'width')"/>
+            </label>
+            <label class="small text-muted">Height (cm)
+                <input type="number" class="form-control form-control-sm" name="height" step="0.1" min="0.01" t-att-value="this.toCm(element.height)"
+                       t-on-change="(ev) => this.onSizeChange(ev, element, section, 'height')"/>
+            </label>
+        </div>
+        <t t-if="element.type !== 'line'">
+            <label class="d-block small text-muted mb-3">Font size (pt)
+                <input type="number" class="form-control form-control-sm" name="font_size" step="1" min="4" max="96"
+                       t-att-value="element.style.font_size" t-on-change="(ev) => this.onFontSizeChange(ev, element)"/>
+            </label>
+            <div class="d-flex gap-2 mb-3">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Font style">
+                    <button t-foreach="this.fontStyles" t-as="fontStyle" t-key="fontStyle[0]" class="btn btn-secondary" t-att-name="fontStyle[0]"
+                            t-att-class="{ active: element.style[fontStyle[0]] }" t-att-title="fontStyle[1]"
+                            t-att-aria-pressed="element.style[fontStyle[0]] ? 'true' : 'false'"
+                            t-on-click="() => element.style[fontStyle[0]] = !element.style[fontStyle[0]]">
+                        <span t-attf-class="o_emerald_reports_{{ fontStyle[0] }}" t-out="fontStyle[2]"/>
+                    </button>
+                </div>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Alignment">
+                    <button t-foreach="this.alignments" t-as="alignment" t-key="alignment[0]" class="btn btn-secondary"
+                            t-attf-name="align_{{ alignment[0] }}"
+                            t-att-class="{ active: element.style.align === alignment[0] }" t-att-title="alignment[1]"
+                            t-att-aria-pressed="element.style.align === alignment[0] ? 'true' : 'false'"
+                            t-on-click="() => element.style.align = alignment[0]">
+                        <span t-attf-class="o_emerald_reports_align o_emerald_reports_align_{{ alignment[0] }}"/>
+                    </button>
+                </div>
+            </div>
+        </t>
+        <label class="d-block small text-muted mb-3">Color
+            <input type="color" class="form-control form-control-sm form-control-color" name="color" t-att-value="element.style.color.toLowerCase()"
+                   t-on-input="(ev) => element.style.color = ev.target.value"/>
+        </label>
+        <button class="o_emerald_reports_remove btn btn-sm btn-outline-danger w-100" t-on-click="() => this.design.removeSelectedElement()">
+            <i class="oi me-1" data-icon="delete" role="img" aria-hidden="true"/>Remove
+        </button>
+    </t>
+
+    <t t-name="emerald_reports.PropertyPanel.Page">
+        <t t-set="page" t-value="this.design.state.definition.page"/>
+        <h3 class="h5">Page</h3>
+        <label class="d-block small text-muted mb-3">Paper size
+            <select class="form-select form-select-sm" name="format" t-on-change="(ev) => this.updatePage(ev, { format: ev.target.value }, page.format)">
+                <option t-foreach="Object.entries(this.pageFormats)" t-as="pageFormat" t-key="pageFormat[0]" t-att-value="pageFormat[0]"
+                        t-att-selected="page.format === pageFormat[0]" t-out="pageFormat[1].label"/>
+            </select>
+        </label>
+        <label class="d-block small text-muted mb-3">Orientation
+            <select class="form-select form-select-sm" name="orientation" t-on-change="(ev) => this.updatePage(ev, { orientation: ev.target.value }, page.orientation)">
+                <option value="portrait" t-att-selected="page.orientation === 'portrait'">Portrait</option>
+                <option value="landscape" t-att-selected="page.orientation === 'landscape'">Landscape</option>
+            </select>
+        </label>
+        <div class="small text-muted mb-1">Margins (cm)</div>
+        <div class="o_emerald_reports_grid">
+            <label t-foreach="this.margins" t-as="margin" t-key="margin[0]" class="small text-muted"><t t-out="margin[1]"/>
+                <input type="number" class="form-control form-control-sm" t-att-name="margin[0]" step="0.1" min="0" max="10"
+                       t-att-value="this.toCm(page[margin[0]])" t-on-change="(ev) => this.onMarginChange(ev, margin[0])"/>
+            </label>
+        </div>
+    </t>
+</templates>

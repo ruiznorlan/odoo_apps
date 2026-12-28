@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.FieldExplorer">
+        <aside class="o_emerald_reports_explorer d-flex flex-column border-end bg-view" aria-label="Field explorer">
+            <div class="d-flex gap-2 p-2 border-bottom">
+                <t t-foreach="this.objects" t-as="item" t-key="item.kind">
+                    <div class="o_emerald_reports_item btn btn-secondary btn-sm flex-fill" role="button" tabindex="0"
+                         title="Drag to a section, or double-click to add to the details"
+                         t-att-data-kind="item.kind" t-att-data-label="item.label"
+                         t-on-dblclick="() => this.props.onAdd(item)" t-on-keydown="(ev) => this.onKeydown(ev, item)">
+                        <i class="oi me-1" t-att-data-icon="item.icon" role="img" aria-hidden="true"/><t t-out="item.label"/>
+                    </div>
+                </t>
+            </div>
+            <div class="p-2 border-bottom">
+                <input type="search" class="o_emerald_reports_search form-control form-control-sm" placeholder="Search fields..."
+                       aria-label="Search fields" t-att-value="this.state.query"
+                       t-on-input="(ev) => this.state.query = ev.target.value"/>
+            </div>
+            <div class="flex-grow-1 overflow-auto p-1">
+                <t t-foreach="this.getRows()" t-as="item" t-key="item.name">
+                    <div class="o_emerald_reports_item d-flex align-items-center rounded py-1 pe-2" role="button" tabindex="0"
+                         t-att-title="item.name" t-attf-style="padding-left: {{ 4 + item.depth * 14 }}px"
+                         t-att-data-kind="item.kind" t-att-data-name="item.name" t-att-data-label="item.label"
+                         t-att-data-field-type="item.fieldType"
+                         t-on-dblclick="() => this.props.onAdd(item)" t-on-keydown="(ev) => this.onKeydown(ev, item)">
+                        <button t-if="this.canOpen(item)" class="o_emerald_reports_toggle btn btn-link p-0 lh-1" tabindex="-1"
+                                t-att-aria-expanded="item.isOpen ? 'true' : 'false'" aria-label="Show related fields"
+                                t-on-click.stop="() => this.toggle(item)" t-on-dblclick.stop="">
+                            <i class="oi" t-att-data-icon="item.isOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'" role="img" aria-hidden="true"/>
+                        </button>
+                        <span t-else="" class="o_emerald_reports_toggle"/>
+                        <i class="oi text-muted me-1" t-att-data-icon="this.getIcon(item)" role="img" aria-hidden="true"/>
+                        <span class="text-truncate" t-out="item.label"/>
+                    </div>
+                </t>
+                <p t-if="!this.getRows().length" class="text-muted text-center p-3">No field found</p>
+            </div>
+            <div class="border-top">
+                <button class="o_emerald_reports_specials btn btn-link w-100 text-start"
+                        t-att-aria-expanded="this.state.specialsOpen ? 'true' : 'false'"
+                        t-on-click="() => this.state.specialsOpen = !this.state.specialsOpen">
+                    <i class="oi me-1" t-att-data-icon="this.state.specialsOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'" role="img" aria-hidden="true"/>Special fields
+                </button>
+                <div t-if="this.state.specialsOpen" class="o_emerald_reports_special_list overflow-auto p-1">
+                    <t t-foreach="this.specials" t-as="item" t-key="item.name">
+                        <div class="o_emerald_reports_item rounded px-3 py-1" role="button" tabindex="0"
+                             t-att-data-kind="item.kind" t-att-data-name="item.name" t-att-data-label="item.label"
+                             t-on-dblclick="() => this.props.onAdd(item)" t-on-keydown="(ev) => this.onKeydown(ev, item)">
+                            <i class="oi text-muted me-1" t-att-data-icon="item.icon" role="img" aria-hidden="true"/><t t-out="item.label"/>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </aside>
+    </t>
+</templates>

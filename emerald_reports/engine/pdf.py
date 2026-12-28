@@ -1,0 +1,37 @@
+# Copyright 2026 Norlan Ruiz
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+"""PDF output, with ReportLab. It draws composed pages and takes no decision."""
+
+import io
+
+from reportlab.pdfgen.canvas import Canvas
+
+from .fonts import font_name
+
+
+def render_pdf(run):
+    """ Return the PDF of a :class:`ReportRun`. """
+    output = io.BytesIO()
+    canvas = Canvas(output, pagesize=(run.page_width, run.page_height), pageCompression=1)
+    canvas.setTitle(run.name)
+    canvas.setAuthor(run.env.company.name)
+    canvas.setCreator("Emerald Reports")
+    for items in run.iter_pages():
+        color = None
+        for item in items:
+            if item['color'] != color:
+                color = item['color']
+                canvas.setFillColor(color)
+            # The origin of a PDF page is its bottom left corner
+            if item['type'] == 'rect':
+                canvas.rect(
+                    item['x'], run.page_height - item['y'] - item['height'],
+                    item['width'], item['height'], stroke=0, fill=1,
+                )
+            else:
+                canvas.setFont(font_name(item['bold'], item['italic']), item['font_size'])
+                canvas.drawString(item['x'], run.page_height - item['y'], item['text'])
+        canvas.showPage()
+    canvas.save()
+    return output.getvalue()

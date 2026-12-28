@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="emerald_reports_menu_root" name="Emerald Reports" sequence="180"
+              groups="emerald_reports.emerald_reports_group_user"
+              web_icon="emerald_reports,static/description/icon.png">
+        <menuitem id="emerald_report_menu" name="Reports" action="emerald_report_action" sequence="10"/>
+    </menuitem>
+</odoo>

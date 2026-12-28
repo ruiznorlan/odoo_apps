@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ReportDesigner">
+        <div class="o_action o_emerald_reports_designer d-flex flex-column h-100" t-ref="this.rootRef">
+            <ControlPanel>
+                <t t-set-slot="control-panel-buttons">
+                    <button class="o_emerald_reports_save btn btn-primary" t-att-disabled="!this.design.isDirty() or this.state.isSaving"
+                            t-on-click="this.onClickSave">Save</button>
+                    <button class="o_emerald_reports_discard btn btn-secondary" t-if="this.design.isDirty()" t-att-disabled="this.state.isSaving"
+                            t-on-click="this.onClickDiscard">Discard</button>
+                </t>
+                <t t-set-slot="control-panel-actions">
+                    <div class="btn-group" role="tablist">
+                        <button class="o_emerald_reports_tab_design btn btn-secondary" role="tab" t-att-class="{ active: this.state.tab === 'design' }"
+                                t-att-aria-selected="this.state.tab === 'design' ? 'true' : 'false'" t-on-click="() => this.state.tab = 'design'">Design</button>
+                        <button class="o_emerald_reports_tab_preview btn btn-secondary" role="tab" t-att-class="{ active: this.state.tab === 'preview' }"
+                                t-att-aria-selected="this.state.tab === 'preview' ? 'true' : 'false'" t-on-click="() => this.state.tab = 'preview'">Preview</button>
+                    </div>
+                </t>
+            </ControlPanel>
+            <div class="o_emerald_reports_workspace d-flex flex-grow-1 overflow-hidden">
+                <t t-if="this.state.tab === 'design'">
+                    <FieldExplorer resModel="this.report.model" onAdd="(item) => this.addItem(item)"/>
+                    <DesignCanvas design="this.design"/>
+                    <PropertyPanel design="this.design"/>
+                </t>
+                <ReportPreview t-else="" t-key="this.state.previewKey" reportId="this.reportId" definition="this.getUnsavedDefinition()" beforeDownload="() => this.save()"/>
+            </div>
+        </div>
+    </t>
+</templates>

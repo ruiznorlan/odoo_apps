@@ -1,0 +1,57 @@
+# Emerald Reports
+
+Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre campos, vea las páginas con sus datos y descargue el PDF.
+
+![Diseñador](static/description/img/02_disenador.png)
+
+> **Desarrollado con IA.** Emerald Reports es un proyecto de Norlan Ruiz, escrito con asistencia de inteligencia artificial mediante [Claude Code](https://claude.com/claude-code). El código, los tests y esta documentación se producen de esa forma, bajo su dirección.
+
+*English: visual designer of banded reports for Odoo 20 Community. Drag fields to the report sections, preview the pages with real data and download the same pages as PDF. The interface is in English and Spanish; the documentation is in Spanish.*
+
+## Qué hace
+
+- Reportes sobre cualquier modelo: ventas, facturas, contactos, inventario o los suyos.
+- Cinco secciones: encabezado y pie de reporte, encabezado y pie de página, y detalle.
+- Arrastrar, mover y redimensionar campos, textos, líneas y campos especiales, como «Página N de M».
+- Vista previa inmediata con datos reales, sin guardar.
+- PDF idéntico a la vista previa.
+- Cada persona ve solo los datos que ya puede leer en Odoo.
+
+Todavía no hay grupos, subtotales, filtros ni fórmulas: están en la [hoja de ruta](#hoja-de-ruta).
+
+## Instalación
+
+Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: ReportLab ya forma parte de los requisitos de Odoo.
+
+1. Copie la carpeta `emerald_reports` en una ruta incluida en `addons_path`.
+2. Active el modo desarrollador y use **Aplicaciones > Actualizar lista de aplicaciones**.
+3. Instale **Emerald Reports**.
+4. En **Ajustes > Usuarios**, asigne el permiso **Usuario** o **Diseñador**.
+
+## Documentación
+
+- [Guía de usuario](doc/guia_de_usuario.md)
+- [Guía técnica](doc/guia_tecnica.md)
+- [Cambios](CHANGELOG.md)
+
+## Hoja de ruta
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 0 y 1 | Diseñador básico, vista previa y PDF | Hecho en 1.0.0 |
+| 2 | Grupos, subtotales, filtros, opciones de sección, deshacer, menú Imprimir | Siguiente |
+| 3 | Reportes a partir de consultas SQL de solo lectura | Pendiente |
+| 4 | Fórmulas y formato condicional | Pendiente |
+| 5 | Parámetros, Top N y totales acumulados | Pendiente |
+| 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Pendiente |
+| 7 | Tablas cruzadas, gráficos y códigos de barras | Pendiente |
+| 8 | Subreportes, alertas, asistentes y plantillas | Pendiente |
+| 9 | Accesibilidad, rendimiento y traducciones | Pendiente |
+
+## Licencia
+
+Copyright 2026 Norlan Ruiz. Se distribuye con la licencia [AGPL-3.0 o posterior](LICENSE). Puede usarlo, modificarlo y distribuirlo. Si distribuye una versión modificada, o la ofrece a otras personas a través de una red, debe poner a su disposición el código fuente completo con esta misma licencia.
+
+La letra Liberation Sans, incluida en `static/fonts`, tiene su propia licencia: [SIL Open Font License 1.1](static/fonts/LICENSE-OFL.txt).
+
+Emerald Reports es un proyecto independiente. No está afiliado a Odoo S.A. ni a SAP, ni cuenta con su respaldo. Odoo es una marca de Odoo S.A.
