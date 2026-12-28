@@ -19,4 +19,5 @@ from . import (
     test_sql,
     test_subreports,
     test_text_layout,
+    test_transfer,
 )

@@ -19,6 +19,26 @@ _logger = logging.getLogger(__name__)
 
 class EmeraldReportsController(Controller):
 
+    @route('/emerald_reports/export', type='http', auth='user', readonly=True)
+    def export_reports(self, report_ids='', **kwargs):
+        """ Download the design of some reports, to import them in another database.
+
+        :param report_ids: separated by commas
+        """
+        reports = request.env['emerald.report'].browse(
+            [int(report_id) for report_id in report_ids.split(',') if report_id.isdecimal()],
+        ).exists()
+        if not reports:
+            raise NotFound
+        name = reports.name if len(reports) == 1 else request.env._("Reports")
+        content = json.dumps(reports._export_reports(), ensure_ascii=False, indent=1).encode()
+        return request.make_response(content, headers=[
+            ('Content-Type', 'application/json; charset=utf-8'),
+            ('Content-Length', len(content)),
+            ('Content-Disposition', content_disposition(f'{name}.json')),
+            ('X-Content-Type-Options', 'nosniff'),
+        ])
+
     @route('/emerald_reports/<int:report_id>/<string:file_format>', type='http', auth='user', readonly=True)
     def report_file(self, report_id, file_format, company_ids='', record_ids=None, parameters=None, **kwargs):
         """ Download a report.

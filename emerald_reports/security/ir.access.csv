@@ -6,3 +6,4 @@ emerald_report_column_access_sql_designer,Emerald Report Column: SQL designers,e
 emerald_report_sql_table_access_sql_designer,Emerald Report SQL Table: SQL designers,emerald.report.sql.table,emerald_reports.emerald_reports_group_sql_designer,crud,
 emerald_report_access_multi_company,Emerald Report: multi-company,emerald.report,,crud,"[('company_id', 'in', company_ids + [False])]"
 ir_model_access_designer,Models: designers choose the data model,ir.model,emerald_reports.emerald_reports_group_designer,r,
+emerald_report_import_access_designer,Emerald Report Import: designers,emerald.report.import,emerald_reports.emerald_reports_group_designer,crud,"[('create_uid', '=', user.id)]"

@@ -181,6 +181,22 @@ class EmeraldReport(models.Model):
         self.ensure_one()
         return self.browse({element['report_id'] for element in subreport_elements(self.definition) if element['report_id']}).exists()
 
+    @api.readonly
+    def get_available_subreports(self):
+        """ Return the reports that can be placed in this one, with what they can be linked by. """
+        self.ensure_one()
+        self.check_access('write')
+        return [{
+            'id': report.id,
+            'name': report.name,
+            'model': report.model if report.source_type == 'model' else '',
+            'uses_document': report.source_type == 'sql' and bool(report.model_id),
+            'parameters': [
+                {'name': parameter['name'], 'label': parameter['label']}
+                for parameter in report.definition.get('parameters', []) if not parameter['range']
+            ],
+        } for report in self.search([('id', '!=', self.id)]) if not subreport_elements(report.definition)]
+
     def _check_links(self, links):
         """ Check that the report can be printed inside another one, and what it is linked by. """
         report = self.sudo()
@@ -582,7 +598,7 @@ class EmeraldReport(models.Model):
         """
         definition = normalize_definition(self.env, definition)
         if not isinstance(text, str) or not isinstance(name, str) or (
-            condition and condition not in {*ELEMENT_CONDITIONS, *SECTION_CONDITIONS, 'running'}
+            condition and condition not in {*ELEMENT_CONDITIONS, *SECTION_CONDITIONS, 'running', 'alert'}
         ):
             raise ValidationError(self.env._("The formula is not valid."))
         return self._make_formulas(definition).check(text, name, condition, definition)

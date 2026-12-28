@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import io
+import json
 from contextlib import closing
 from unittest import SkipTest
 from unittest.mock import patch
@@ -508,3 +509,40 @@ class TestSqlDesigner(HttpCase, SqlCommon):
         self.assertEqual([group['field'] for group in report.definition['groups']], ['code'])
         [detail] = [section for section in report.definition['sections'] if section['type'] == 'detail']
         self.assertEqual([element['field'] for element in detail['elements']], ['phone_code'])
+
+    def test_subreport_of_a_document(self):
+        """ The query is executed for the document of each record, that the user must be able to read. """
+        partners = self.env['res.partner'].create([{'name': name, 'ref': "sub"} for name in ("Ana", "Beto")])
+        self.env.cr.flush()
+        document = self.create_sql_report(
+            "SELECT :record_id AS document", {'detail': (12, [self.element('d', text="Document {document}", width=200)])},
+            model_id=self.env['ir.model']._get_id('res.partner'), sql_sample_id=partners[0].id,
+        )
+        links = [{'target': ':record_id', 'value': 'id'}]
+        main = self.create_report(detail=(30, [
+            self.element('n', 'field', field='name'), self.element('s', 'subreport', y=14, width=300, report_id=document.id, links=links),
+        ]))
+        main.definition = {**main.definition, 'data': {'domain': "[('ref', '=', 'sub')]", 'order': []}}
+        texts = [text.replace(',', '') for text in self.texts(main.get_page())]
+        self.assertEqual(texts, ["Ana", f"Document {partners[0].id}", "Beto", f"Document {partners[1].id}"])
+        with self.assertRaisesRegex(ValidationError, "link its document"):
+            main.definition = self.definition(detail=(30, [self.element('s', 'subreport', width=300, report_id=document.id)]))
+        # Only for who can open the SQL report
+        with self.assertRaisesRegex(UserError, "cannot open one of the subreports"):
+            main.with_user(self.designer).get_page()
+
+    def test_export_and_import(self):
+        report = self.create_sql_report(group_ids=self.env.ref('base.group_user').ids)
+        report.sql_column_ids.filtered(lambda column: column.name == 'code').label = "ISO code"
+        with self.assertRaises(AccessError):
+            report.with_user(self.designer)._export_reports()
+        data = json.loads(json.dumps(report._export_reports()))
+        imported = report._import_reports(data)
+        self.assertEqual((imported.source_type, imported.sql_query), ('sql', report.sql_query))
+        self.assertEqual(
+            [(column.name, column.label, column.type) for column in imported.sql_column_ids],
+            [(column.name, column.label, column.type) for column in report.sql_column_ids],
+        )
+        self.assertFalse(imported.group_ids)
+        with self.assertRaisesRegex(AccessError, "Only the SQL designers"):
+            self.env['emerald.report'].with_user(self.designer)._import_reports(data)

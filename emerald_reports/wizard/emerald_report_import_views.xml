@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="emerald_report_import_view_form" model="ir.ui.view">
+        <field name="name">emerald.report.import.view.form</field>
+        <field name="model">emerald.report.import</field>
+        <field name="arch" type="xml">
+            <form string="Import Reports">
+                <p>Choose a file exported from the list of reports of another database. Its reports are always added as new ones.</p>
+                <group>
+                    <field name="file" filename="file_name" options="{'accepted_file_extensions': '.json'}"/>
+                    <field name="file_name" invisible="1"/>
+                </group>
+                <footer>
+                    <button name="action_import" type="object" string="Import" class="btn-primary" data-hotkey="q"/>
+                    <button special="cancel" string="Discard" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="emerald_report_import_action" model="ir.actions.act_window">
+        <field name="name">Import Reports</field>
+        <field name="res_model">emerald.report.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="emerald_report_action_export" model="ir.actions.server">
+        <field name="name">Export the Design</field>
+        <field name="model_id" ref="model_emerald_report"/>
+        <field name="binding_model_id" ref="model_emerald_report"/>
+        <field name="group_ids" eval="[Command.link(ref('emerald_reports_group_designer'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_export()</field>
+    </record>
+</odoo>
