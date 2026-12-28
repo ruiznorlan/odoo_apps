@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 12:02+0000\n"
-"PO-Revision-Date: 2026-12-28 12:02+0000\n"
+"POT-Creation-Date: 2026-12-28 12:10+0000\n"
+"PO-Revision-Date: 2026-12-28 12:10+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -446,6 +446,7 @@ msgstr ""
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
 msgid "Apply"
 msgstr ""
 
@@ -1063,6 +1064,7 @@ msgstr ""
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/parameter_form/print_parameters.xml:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_import_view_form
 msgid "Discard"
 msgstr ""
@@ -1667,6 +1669,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
+msgid "Language"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/pivot_panel/pivot_panel.xml:0
 msgid "Largest first"
 msgstr ""
@@ -2209,10 +2217,12 @@ msgid "Page"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
 #. odoo-python
 #: code:addons/emerald_reports/engine/docx.py:0
 #: code:addons/emerald_reports/engine/html.py:0
 #: code:addons/emerald_reports/engine/report_run.py:0
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
 msgid "Page %(number)s of %(total)s"
 msgstr ""
 
@@ -2916,6 +2926,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
+msgid "Text of the report"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "Texts"
 msgstr ""
@@ -3424,6 +3440,20 @@ msgid "The report definition is not valid."
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
+msgid "The report has no texts yet."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
+msgid ""
+"The report is shown in the language of each person, and the invoices in the "
+"one of their customer. What has no translation is shown as it is."
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/sql_source.py:0
 msgid "The report uses the column “%s”, that the query does not return."
@@ -3516,6 +3546,27 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
 msgid "The table of “%s” cannot be used in the reports."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.js:0
+msgid ""
+"The translation of “%(text)s” uses {%(field)s}, that the original text does "
+"not have."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The translation of “%s” is too long."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid ""
+"The translation of “%s” uses a field that the original text does not have."
 msgstr ""
 
 #. module: emerald_reports
@@ -3820,6 +3871,19 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
 msgid "Totals by rows and columns"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
+msgid "Translate"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/translation_dialog/translation_dialog.xml:0
+msgid "Translation"
 msgstr ""
 
 #. module: emerald_reports

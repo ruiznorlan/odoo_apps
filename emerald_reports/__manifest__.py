@@ -3,7 +3,7 @@
 
 {
     'name': "Emerald Reports",
-    'version': '1.8.0',
+    'version': '1.9.0',
     'category': 'Productivity',
     'sequence': 180,
     'summary': "Design banded reports by dragging fields, preview them and get the PDF",

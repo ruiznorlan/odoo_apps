@@ -66,6 +66,7 @@ Arrastre el objeto a una sección. También puede hacer doble clic, o pulsar Int
 |---|---|
 | Mover | Arrastre el objeto, también a otra sección |
 | Mover con precisión | Selecciónelo y use las flechas del teclado (1 mm) |
+| Cambiar el tamaño con precisión | Selecciónelo y use Mayús y las flechas (1 mm) |
 | Seleccionar varios | Ctrl + clic en cada uno, o Ctrl + A para todos los de la sección |
 | Deshacer y rehacer | Ctrl + Z y Ctrl + Y, o los botones de la barra |
 | Copiar, cortar y pegar | Ctrl + C, Ctrl + X y Ctrl + V. Para pegar en otra sección, pulse antes su nombre |
@@ -80,6 +81,12 @@ Al arrastrar, una línea vertical indica que el objeto quedará alineado con otr
 **Columnas completas.** Al mover o ensanchar un campo del detalle, también cambian los textos y resúmenes de otras secciones que tengan su misma posición y ancho. Para mover solo el campo, desactive el último botón de la barra.
 
 **Alinear.** Con dos o más objetos seleccionados, la barra permite alinearlos e igualar su tamaño. El último que seleccionó es la referencia y no se mueve. Con tres o más de la misma sección, puede distribuirlos con espacios iguales.
+
+### Sin ratón
+
+1. Con Tab, llegue al nombre de una sección y pulse Intro para elegirla.
+2. Llegue a un campo u objeto de la izquierda y pulse Intro: se añade a esa sección. En un campo de relación, las flechas derecha e izquierda abren y cierran sus campos.
+3. Muévalo con las flechas y cambie su tamaño con Mayús y las flechas. Las propiedades de la derecha también aceptan medidas exactas.
 
 ### Campos dentro de un texto
 
@@ -204,6 +211,25 @@ Quien solo consulta reportes usa el botón **Ver** de la lista.
 ### Envíos programados y segundo plano
 
 Con el módulo `emerald_reports_mail`, que se instala solo si usa Correo, el menú **Exportar** también permite programar un envío o generar un reporte grande sin esperar. Consulte [su guía](../../emerald_reports_mail/README.md).
+
+## Traducir un reporte
+
+![Traducciones de un reporte](../static/description/img/27_traducir.png)
+
+Los campos, las fechas y los números ya salen en el idioma de cada persona. Para los textos que usted escribió:
+
+1. En el diseñador, pulse **Traducir** y elija un idioma. Se ofrecen los que están instalados en Odoo.
+2. Escriba la traducción de cada texto. También se traducen los títulos de gráficos y tablas, las preguntas de los parámetros y los mensajes de las alertas.
+3. Pulse **Aplicar** y guarde el reporte.
+
+Conviene saber:
+
+- El reporte sale en el idioma de quien lo abre. Una factura, en el del cliente. Un envío programado, en el de la persona a cuyo nombre se envía.
+- Lo que no tiene traducción sale como está. El número junto a cada idioma indica cuántos textos están traducidos.
+- Una traducción puede usar solo los campos de su texto original, en el orden que quiera.
+- Si cambia un texto, debe traducirlo otra vez.
+- Si falta el idioma exacto, se usa el del mismo idioma en otro país: una traducción a `en_US` sirve para un cliente con `en_GB`.
+- Los textos dentro de una fórmula no se traducen. El nombre del reporte se traduce en su ficha.
 
 ## Imprimir desde otras aplicaciones
 

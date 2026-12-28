@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.9.0] - 2026-12-28
+
+Reportes en varios idiomas y diseño con el teclado.
+
+### Añadido
+
+- Traducción de los textos de un reporte. Sale en el idioma de quien lo abre y, en las facturas, en el del cliente.
+- Mayús y las flechas cambian el tamaño de los objetos. Con Intro, un campo u objeto se añade a la sección elegida.
+- Los lectores de pantalla anuncian la página del visor y qué secciones y objetos están seleccionados.
+
+### Corregido
+
+- El botón para añadir un parámetro quedaba fuera de la vista.
+
 ## [1.8.0] - 2026-12-28
 
 Subreportes, alertas y asistentes.

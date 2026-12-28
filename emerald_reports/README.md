@@ -64,7 +64,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 | 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Hecho en 1.6.0 |
 | 7 | Tablas cruzadas, gráficos y códigos de barras | Hecho en 1.7.0 |
 | 8 | Subreportes, alertas, asistentes y plantillas | Hecho en 1.8.0 |
-| 9 | Accesibilidad, rendimiento y traducciones | Pendiente |
+| 9 | Accesibilidad, rendimiento y traducciones | Hecho en 1.9.0 |
 
 ## Licencia
 

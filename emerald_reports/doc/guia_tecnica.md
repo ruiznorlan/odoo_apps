@@ -132,6 +132,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `crosstab` lleva `rows` (uno o dos), `column`, `values` (hasta tres), `row_totals`, `column_totals`, `label_width`, `column_width` y `header_background`. `chart` y `crosstab` solo se admiten en las secciones de reporte y de grupo.
 - `subreport` lleva `report_id`, `links` (`target`, un campo, `?parametro` o `:record_id` del subreporte, y `value`, un campo o fórmula del principal), `on_demand` y `text`. No se admite en las secciones de página.
 - `alerts` es una lista con `name`, `condition` y `message`. `page.columns` y `page.column_gap` reparten el detalle a lo ancho.
+- `translations` es `{idioma: {texto original: traducción}}`. `iter_texts` indica qué textos se traducen, y `translate_definition` los sustituye antes de componer. Al guardar se descartan las de textos que ya no existen.
 - `format` guarda solo las opciones distintas de `DEFAULT_FORMAT`, en `engine/formats.py`.
 - El orden de `elements` es el de dibujo: el último queda delante.
 - `format`: `letter`, `legal`, `a4` o `a5`.
