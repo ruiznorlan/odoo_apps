@@ -315,11 +315,16 @@ class _Drawing:
         if widest <= band - 4:
             return [[name] for name in names], 1
         if band >= self.size * 4:
-            style = {**self.element['style'], 'bold': False, 'italic': False, 'border_width': 0, 'background': None}
-            box = {'width': band - 4, 'height': self.line_height * 2.1, 'style': style}
-            return [[line['text'] for line in layout_text(name, box)] for name in names], 1
+            return [self._split_label(name, band - 2) for name in names], 1
         limit = min(widest, 90)
         return [[fit_text(name, self.font, self.size, limit)] for name in names], math.ceil((limit + 6) / band)
+
+    def _split_label(self, name, width):
+        """ Return a name in one or two lines. The words are cut, but not split: the rest of one is hard to read. """
+        first, *words = name.split() or ['']
+        while words and self._measure(f'{first} {words[0]}') <= width:
+            first = f'{first} {words.pop(0)}'
+        return [fit_text(line, self.font, self.size, width) for line in (first, ' '.join(words)) if line]
 
     def _draw_horizontal(self, top, ticks, labels):
         names = [fit_text(name, self.font, self.size, self.width * 0.35) for name in self.data.names]

@@ -155,6 +155,14 @@ class TestPivot(EmeraldReportsCommon):
         self.partners.ref = "other"
         self.assertIn("no data", ' '.join(self.texts(report.get_page(1))))
 
+    def test_chart_labels(self):
+        """ The names go in two lines, without splitting their words. """
+        for number, partner in enumerate(self.partners):
+            partner.city = f"Extraordinarily {number} long name"
+        texts = self.texts(self.make_report(self.chart()).get_page(1))
+        self.assertEqual(sum(text.startswith("Extra") and text.endswith("…") for text in texts), 5)
+        self.assertFalse([text for text in texts if text.startswith("narily")])
+
     def test_missing_dates(self):
         class Grouping:
             groups = [{'interval': 'month'}]
@@ -232,6 +240,16 @@ class TestPivot(EmeraldReportsCommon):
                     self.assertEqual(rows[0 if is_below else 1], ["City", "Cook", "Pilot", "Total"])
                     cities += [row[0] for row in rows if row[0].startswith("City ")]
                 self.assertEqual(cities, [f"City {number:03}" for number in range(120)])
+
+    def test_total_with_the_last_row(self):
+        """ The totals do not go alone to another page, wherever the table begins. """
+        split = set()
+        for top in range(620, 700, 4):
+            report = self.make_report(self.element('a', text="Above", height=top), self.crosstab() | {'y': top}, height=top + 30)
+            for page in range(2, report.get_page(1)['page_count'] + 1):
+                self.assertNotEqual(self.get_rows(report, page)[1][0], "Total")
+                split.add(top)
+        self.assertTrue(split)
 
     def test_wide_crosstab(self):
         """ The columns that do not fit go below, with the rows again. """

@@ -504,6 +504,9 @@ class ReportRun:
                 blocks.append(block)
                 if is_header:
                     headers += (block,)
+            if len(part.rows) > 1:
+                # Nor the totals at the beginning of the next one
+                blocks[-2].needed = blocks[-2].height + blocks[-1].height
             if headers:
                 # The first ones are not left alone at the end of a page
                 headers[0].needed = sum(header.height for header in headers) + (part.rows[0].height if part.rows else 0)
