@@ -182,15 +182,18 @@ class SapphirePiece(models.Model):
             return {'status': 'invalid', 'message': str(error)}
 
     def _read_groups(self, Model, spec, query):
-        start, stop, step = self._resolve_period(query.get('period'))
-        filters_domain, ignored = self._get_filters_domain(Model, spec, query.get('filters'))
-        every_date = self._eval_domain(Model, spec['domain']) & filters_domain
+        every_date = self._eval_domain(Model, spec['domain'])
         date_path = self._get_date_path(Model, spec)
-        previous = None
+        filters_domain, (start, stop, step), ignored = self._apply_filters(
+            Model, spec, query.get('filters'), self._resolve_period(query.get('period')),
+        )
+        every_date &= filters_domain
         domain = every_date
         if date_path:
             domain &= self._get_range_domain(Model, date_path, start, stop)
-            previous = self._get_previous_range(spec, start, stop, step)
+        if spec['compare'] == 'year':
+            step = STEPS['year']
+        can_compare = bool(spec['compare'] and date_path and start and stop and start < stop)
         aggregate, value_type = self._get_aggregate(Model, spec['measure'])
         result = {
             'status': 'ok', 'type': value_type,
@@ -204,11 +207,15 @@ class SapphirePiece(models.Model):
         if not spec['groupby']:
             [total] = Model.formatted_read_group(domain, [], [aggregate])
             result['total'] = total[aggregate] or 0
-            if previous:
-                previous_domain = every_date & self._get_range_domain(Model, date_path, *previous)
-                [total] = Model.formatted_read_group(previous_domain, [], [aggregate])
-                result['previous'] = total[aggregate] or 0
+            if can_compare:
+                elapsed = self._get_elapsed_range(start, stop)
+                previous = self._shift_range(*elapsed, step)
+                result['previous'] = self._read_total(Model, every_date, aggregate, date_path, previous)
                 result['previous_label'] = self._format_range(*previous)
+                # What is planned for later has nothing to be compared with
+                result['comparable'] = result['total']
+                if elapsed != (start, stop):
+                    result['comparable'] = self._read_total(Model, every_date, aggregate, date_path, elapsed)
             return result
 
         groupby = spec['groupby']
@@ -223,18 +230,27 @@ class SapphirePiece(models.Model):
         if spec['sort'] == 'group' and ':' in groupby:
             is_period = groupby.partition(':')[0] == date_path
             tomorrow = fields.Date.context_today(self) + STEPS['day']
-            end = min(stop, max(tomorrow, start)) if start and stop else None
+            end = min(stop, max(tomorrow, start + STEPS['day'])) if start and stop and start < stop else None
             groups, truncated = self._read_periods(
                 Model, domain, groupby, aggregate, limit, (start, end) if is_period and end else None,
             )
-            if previous and is_period and spec['piece_type'] == 'line' and groups and not truncated:
-                # The whole period, side by side with this one
-                step = STEPS['year'] if spec['compare'] == 'year' else step
-                previous = (start - step, stop - step)
-                previous_domain = every_date & self._get_range_domain(Model, date_path, *previous)
-                before, _truncated = self._read_periods(Model, previous_domain, groupby, aggregate, limit, previous)
-                if before:
-                    result['previous'] = [group[aggregate] or 0 for group in before[:len(groups)]]
+            months = FILLED_GRANULARITIES.get(groupby.partition(':')[2])
+            if can_compare and is_period and months and spec['piece_type'] == 'line' and groups:
+                # The whole period, each month with the one at the same distance from the beginning
+                previous = self._shift_range(start, stop, step)
+                before = Model.formatted_read_group(
+                    every_date & self._get_range_domain(Model, date_path, *previous), [groupby], [aggregate],
+                    order=groupby, limit=MAX_LIMIT,
+                )
+                values = {self._get_month_number(group[groupby][0]) // months: group[aggregate] or 0 for group in before}
+                distance = (
+                    self._get_month_number(start.replace(day=1)) // months
+                    - self._get_month_number(previous[0].replace(day=1)) // months
+                )
+                if values:
+                    result['previous'] = [
+                        values.get(self._get_month_number(group[groupby][0]) // months - distance, 0) for group in groups
+                    ]
                     result['previous_label'] = self._format_range(*previous)
         else:
             order = {
@@ -245,9 +261,9 @@ class SapphirePiece(models.Model):
             groups, truncated = groups[:limit], 'first' if len(groups) > limit else False
         result['truncated'] = truncated
         result['rows'] = [{
-            **self._format_group(Model, groupby, group[groupby]),
             'value': group[aggregate] or 0,
             'domain': group['__extra_domain'],
+            **self._format_group(Model, groupby, group[groupby]),
         } for group in groups]
         if spec['piece_type'] == 'pie':
             # The shares are of everything, also of what is not shown
@@ -257,6 +273,10 @@ class SapphirePiece(models.Model):
             else:
                 result['total'] = sum(row['value'] for row in result['rows'])
         return result
+
+    def _read_total(self, Model, domain, aggregate, date_path, days):
+        [total] = Model.formatted_read_group(domain & self._get_range_domain(Model, date_path, *days), [], [aggregate])
+        return total[aggregate] or 0
 
     def _read_periods(self, Model, domain, groupby, aggregate, limit, bounds=None):
         """ Return the last periods with data, and the empty ones among them: a line would hide them.
@@ -301,6 +321,12 @@ class SapphirePiece(models.Model):
     def _format_group(self, Model, groupby, value):
         """ Return the key and the label of a group: Odoo gives pairs for links and dates, and the bare value otherwise. """
         if isinstance(value, (list, tuple)):
+            path, _separator, granularity = groupby.partition(':')
+            if granularity and value[0].index('-') < 4:
+                # Odoo cannot read again the years before 1000, that it writes without their zeros
+                key = value[0].zfill(len(value[0]) + 4 - value[0].index('-'))
+                days = self._get_group_range(self._get_field(Model, path), granularity, key)
+                return {'key': key, 'label': value[1], 'domain': list(self._get_range_domain(Model, path, *days))}
             return {'key': value[0], 'label': value[1]}
         field = self._get_field(Model, groupby.partition(':')[0])
         if field.type == 'boolean':

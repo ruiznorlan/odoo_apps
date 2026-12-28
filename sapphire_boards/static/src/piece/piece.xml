@@ -34,6 +34,7 @@
             <t t-if="change !== null">
                 <b t-att-class="{ o_sapphire_up: change > 0, o_sapphire_down: change &lt; 0 }"><t t-if="change > 0">▲</t><t t-elif="change &lt; 0">▼</t> <t t-out="Math.abs(change)"/> %</b>
             </t>
+            <span t-if="data.comparable !== data.total"> Until today: <t t-out="this.formatValue(data.comparable, { short: true })"/>.</span>
             <span t-att-title="data.previous_label"> Before: <t t-out="this.formatValue(data.previous, { short: true })"/> (<t t-out="data.previous_label"/>)</span>
         </div>
         <div t-if="data and data.truncated and this.props.type !== 'pie'" class="o_sapphire_note">

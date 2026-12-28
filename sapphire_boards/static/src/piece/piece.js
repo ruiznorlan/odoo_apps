@@ -61,11 +61,11 @@ export class Piece extends Component {
             // What is shown answers to the previous choices
             this.state.data = undefined;
         }
-        this.loadedPiece = piece;
-        this.loadedQuery = query;
         this.state.isLoading = !isUpdate;
         try {
             this.state.data = await this.keepLast.add(this.props.loadData(piece));
+            this.loadedPiece = piece;
+            this.loadedQuery = query;
             this.state.isOutdated = false;
         } catch (error) {
             if (isUpdate && this.state.data) {

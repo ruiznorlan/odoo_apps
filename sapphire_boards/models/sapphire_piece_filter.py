@@ -47,6 +47,8 @@ class SapphirePieceFilter(models.AbstractModel):
             raise ValidationError(self.env._("The period is not valid."))
         today = fields.Date.context_today(self)
         name = period.get('id') or 'all'
+        if not isinstance(name, str):
+            raise ValidationError(self.env._("The period is not valid."))
         if name == 'all':
             return None, None, None
         if name == 'custom':
@@ -57,7 +59,12 @@ class SapphirePieceFilter(models.AbstractModel):
             if start and stop and start > stop:
                 raise ValidationError(self.env._("The period ends before it starts."))
             stop = stop and stop + STEPS['day']
-            return start, stop, (stop - start if start and stop else None)
+            step = None
+            if start and stop:
+                step = stop - start
+                if start.day == stop.day == 1:
+                    step = relativedelta(months=(stop.year - start.year) * 12 + stop.month - start.month)
+            return start, stop, step
         if name == 'last_30_days':
             tomorrow = today + STEPS['day']
             return tomorrow - timedelta(days=30), tomorrow, timedelta(days=30)
@@ -101,28 +108,25 @@ class SapphirePieceFilter(models.AbstractModel):
             if day:
                 if is_datetime:
                     midnight = datetime.combine(day, time.min, tzinfo=self.env.tz)
-                    value = fields.Datetime.to_string(midnight.astimezone(UTC).replace(tzinfo=None))
-                else:
-                    value = fields.Date.to_string(day)
-                domain &= Domain(path, operator, value)
+                    day = midnight.astimezone(UTC).replace(tzinfo=None)
+                # Not with the methods of the fields, that write the years before 1000 without their zeros
+                domain &= Domain(path, operator, day.isoformat(sep=' ') if is_datetime else day.isoformat())
         return domain
 
     @api.model
-    def _get_previous_range(self, spec, start, stop, step):
-        """ Return the days to compare a period with, or ``None``.
-
-        A period that is not over is compared with the same stretch: this month until today with the previous one until
-        the same day.
-        """
-        if not start or not stop or not spec['compare']:
-            return None
-        tomorrow = fields.Date.context_today(self) + STEPS['day']
-        if start < tomorrow < stop:
-            stop = tomorrow
-        if spec['compare'] == 'year':
-            step = STEPS['year']
+    def _shift_range(self, start, stop, step):
+        """ Return the same days, one step before. """
+        if stop.day == 1:
+            # Whole months: the previous ones too, however long they are
             return start - step, stop - step
-        return start - step, min(stop - step, start)
+        last = stop - STEPS['day']
+        return start - step, last - step + STEPS['day']
+
+    @api.model
+    def _get_elapsed_range(self, start, stop):
+        """ Return the days of a period until today: one that is not over is compared with the same stretch. """
+        tomorrow = fields.Date.context_today(self) + STEPS['day']
+        return (start, tomorrow) if start < tomorrow < stop else (start, stop)
 
     @api.model
     def _format_range(self, start, stop):
@@ -136,17 +140,37 @@ class SapphirePieceFilter(models.AbstractModel):
     # -------------------------------------------------------------------------
 
     @api.model
-    def _get_filters_domain(self, Model, spec, filters):
-        """ Return the domain of the filters of the board, and the positions of those that mean nothing in a piece. """
+    def _apply_filters(self, Model, spec, filters, period):
+        """ Apply the filters of the board to a piece.
+
+        A filter by a month is one more period: both are crossed, to be able to compare the result with the one before.
+
+        :return: the domain of the filters, the period, and the positions of the filters that mean nothing in the piece
+        """
         domain = Domain.TRUE
         ignored = []
+        date_path = self._get_date_path(Model, spec)
         for index, board_filter in enumerate(filters or []):
             filter_domain = self._get_filter_domain(Model, spec, board_filter)
+            days = filter_domain is not None and date_path and self._get_filter_days(Model, spec, board_filter, date_path)
             if filter_domain is None:
                 ignored.append(index)
+            elif days:
+                start, stop, step = period
+                period = max(start or days[0], days[0]), min(stop or days[1], days[1]), step or days[2]
             else:
                 domain &= filter_domain
-        return domain, ignored
+        return domain, period, ignored
+
+    @api.model
+    def _get_filter_days(self, Model, spec, board_filter, date_path):
+        """ Return the days of a filter by one group of the date that the period filters, or ``None``. """
+        path, _separator, granularity = board_filter['groupby'].partition(':')
+        values = board_filter['values']
+        if not granularity or len(values) != 1 or not values[0] or (Model._name == board_filter['model'] and path != date_path):
+            return None
+        field = self._get_field(self.env[board_filter['model']], path)
+        return *self._get_group_range(field, granularity, values[0]), STEPS[granularity]
 
     @api.model
     def _get_filter_domain(self, Model, spec, board_filter):
@@ -161,6 +185,8 @@ class SapphirePieceFilter(models.AbstractModel):
         if not is_valid:
             raise ValidationError(self.env._("A filter of the board is not valid."))
         self._check_groupby(Source, groupby)
+        if granularity and not all(value is False or isinstance(value, str) for value in values):
+            raise ValidationError(self.env._("A filter of the board is not valid."))
         field = self._get_field(Source, path)
         is_same_model = Model._name == model_name
         if granularity:
@@ -199,7 +225,7 @@ class SapphirePieceFilter(models.AbstractModel):
         links = [
             name for name, link in Model._fields.items()
             if link.type == 'many2one' and link.store and link.comodel_name == field.comodel_name
-            and name not in models.MAGIC_COLUMNS
+            and name not in models.MAGIC_COLUMNS and Model._has_field_access(link, 'read')
         ]
         if field.name in links:
             return field.name

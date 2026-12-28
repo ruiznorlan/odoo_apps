@@ -47,6 +47,10 @@ export class FilterBar extends Component {
     }
 
     selectDay(side, value) {
+        // While a year is typed, the browser gives 0002, 0020 and 0202 before 2026
+        if (value && Number(value.split("-")[0]) < 1000) {
+            return;
+        }
         this.props.onPeriod({ ...this.props.choices.period, [side]: value || undefined });
     }
 
@@ -61,12 +65,10 @@ export class FilterBar extends Component {
     addFilter(ev) {
         const { model, field } = this.props.candidates[Number(ev.target.value)];
         ev.target.value = "";
-        this.props.onChangeFilters([...this.props.filters.map(({ model, field }) => ({ model, field })), { model, field }]);
+        this.props.onChangeFilters("add_filter", model, field);
     }
 
-    removeFilter(filter) {
-        this.props.onChangeFilters(
-            this.props.filters.filter((other) => other !== filter).map(({ model, field }) => ({ model, field }))
-        );
+    removeFilter({ model, field }) {
+        this.props.onChangeFilters("remove_filter", model, field);
     }
 }

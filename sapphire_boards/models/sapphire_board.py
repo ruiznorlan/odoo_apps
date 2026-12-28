@@ -122,6 +122,18 @@ class SapphireBoard(models.Model):
                 item['label'] = f"{item['label']} ({self.env['ir.model'].sudo()._get(item['model']).name})"
         return list(candidates.values())
 
+    def add_filter(self, model, field):
+        """ Add a filter and return those that the user can use. The others are not lost. """
+        self.ensure_one()
+        item = {'model': model, 'field': field}
+        self.filters = [other for other in self.filters or [] if other != item] + [item]
+        return self._describe_filters(self.filters)
+
+    def remove_filter(self, model, field):
+        self.ensure_one()
+        self.filters = [item for item in self.filters or [] if item != {'model': model, 'field': field}]
+        return self._describe_filters(self.filters)
+
     def _describe_filters(self, filters):
         """ Return what the client needs to offer some filters, without those that the user cannot read. """
         result = []

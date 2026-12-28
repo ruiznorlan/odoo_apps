@@ -21,7 +21,7 @@
             </div>
             <FilterBar t-if="board.pieces.length" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes"
                        onPeriod="(period) => this.changeChoices({ period })" onValues="(filter, values) => this.changeValues(filter, values)" onRemoveClick="(pieceId) => this.removeClick(pieceId)"
-                       onChangeFilters="(filters) => this.changeFilters(filters)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)"/>
+                       onChangeFilters="(...args) => this.changeFilters(...args)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)"/>
             <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size.</div>
             <div class="o_sapphire_work">
                 <div class="o_sapphire_scroll">

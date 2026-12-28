@@ -32,8 +32,8 @@ export class PieceContent extends Component {
 
     /** How much a figure changed, in percentage. */
     getChange() {
-        const { total, previous } = this.props.data;
-        return previous ? Math.round(((total - previous) / Math.abs(previous)) * 100) : null;
+        const { comparable, previous } = this.props.data;
+        return previous ? Math.round(((comparable - previous) / Math.abs(previous)) * 100) : null;
     }
 
     isEmpty() {

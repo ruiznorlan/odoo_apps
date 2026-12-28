@@ -109,7 +109,7 @@ export class Board extends Component {
     loadPieceData(piece) {
         // By what it shows and not by its id: the pieces that show the same share the answer
         const request = [pick(piece, DATA_FIELDS), this.getPieceQuery(piece).query];
-        return this.queue.add(JSON.stringify(request), () => this.orm.silent.call("sapphire.piece", "preview_data", request));
+        return this.queue.add(JSON.stringify(request), piece.id, () => this.orm.silent.call("sapphire.piece", "preview_data", request));
     }
 
     // -------------------------------------------------------------------------
@@ -152,10 +152,9 @@ export class Board extends Component {
         this.state.candidates = await this.orm.call("sapphire.board", "get_filter_candidates", [this.boardId]);
     }
 
-    async changeFilters(filters) {
-        await this.orm.write("sapphire.board", [this.boardId], { filters });
-        const { filters: described } = await this.orm.call("sapphire.board", "get_board", [this.boardId]);
-        this.state.board.filters = described;
+    /** @param {"add_filter" | "remove_filter"} method */
+    async changeFilters(method, model, field) {
+        this.state.board.filters = await this.orm.call("sapphire.board", method, [this.boardId, model, field]);
         await this.loadCandidates();
     }
 

@@ -26,8 +26,8 @@ class TestPieceFilters(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        today = date(2026, 5, 20)
-        self.startPatcher(patch.object(fields.Date, 'context_today', lambda record, timestamp=None: today))
+        self.today = date(2026, 5, 20)
+        self.startPatcher(patch.object(fields.Date, 'context_today', lambda record, timestamp=None: self.today))
 
     def set_dates(self, *dates):
         self.env.flush_all()
@@ -78,6 +78,7 @@ class TestPieceFilters(TransactionCase):
         country_filter = {'model': 'res.partner', 'groupby': 'country_id', 'values': [1]}
         for period, board_filter in (
             ({'id': 'century'}, country_filter),
+            ({'id': 5}, country_filter),
             ({'id': 'custom', 'start': 'yesterday'}, country_filter),
             ({'id': 'custom', 'start': '2026-05-05', 'stop': '2026-05-01'}, country_filter),
             (None, {'model': 'res.partner'}),
@@ -86,6 +87,7 @@ class TestPieceFilters(TransactionCase):
             (None, {**country_filter, 'groupby': 'no_field'}),
             (None, {**country_filter, 'values': [[1]]}),
             (None, {**country_filter, 'groupby': 'create_date:month', 'values': ['May']}),
+            (None, {**country_filter, 'groupby': 'create_date:month', 'values': [5]}),
         ):
             with self.subTest(period=period, board_filter=board_filter):
                 self.assertEqual(self.read(period, [board_filter])['status'], 'invalid')
@@ -114,6 +116,51 @@ class TestPieceFilters(TransactionCase):
         self.assertEqual(data['previous'], [1, 0, 0, 0, 1])
         self.assertNotIn('previous', self.read('year', **spec))
 
+    def test_same_stretch_at_the_end_of_the_month(self):
+        for today, period, compare, stop in (
+            ('2026-03-28', 'month', 'previous', '2026-02-28'),
+            ('2026-03-30', 'month', 'previous', '2026-02-28'),
+            ('2026-03-31', 'month', 'previous', '2026-02-28'),
+            ('2026-05-30', 'month', 'previous', '2026-04-30'),
+            ('2026-05-30', 'quarter', 'previous', '2026-02-28'),
+            ('2028-02-28', 'year', 'year', '2027-02-28'),
+            ('2028-02-29', 'month', 'year', '2027-02-28'),
+            ('2026-03-10', 'last_month', 'previous', '2026-01-31'),
+        ):
+            with self.subTest(today=today, period=period, compare=compare):
+                self.today = date.fromisoformat(today)
+                label = self.read(period, compare=compare)['previous_label']
+                self.assertTrue(label.endswith(date.fromisoformat(stop).strftime('%m/%d/%Y')), label)
+
+    def test_what_is_planned_for_later_is_not_compared(self):
+        self.set_dates('2026-05-10', '2026-05-28', '2026-04-10')
+        data = self.read('month', compare='previous')
+        self.assertEqual((data['total'], data['comparable'], data['previous']), (2, 1, 1))
+
+    def test_compare_a_month_chosen_with_a_click(self):
+        self.set_dates('2026-03-10', '2025-03-10', '2025-04-10')
+        march = {'model': 'res.partner', 'groupby': 'create_date:month', 'values': ['2026-03-01 06:00:00']}
+        data = self.read('year', [march], compare='previous')
+        self.assertEqual((data['total'], data['previous']), (1, 1))
+        self.assertIn('03/31/2025', data['previous_label'])
+        # Without a period, the month is the period
+        self.set_dates('2026-03-10', '2026-02-10', '2025-04-10')
+        self.assertEqual(self.read(filters=[march], compare='previous')['previous'], 1)
+        # Out of the period there is nothing
+        data = self.read('month', [march], compare='previous')
+        self.assertEqual(data['total'], 0)
+        self.assertNotIn('previous', data)
+
+    def test_compare_each_month_with_its_own(self):
+        spec = {'groupby': 'create_date:month', 'sort': 'group', 'piece_type': 'line', 'compare': 'previous'}
+        self.set_dates('2026-02-10', '2025-11-10', '2025-02-10')
+        self.assertEqual(self.read('year', limit=5, **spec)['previous'], [0, 1, 0, 0, 0])
+        self.assertEqual(self.read('year', limit=4, **spec)['previous'], [1, 0, 0, 0])
+        self.set_dates('2026-05-10', '2026-04-10', '2026-03-31 12:00:00')
+        data = self.read({'id': 'custom', 'start': '2026-05-01', 'stop': '2026-05-31'}, **spec)
+        self.assertEqual(data['previous'], [1])
+        self.assertNotIn('previous', self.read('month', **{**spec, 'groupby': 'create_date:day'}))
+
     # -------------------------------------------------------------------------
     # Filters
     # -------------------------------------------------------------------------
@@ -137,6 +184,27 @@ class TestPieceFilters(TransactionCase):
             with self.subTest(row['label']):
                 month = {'model': 'res.partner', 'groupby': 'create_date:month', 'values': [row['key']]}
                 self.assertEqual(self.read(filters=[month])['total'], 1)
+
+    def test_years_before_1000(self):
+        self.set_dates('0202-05-10', '2026-05-10', '2026-05-10')
+        row = self.read(groupby='create_date:month', sort='group')['rows'][0]
+        month = {'model': 'res.partner', 'groupby': 'create_date:month', 'values': [row['key']]}
+        data = self.read(filters=[month])
+        self.assertEqual(data['total'], 1)
+        for domain in (data['domain'], row['domain']):
+            self.assertEqual(self.env['res.partner'].search(domain) & self.partners, self.partners[0])
+
+    def test_restricted_fields(self):
+        by_country = {'model': 'res.partner', 'groupby': 'country_id', 'values': [self.countries[0].id]}
+        states = {'model': 'res.country.state', 'domain': '[]', 'filters': [by_country]}
+        # Not read before: Odoo remembers in each transaction which fields could be read
+        with patch.object(self.env['res.country.state']._fields['country_id'], 'groups', 'base.group_system'):
+            data = self.read(**states)
+            self.assertEqual((data['status'], data['ignored']), ('ok', [0]))
+            by_state_country = {'model': 'res.country.state', 'groupby': 'country_id', 'values': [self.countries[0].id]}
+            self.assertEqual(self.read(model='res.country.state', domain='[]', filters=[by_state_country]), {'status': 'no_access'})
+            Board = self.env['sapphire.board'].with_user(self.user)
+            self.assertFalse(Board._describe_filters([{'model': 'res.country.state', 'field': 'country_id'}]))
 
     def test_filter_of_other_data(self):
         by_country = {'model': 'res.partner', 'groupby': 'country_id', 'values': [self.countries[0].id]}
@@ -185,6 +253,16 @@ class TestPieceFilters(TransactionCase):
         ):
             with self.subTest(filters), self.assertRaises(ValidationError):
                 board.filters = filters
+
+    def test_filters_that_cannot_be_seen_are_not_lost(self):
+        hidden = {'model': 'ir.cron', 'field': 'user_id'}
+        country = {'model': 'res.partner', 'field': 'country_id'}
+        board = self.env['sapphire.board'].create({'name': 'Board', 'owner_id': self.user.id, 'filters': [hidden]})
+        own_board = board.with_user(self.user)
+        self.assertEqual([item['field'] for item in own_board.add_filter(**country)], ['country_id'])
+        self.assertEqual(board.filters, [hidden, country])
+        self.assertEqual(own_board.remove_filter(**country), [])
+        self.assertEqual(board.filters, [hidden])
 
     def test_filters_do_not_show_what_cannot_be_read(self):
         data = self.read(filters=[{'model': 'res.users', 'groupby': 'company_id', 'values': [1]}], model='ir.config_parameter', domain='[]')
