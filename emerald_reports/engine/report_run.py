@@ -51,13 +51,14 @@ class ReportRun:
 
     :param list ids: records to print, all of them by default
     :param Source source: where to read the values, the records of the model by default
-    :param image_env: environment that reads the uploaded images, ``env`` by default
+    :param image_owner: report as superuser, to print its own uploaded images whoever the user is
     """
 
-    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_env=None):
+    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_owner=None):
         self.env = env
-        self.image_env = image_env or env
+        self.image_owner = image_owner
         self.name = name
+        self.model_name = model_name
         self.definition = definition
         self.sections = {
             (section['type'], section.get('group')): section for section in definition['sections']
@@ -419,9 +420,12 @@ class ReportRun:
             if element['source'] == 'company_logo':
                 content = self.env.company.logo
             else:
-                attachment = self.image_env['ir.attachment'].browse(element['attachment_id'] or ()).exists()
-                # The definition could have been stored before the check of its attachments
-                content = attachment.raw if attachment.res_model == 'emerald.report' else None
+                owner = self.image_owner
+                attachment = (self.env if owner is None else owner.env)['ir.attachment'].browse(element['attachment_id'] or ()).exists()
+                # The definition could have been stored before the check of its attachments, or have
+                # the image of a report that its designer cannot read
+                is_valid = attachment.res_model == 'emerald.report' and (owner is None or attachment.res_id == owner.id)
+                content = attachment.raw if is_valid else None
             self._fixed_images[element['id']] = make_image(content, *size)
         return self._fixed_images[element['id']]
 

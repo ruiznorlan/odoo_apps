@@ -4,7 +4,7 @@
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
-INVOICE_DOMAIN = "[('move_type', 'in', ('out_invoice', 'out_refund', 'out_receipt'))]"
+INVOICE_DOMAIN = [('move_type', 'in', ('out_invoice', 'out_refund', 'out_receipt'))]
 
 
 class EmeraldReport(models.Model):
@@ -34,7 +34,7 @@ class EmeraldReport(models.Model):
 
     def write(self, vals):
         result = super().write(vals)
-        if not vals.keys().isdisjoint(('is_invoice_template', 'name', 'active')):
+        if not vals.keys().isdisjoint(('is_invoice_template', 'name', 'active', 'company_id')):
             self._update_invoice_actions()
         return result
 
@@ -61,7 +61,9 @@ class EmeraldReport(models.Model):
                     'report_type': 'qweb-pdf',
                     'report_name': f'emerald_reports_account.report_{report.id}',
                     'is_invoice_report': True,
-                    'domain': INVOICE_DOMAIN,
                 })
+            report.invoice_action_id.domain = str(INVOICE_DOMAIN + (
+                [('company_id', 'child_of', report.company_id.id)] if report.company_id else []
+            ))
             for code in languages:
                 report.invoice_action_id.with_context(lang=code).name = report.with_context(lang=code).name

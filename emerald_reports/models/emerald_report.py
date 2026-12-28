@@ -302,7 +302,14 @@ class EmeraldReport(models.Model):
         """
         self.ensure_one()
         self._check_documents([record_id])
-        return render_pdf([self._prepare_run(record_ids=[record_id], check_report=False)])
+        run = self._prepare_run(record_ids=[record_id], check_report=False)
+        if not run.record_count:
+            # Otherwise the customer would get a blank page
+            raise UserError(self.env._(
+                "“%(report)s” has nothing to print for %(document)s. Review the filter or the query of the report.",
+                report=run.name, document=self.env[run.model_name].browse(record_id).display_name,
+            ))
+        return render_pdf([run])
 
     def _iter_sql_runs(self, record_ids):
         """ Yield one run per document, each one with its own page numbers. """
@@ -336,7 +343,7 @@ class EmeraldReport(models.Model):
         source = self._make_sql_source(max_records, record_ids) if report_sudo.source_type == 'sql' else None
         return ReportRun(
             self.env, report_sudo.name, report_sudo.model, definition, max_records,
-            None if source else record_ids, source, image_env=self.env if check_report else report_sudo.env,
+            None if source else record_ids, source, image_owner=None if check_report else report_sudo,
         )
 
     # -------------------------------------------------------------------------

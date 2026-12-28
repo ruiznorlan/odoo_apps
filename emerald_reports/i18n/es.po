@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 05:56+0000\n"
-"PO-Revision-Date: 2026-12-28 05:56+0000\n"
+"POT-Creation-Date: 2026-12-28 06:10+0000\n"
+"PO-Revision-Date: 2026-12-28 06:10+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1816,6 +1816,16 @@ msgstr "registros"
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "selected objects"
 msgstr "objetos seleccionados"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"“%(report)s” has nothing to print for %(document)s. Review the filter or the"
+" query of the report."
+msgstr ""
+"«%(report)s» no tiene nada que imprimir para %(document)s. Revise el filtro "
+"o la consulta del reporte."
 
 #. module: emerald_reports
 #. odoo-python

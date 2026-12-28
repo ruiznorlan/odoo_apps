@@ -153,7 +153,8 @@ class EmeraldReportSqlTable(models.Model):
                 and field.comodel_name in models_by_name and field.relation not in model_tables
             )
         for relation in sorted(relations):
-            cr.execute(SQL("GRANT SELECT ON %s TO %s", SQL.identifier(relation), role))
+            if table_kind(cr, relation) == TableKind.Regular:
+                cr.execute(SQL("GRANT SELECT ON %s TO %s", SQL.identifier(relation), role))
         return True
 
     def _revoke_privileges(self, role, role_oid):

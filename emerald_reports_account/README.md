@@ -9,3 +9,11 @@ Permite usar un reporte de [Emerald Reports](../emerald_reports/README.md) como 
 Se instala automáticamente con Emerald Reports y Facturación. Licencia AGPL-3.
 
 Desarrollado por Norlan Ruiz con ayuda de inteligencia artificial (Claude Code).
+
+## Qué recibe el cliente
+
+- El PDF sale en el idioma del cliente, con el logo de la empresa de la factura.
+- La página de la factura en el portal y las proformas usan la plantilla estándar de Odoo, que indica que no son la factura oficial.
+- Un usuario del portal solo obtiene la plantilla elegida para su factura, aunque haya otras marcadas.
+- Si el filtro o la consulta del reporte no devuelve nada para una factura, Odoo avisa y no la envía en blanco.
+- Un reporte con empresa solo se ofrece en las facturas de esa empresa.
