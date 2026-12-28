@@ -10,9 +10,8 @@ from dataclasses import dataclass
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 
-from .datasource import Source, check_attachments, check_operations
+from .datasource import Source, check_attachments, check_formulas, check_operations
 from .definition import field_paths, image_paths, summary_specs
-from .formats import format_day, format_moment, format_number
 from .sql_query import run_query
 
 # Names that a definition can use
@@ -47,7 +46,6 @@ class SqlSource(Source):
         found, self._rows = run_query(env, query, max_records + 1, record_id)
         self._positions = {name: position for position, (name, _type) in enumerate(found)}
         self._columns = {name: merge_column(name, found_type, columns.get(name)) for name, found_type in found}
-        self._currencies = {}
         types = dict(found)
         for column in self._columns.values():
             if column.type == 'monetary' and types.get(column.currency_column, 'integer') != 'integer':
@@ -90,34 +88,14 @@ class SqlSource(Source):
                 return value, self.env.company.currency_id.id
             case 'date' if hasattr(value, 'hour'):
                 return fields.Datetime.context_timestamp(self.env.user, value).date()
+            case 'float':
+                return float(value)
             case 'char':
                 return str(value)
         return value
 
     def format(self, path, value, options=None):
-        if value is None:
-            return ''
-        env = self.env
-        match self.get_type(path):
-            case 'integer':
-                return format_number(env, value, 0, options)
-            case 'float':
-                return format_number(env, value, 2, options)
-            case 'monetary':
-                return format_number(env, value[0], 2, options, self._get_currency(value[1]))
-            case 'boolean':
-                return env._("Yes") if value else env._("No")
-            case 'date':
-                return format_day(env, value, options)
-            case 'datetime':
-                return format_moment(env, value, options)
-        return value
-
-    def _get_currency(self, currency_id):
-        """ Return a currency, checking only once that the id of the query exists. """
-        if currency_id not in self._currencies:
-            self._currencies[currency_id] = self.env['res.currency'].browse(currency_id or ()).exists()
-        return self._currencies[currency_id]
+        return self.format_value(self.get_type(path), value, options)
 
 
 def merge_column(name, found_type, column):
@@ -141,11 +119,17 @@ def check_columns(env, definition, types):
         *(group['field'] for group in definition['groups']),
         *(item['field'] for item in definition['data']['order']),
     ]
-    for name in names:
+
+    def get_type(name):
         if name not in types:
             raise ValidationError(env._("The report uses the column “%s”, that the query does not return.", name))
+        return types[name]
+
+    for name in names:
+        if not name.startswith('@'):
+            get_type(name)
     check_attachments(env, definition)
-    check_operations(env, definition, types.__getitem__)
+    check_operations(env, definition, check_formulas(env, definition, get_type).get_type)
 
 
 def detect_columns(env, query, record_id=None, limit=100):

@@ -20,7 +20,7 @@
             </ControlPanel>
             <div class="o_emerald_reports_workspace d-flex flex-grow-1 overflow-hidden" t-on-change="() => this.design.record()">
                 <t t-if="this.state.tab === 'design'">
-                    <FieldExplorer resModel="this.report.model or ''" columns="this.columns" onAdd="(item) => this.addItem(item)"/>
+                    <FieldExplorer design="this.design" reportId="this.reportId" resModel="this.report.model or ''" columns="this.columns" onAdd="(item) => this.addItem(item)"/>
                     <div class="d-flex flex-column flex-grow-1 overflow-hidden">
                         <DesignToolbar design="this.design"/>
                         <DesignCanvas design="this.design"/>

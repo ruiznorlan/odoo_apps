@@ -37,7 +37,7 @@ export class DataPanel extends Component {
 
     async loadField(path) {
         // The columns of a query are already loaded
-        if (!this.props.columns) {
+        if (!this.props.columns && !path.startsWith("@")) {
             await this.props.design.loadField(this.fieldService, this.props.resModel, path);
         }
     }
@@ -89,6 +89,14 @@ export class DataPanel extends Component {
         this.chooseField(ev.currentTarget, (path) => this.addGroup(path), {
             filter: (fieldDef) => this.isPrintable(fieldDef),
         });
+    }
+
+    onSelectFormula(ev) {
+        const { value } = ev.target;
+        ev.target.value = "";
+        if (value) {
+            this.addGroup(value);
+        }
     }
 
     async addGroup(path) {

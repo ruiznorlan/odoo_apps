@@ -69,6 +69,17 @@ export function escapeText(text) {
     return text.replaceAll("{", "{{").replaceAll("}", "}}");
 }
 
+/** Return a valid name for a formula, as similar as possible. Must match FORMULA_NAME_RE. */
+export function toFormulaName(name) {
+    return name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .replace(/\W+/g, "_")
+        .replace(/^[\d_]+/, "")
+        .slice(0, 64);
+}
+
 /** Field types that can be printed, with the initial width of their column */
 export const FIELD_WIDTHS = {
     binary: 60,
@@ -268,6 +279,88 @@ export class ReportDesign {
             }
         }
         return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Formulas
+    // -------------------------------------------------------------------------
+
+    /**
+     * Add a formula, or change the one called `previousName`.
+     *
+     * @param {{ name: string, text: string, type: string }} formula
+     */
+    setFormula({ name, text, type }, previousName) {
+        const { formulas } = this.state.definition;
+        if (previousName && previousName !== name) {
+            this.renameFormula(previousName, name);
+        }
+        const formula = formulas.find((item) => item.name === name);
+        if (formula) {
+            formula.text = text;
+        } else {
+            formulas.push({ name, text });
+        }
+        this.fieldLabels[`@${name}`] = name;
+        this.fieldTypes[`@${name}`] = type;
+    }
+
+    renameFormula(previousName, name) {
+        const { definition } = this.state;
+        const pattern = new RegExp(`\\{\\s*@${previousName}\\s*\\}`, "g");
+        const replace = (text) => text.replace(pattern, `{@${name}}`);
+        const update = (item) => {
+            if (item.field === `@${previousName}`) {
+                item.field = `@${name}`;
+            }
+            for (const [property, text] of Object.entries(item.conditions || {})) {
+                item.conditions[property] = replace(text);
+            }
+        };
+        for (const formula of definition.formulas) {
+            formula.text = replace(formula.text);
+            if (formula.name === previousName) {
+                formula.name = name;
+            }
+        }
+        definition.groups.forEach(update);
+        for (const section of definition.sections) {
+            update(section);
+            for (const element of section.elements) {
+                update(element);
+                if (element.type === "text") {
+                    element.text = replace(element.text);
+                }
+            }
+        }
+    }
+
+    isFormulaUsed(name) {
+        const { formulas, groups, sections } = this.state.definition;
+        const others = formulas.filter((formula) => formula.name !== name);
+        const content = JSON.stringify([others, groups, sections]);
+        return (
+            content.includes(`"field":"@${name}"`) ||
+            new RegExp(`\\{\\s*@${name}\\s*\\}`).test(content)
+        );
+    }
+
+    removeFormula(name) {
+        const { definition } = this.state;
+        definition.formulas = definition.formulas.filter((formula) => formula.name !== name);
+    }
+
+    /** Set the formula of a property of an object or a section, or remove it without `text`. */
+    setCondition(item, name, text) {
+        const conditions = { ...item.conditions, [name]: text };
+        if (!text) {
+            delete conditions[name];
+        }
+        if (Object.keys(conditions).length) {
+            item.conditions = conditions;
+        } else {
+            delete item.conditions;
+        }
     }
 
     /** Load the label and the type of a field path. */

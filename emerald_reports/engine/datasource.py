@@ -41,6 +41,7 @@ class Source:
 
     def __init__(self, env):
         self.env = env
+        self._currencies = {}
 
     def check_definition(self, definition):
         """ Check that the fields of a normalized definition exist and are used properly.
@@ -82,6 +83,30 @@ class Source:
         if operation == 'average' and self.get_type(path) == 'integer':
             return format_number(self.env, value, 2, options)
         return self.format(path, value, options)
+
+    def format_value(self, field_type, value, options=None):
+        """ Return as text a value that does not come from a field of Odoo. """
+        if value is None:
+            return ''
+        env = self.env
+        match field_type:
+            case 'integer':
+                return format_number(env, value, 0, options)
+            case 'float':
+                return format_number(env, value, 0 if isinstance(value, int) else 2, options)
+            case 'monetary':
+                amount, currency_id = value
+                if currency_id not in self._currencies:
+                    # Once each, as a query can return any id
+                    self._currencies[currency_id] = env['res.currency'].browse(currency_id or ()).exists()
+                return format_number(env, amount, 2, options, self._currencies[currency_id])
+            case 'boolean':
+                return env._("Yes") if value else env._("No")
+            case 'date':
+                return format_day(env, value, options)
+            case 'datetime':
+                return format_moment(env, value, options)
+        return value
 
     def format_integer(self, value):
         return format_number(self.env, value, 0)
@@ -247,6 +272,16 @@ def check_attachments(env, definition):
             raise ValidationError(env._("The image does not belong to a report. Upload it again."))
 
 
+def check_formulas(env, definition, get_type):
+    """ Check the formulas and that the printed fields exist. Return the :class:`FormulaSet`. """
+    from .formula_source import FormulaSet  # noqa: PLC0415 it needs the classes of this file
+    formulas = FormulaSet(env, definition, get_type)
+    for path in field_paths(definition):
+        formulas.get_type(path)
+    formulas.check_groups(definition, summary_specs(definition))
+    return formulas
+
+
 def check_operations(env, definition, get_type):
     """ Check that each summary and group suits the type of its field. """
     for path, operation in summary_specs(definition):
@@ -268,12 +303,11 @@ def check_definition_fields(model, definition):
     :raise ValidationError: at the first one that is not right
     """
     env = model.env
-    for path in field_paths(definition):
-        resolve_path(model, path)
+    formulas = check_formulas(env, definition, lambda path: resolve_path(model, path)[-1].type)
     for path in image_paths(definition):
         resolve_path(model, path, IMAGE_TYPES)
     check_attachments(env, definition)
-    check_operations(env, definition, lambda path: resolve_path(model, path)[-1].type)
+    check_operations(env, definition, formulas.get_type)
     for item in definition['data']['order']:
         field = model._fields.get(item['field'])
         if field is None or not field.store or not field.column_type:

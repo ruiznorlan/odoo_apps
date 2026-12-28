@@ -6,6 +6,7 @@ from . import (
     test_controller,
     test_definition,
     test_designer,
+    test_formulas,
     test_grouping,
     test_objects,
     test_pagination,

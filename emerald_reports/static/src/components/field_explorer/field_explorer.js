@@ -7,6 +7,7 @@ import { sortBy } from "@web/core/utils/arrays";
 import { useService } from "@web/core/utils/hooks";
 import { fuzzyLookup } from "@web/core/utils/search";
 import { FIELD_WIDTHS, SPECIAL_FIELDS } from "../../core/report_design";
+import { FormulaDialog } from "../formula_dialog/formula_dialog";
 
 const MAX_DEPTH = 6;
 
@@ -15,13 +16,15 @@ export class FieldExplorer extends Component {
     static template = "emerald_reports.FieldExplorer";
 
     props = useProps({
+        design: t.object(),
+        reportId: t.number(),
         resModel: t.string(),
         // Of a query, instead of the fields of the model
         columns: t.array().optional(),
         onAdd: t.function(),
     });
 
-    state = proxy({ query: "", fields: [], specialsOpen: false });
+    state = proxy({ query: "", fields: [], formulasOpen: true, specialsOpen: false });
 
     objects = [
         { kind: "text", label: _t("Text"), icon: "text_fields" },
@@ -37,7 +40,9 @@ export class FieldExplorer extends Component {
     }));
 
     setup() {
+        this.dialog = useService("dialog");
         this.fieldService = useService("field");
+        this.notification = useService("notification");
         onWillStart(async () => {
             this.state.fields = await this.loadFields(this.props.resModel);
         });
@@ -58,6 +63,41 @@ export class FieldExplorer extends Component {
                 children: null,
             }));
         return this.props.columns ? items : sortBy(items, "label");
+    }
+
+    getFormulas() {
+        const { fieldTypes, state } = this.props.design;
+        return state.definition.formulas.map((formula) => ({
+            kind: "field",
+            name: `@${formula.name}`,
+            label: formula.name,
+            fieldType: fieldTypes[`@${formula.name}`] || "char",
+            formula,
+        }));
+    }
+
+    onEditFormula(formula) {
+        const { columns, design, reportId, resModel } = this.props;
+        this.dialog.add(FormulaDialog, {
+            design,
+            reportId,
+            resModel,
+            columns,
+            title: formula ? _t("Formula") : _t("New Formula"),
+            name: formula?.name,
+            text: formula?.text,
+            onSave: (values) => design.setFormula(values, formula?.name),
+        });
+    }
+
+    onRemoveFormula({ name }) {
+        if (this.props.design.isFormulaUsed(name)) {
+            this.notification.add(_t("The report uses the formula “%s”. Remove first what uses it.", name), {
+                type: "warning",
+            });
+        } else {
+            this.props.design.removeFormula(name);
+        }
     }
 
     canOpen(item) {

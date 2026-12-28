@@ -8,8 +8,11 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command
 
 from odoo.addons.emerald_reports.engine import (
+    ELEMENT_CONDITIONS,
     MAX_QUERY_LENGTH,
+    SECTION_CONDITIONS,
     Column,
+    FormulaSet,
     ReportRun,
     SqlSource,
     attachment_ids,
@@ -22,6 +25,7 @@ from odoo.addons.emerald_reports.engine import (
     merge_column,
     normalize_definition,
     render_pdf,
+    resolve_path,
 )
 
 DEFAULT_MAX_RECORDS = 50000
@@ -345,6 +349,54 @@ class EmeraldReport(models.Model):
             self.env, report_sudo.name, report_sudo.model, definition, max_records,
             None if source else record_ids, source, image_owner=None if check_report else report_sudo,
         )
+
+    # -------------------------------------------------------------------------
+    # Formulas
+    # -------------------------------------------------------------------------
+
+    def _make_formulas(self, definition):
+        self.ensure_one()
+        self.check_access('write')
+        if self.source_type == 'sql':
+            types = {column.name: column.type for column in self.sql_column_ids}
+
+            def get_type(path):
+                if path not in types:
+                    raise ValidationError(self.env._("The query does not return the column “%s”.", path))
+                return types[path]
+        else:
+            def get_type(path):
+                return resolve_path(self.env[self.model], path)[-1].type
+        return FormulaSet(self.env, definition, get_type, is_lazy=True)
+
+    @api.readonly
+    def check_formula(self, definition, text, name='', condition=False):
+        """ Check a formula that is being written in the designer.
+
+        :param dict definition: the one of the designer, maybe without saving
+        :param str name: name of the formula, even if it is a new one
+        :param str condition: property that depends on the formula, instead of a name
+        :return: ``{'type'}``, or ``{'error', 'position'}``
+        """
+        definition = normalize_definition(self.env, definition)
+        if not isinstance(text, str) or not isinstance(name, str) or (
+            condition and condition not in {*ELEMENT_CONDITIONS, *SECTION_CONDITIONS}
+        ):
+            raise ValidationError(self.env._("The formula is not valid."))
+        return self._make_formulas(definition).check(text, name, condition, definition)
+
+    @api.readonly
+    def get_formula_types(self):
+        """ Return the type of each formula as a field, or ``False`` if it has mistakes. """
+        definition = normalize_definition(self.env, self.definition)
+        formulas = self._make_formulas(definition)
+        types = {}
+        for formula in definition['formulas']:
+            try:
+                types[formula['name']] = formulas.get_type('@' + formula['name'])
+            except ValidationError:
+                types[formula['name']] = False
+        return types
 
     # -------------------------------------------------------------------------
     # SQL reports

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.HighlightDialog">
+        <Dialog title.translate="Highlight" size="'lg'">
+            <div class="o_emerald_reports_highlight">
+                <p class="text-muted small">The first rule that is met gives its format to the object. These rules replace its conditions of color, background and bold.</p>
+                <div t-foreach="this.state.rules" t-as="rule" t-key="rule_index" class="o_emerald_reports_rule border rounded p-2 mb-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <button class="btn btn-sm btn-secondary text-truncate" name="rule_field" t-on-click="(ev) => this.onClickField(ev, rule)" t-out="this.getLabel(rule)"/>
+                        <select class="form-select form-select-sm w-auto" name="rule_operator" aria-label="Condition" t-on-change="(ev) => rule.operator = ev.target.value">
+                            <option t-foreach="this.getOperators(rule)" t-as="operator" t-key="operator[0]" t-att-value="operator[0]"
+                                    t-att-selected="rule.operator === operator[0]" t-out="operator[1]"/>
+                        </select>
+                        <select t-if="this.getType(rule) === 'boolean'" class="form-select form-select-sm w-auto" name="rule_value" aria-label="Value" t-on-change="(ev) => rule.value = ev.target.value">
+                            <option value="true" t-att-selected="rule.value === 'true'">Yes</option>
+                            <option value="false" t-att-selected="rule.value === 'false'">No</option>
+                        </select>
+                        <input t-elif="rule.operator !== 'empty'" class="form-control form-control-sm w-auto" name="rule_value" aria-label="Value" step="any" maxlength="200"
+                               t-att-type="this.getInputType(rule)" t-att-value="rule.value" t-on-input="(ev) => rule.value = ev.target.value"/>
+                        <button t-if="this.state.rules.length > 1" class="btn btn-sm btn-link p-0 ms-auto" title="Remove" aria-label="Remove" t-on-click="() => this.state.rules.splice(rule_index, 1)">
+                            <i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3 small">
+                        <label class="d-flex align-items-center gap-2">Color
+                            <input type="color" class="form-control form-control-sm form-control-color" name="rule_color" t-att-value="(rule.color or '#000000').toLowerCase()"
+                                   t-on-input="(ev) => rule.color = ev.target.value"/></label>
+                        <label class="d-flex align-items-center gap-2">Background
+                            <input type="color" class="form-control form-control-sm form-control-color" name="rule_background" t-att-value="(rule.background or '#ffffff').toLowerCase()"
+                                   t-on-input="(ev) => rule.background = ev.target.value"/></label>
+                        <button t-if="rule.background" class="btn btn-sm btn-secondary" t-on-click="() => rule.background = null">No color</button>
+                        <label class="d-flex align-items-center gap-2">
+                            <input type="checkbox" class="form-check-input m-0" name="rule_bold" t-att-checked="rule.bold" t-on-change="(ev) => rule.bold = ev.target.checked"/>Bold</label>
+                    </div>
+                </div>
+                <button t-if="this.state.rules.length &lt; this.maxRules" class="o_emerald_reports_add_rule btn btn-sm btn-secondary" t-on-click="() => this.addRule()">
+                    <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Add a rule</button>
+                <div t-if="this.state.error" class="text-danger mt-2" role="alert" t-out="this.state.error"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_highlight_save btn btn-primary" t-on-click="() => this.onClickSave()">Apply</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

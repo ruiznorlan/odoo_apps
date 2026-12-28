@@ -97,10 +97,21 @@ export class ReportDesigner extends Component {
                 ? await this.orm.call("emerald.report", "get_sql_fields", [this.reportId])
                 : undefined;
         this.design = new ReportDesign(report.definition);
+        await this.loadFormulas(report.definition);
         await this.loadFieldLabels(report);
         this.design.isChanging = () =>
             this.isResizing || document.activeElement?.matches("textarea, input[type=color]");
         this.stopRecording = effect(() => this.design.recordChange());
+    }
+
+    async loadFormulas({ formulas }) {
+        if (formulas.length) {
+            const types = await this.orm.call("emerald.report", "get_formula_types", [this.reportId]);
+            for (const { name } of formulas) {
+                this.design.fieldLabels[`@${name}`] = name;
+                this.design.fieldTypes[`@${name}`] = types[name];
+            }
+        }
     }
 
     async loadFieldLabels({ model, definition }) {
@@ -119,7 +130,7 @@ export class ReportDesigner extends Component {
             ),
         ];
         await Promise.all(
-            [...new Set(paths)].map((path) => this.design.loadField(this.fieldService, model, path))
+            [...new Set(paths)].filter((path) => !path.startsWith("@")).map((path) => this.design.loadField(this.fieldService, model, path))
         );
     }
 

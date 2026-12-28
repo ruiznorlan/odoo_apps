@@ -15,8 +15,11 @@ import {
     SPECIAL_FIELDS,
 } from "../../core/report_design";
 import { FileInput } from "@web/core/file_input/file_input";
+import { CONDITIONS } from "../../core/formula_functions";
 import { useFieldChooser } from "../column_popover/column_popover";
 import { DataPanel } from "../data_panel/data_panel";
+import { FormulaDialog } from "../formula_dialog/formula_dialog";
+import { HighlightDialog } from "../highlight_dialog/highlight_dialog";
 import { fromCm, toCm } from "../../core/units";
 
 /** Edits the selected object or section, or the page when nothing is selected. */
@@ -61,6 +64,7 @@ export class PropertyPanel extends Component {
     ];
 
     setup() {
+        this.dialog = useService("dialog");
         this.notification = useService("notification");
         this.chooseField = useFieldChooser(() => this.props);
     }
@@ -108,6 +112,64 @@ export class PropertyPanel extends Component {
             this.notification.add(_t("Summary added to the footers"), { type: "success" });
             ev.target.value = "";
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Conditions
+    // -------------------------------------------------------------------------
+
+    /** Return the properties of an object or a section that can depend on a formula. */
+    getConditions({ type, elements }) {
+        let names;
+        if (elements) {
+            names = ["page_header", "page_footer"].includes(type)
+                ? ["hidden", "background"]
+                : ["hidden", "background", "new_page_before", "new_page_after"];
+        } else if (type === "line") {
+            names = ["hidden", "color"];
+        } else if (["box", "image"].includes(type)) {
+            names = ["hidden", "background", "border_color"];
+        } else {
+            names = ["hidden", "color", "background", "border_color", "bold", "italic", "underline"];
+        }
+        return names.map((name) => ({ name, label: CONDITIONS[name].label }));
+    }
+
+    onEditCondition(item, { name, label }) {
+        const { columns, design, reportId, resModel } = this.props;
+        this.dialog.add(FormulaDialog, {
+            design,
+            reportId,
+            resModel,
+            columns,
+            condition: name,
+            title: label.toString(),
+            hint:
+                CONDITIONS[name].type === "color"
+                    ? _t('It must give a color, as "red" or "#C00000". An empty text keeps the one of the design.')
+                    : _t("It must give true or false, as in {field} > 100."),
+            text: item.conditions?.[name],
+            onSave: ({ text }) => design.setCondition(item, name, text),
+        });
+    }
+
+    canHighlight({ type }) {
+        return !["line", "box", "image"].includes(type);
+    }
+
+    onClickHighlight(element) {
+        const { columns, design, resModel } = this.props;
+        this.dialog.add(HighlightDialog, {
+            design,
+            resModel,
+            columns,
+            field: element.type === "field" ? element.field : undefined,
+            onSave: (conditions) => {
+                for (const name of ["color", "background", "bold"]) {
+                    design.setCondition(element, name, conditions[name]);
+                }
+            },
+        });
     }
 
     // -------------------------------------------------------------------------
@@ -160,7 +222,7 @@ export class PropertyPanel extends Component {
             const textarea = ev.target.closest(".o_emerald_reports_text").querySelector("textarea");
             this.insertInText(
                 element,
-                `{:${value}}`,
+                value,
                 textarea.selectionStart,
                 textarea.selectionEnd
             );

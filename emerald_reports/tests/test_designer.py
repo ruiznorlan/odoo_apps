@@ -137,3 +137,22 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
         self.assertEqual(positions, {
             'heading': 0, 'stacked': 2.83, **columns, **{f'title_{key}': x for key, x in columns.items()},
         })
+
+    def test_formulas_tour(self):
+        self.env['res.partner'].create([
+            {'name': f"Emerald {color}", 'ref': "formula", 'color': color} for color in (1, 2, 7)
+        ])
+        report = self.create_report(detail=(20, []), page_header=(20, []))
+        report.definition = {**report.definition, 'data': {'domain': "[('ref', '=', 'formula')]", 'order': []}}
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer',
+            'emerald_reports_formulas', login='emerald_designer',
+        )
+        self.assertEqual(report.definition['formulas'], [{'name': 'double', 'text': '{color} * 2'}])
+        [detail] = [section for section in report.definition['sections'] if section['type'] == 'detail']
+        [element] = detail['elements']
+        self.assertEqual(element['field'], '@double')
+        self.assertEqual(element['conditions'], {
+            'color': 'If {@double} > 10 Then "#C00000"', 'bold': 'If {@double} > 10 Then true', 'hidden': '{color} = 1',
+        })
+        self.assertEqual(self.texts(report.get_page()), ["Ano_doble", "4", "14"])

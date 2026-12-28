@@ -15,9 +15,10 @@ import re
 from odoo.exceptions import ValidationError
 
 from .formats import DATE_FORMATS, DEFAULT_FORMAT, MAX_DECIMALS, NEGATIVE_FORMATS
+from .formulas import MAX_FORMULA_LENGTH
 from .references import escape_text, parse_references
 
-DEFINITION_VERSION = 3
+DEFINITION_VERSION = 4
 
 PAGE_FORMATS = {
     'letter': (612.0, 792.0),
@@ -48,10 +49,15 @@ MAX_TEXT_LENGTH = 5000
 MAX_LENGTH = 2000.0  # points, larger than any supported page
 MAX_FIELD_DEPTH = 6
 MAX_BORDER = 10
+MAX_FORMULAS = 100
+
+ELEMENT_CONDITIONS = ('hidden', 'color', 'background', 'border_color', 'bold', 'italic', 'underline')
+SECTION_CONDITIONS = ('hidden', 'background', 'new_page_before', 'new_page_after')
 
 COLOR_RE = re.compile(r'#[0-9a-fA-F]{6}')
 FIELD_PATH_RE = re.compile(r'\w+(\.\w+)*', re.ASCII)
 ELEMENT_ID_RE = re.compile(r'\w{1,64}', re.ASCII)
+FORMULA_NAME_RE = re.compile(r'[A-Za-z]\w{0,63}', re.ASCII)
 
 
 def page_size(page):
@@ -138,6 +144,9 @@ def upgrade_definition(definition):
         definition = {**definition, 'version': 3}
         if isinstance(definition.get('sections'), list):
             definition['sections'] = [_escape_section(section) for section in definition['sections']]
+    if isinstance(definition, dict) and definition.get('version') == 3:
+        # 4: formulas and conditions, both optional
+        definition = {**definition, 'version': 4}
     return definition
 
 
@@ -206,6 +215,7 @@ class _Normalizer:
             raise ValidationError(self.env._("This report was saved with an unsupported format version."))
         page = self._page(definition.get('page'))
         data = self._data(definition.get('data', {}))
+        formulas = self._formulas(definition.get('formulas', []))
         groups = self._groups(definition.get('groups', []))
         sections = self._expect(definition.get('sections'), list)
         keys = [(self._expect(section, dict).get('type'), section.get('group')) for section in sections]
@@ -217,6 +227,7 @@ class _Normalizer:
             'version': DEFINITION_VERSION,
             'page': page,
             'data': data,
+            'formulas': formulas,
             'groups': groups,
             'sections': [self._section(section) for section in sections],
         }
@@ -278,13 +289,37 @@ class _Normalizer:
             } for item in order],
         }
 
+    def _formulas(self, formulas):
+        if len(self._expect(formulas, list)) > MAX_FORMULAS:
+            raise ValidationError(self.env._("A report cannot have more than %s formulas.", MAX_FORMULAS))
+        result = [{
+            'name': self._match(self._expect(formula, dict).get('name'), FORMULA_NAME_RE),
+            'text': self._formula(formula.get('text')),
+        } for formula in formulas]
+        if len({formula['name'] for formula in result}) != len(result):
+            raise ValidationError(self.env._("Two formulas have the same name."))
+        return result
+
+    def _formula(self, text):
+        if len(self._expect(text, str)) > MAX_FORMULA_LENGTH:
+            raise ValidationError(self.env._("The formula is too long."))
+        return text
+
+    def _conditions(self, conditions, names):
+        """ Return the formulas that change the properties of an object or a section. """
+        self._expect(conditions, dict)
+        return {
+            self._choice(name, names): self._formula(text)
+            for name, text in sorted(conditions.items()) if text
+        }
+
     def _groups(self, groups):
         self._expect(groups, list)
         if len(groups) > MAX_GROUPS:
             raise ValidationError(self.env._("A report cannot have more than %s groups.", MAX_GROUPS))
         result = [{
             'id': self._match(self._expect(group, dict).get('id'), ELEMENT_ID_RE),
-            'field': self._path(group.get('field')),
+            'field': self._path(group.get('field'), can_be_formula=True),
             'interval': self._choice(group['interval'], INTERVALS) if group.get('interval') else None,
             'direction': self._choice(group.get('direction', 'asc'), DIRECTIONS),
             'keep_together': self._expect(group.get('keep_together', False), bool),
@@ -294,7 +329,10 @@ class _Normalizer:
             self._fail()
         return result
 
-    def _path(self, path):
+    def _path(self, path, can_be_formula=False):
+        if can_be_formula and isinstance(path, str) and path.startswith('@'):
+            self._match(path[1:], FORMULA_NAME_RE)
+            return path
         self._match(path, FIELD_PATH_RE)
         if path.count('.') >= MAX_FIELD_DEPTH:
             self._fail()
@@ -317,6 +355,8 @@ class _Normalizer:
             'hidden': self._expect(section.get('hidden', False), bool),
             'background': self._color(section.get('background')),
         }
+        if conditions := self._conditions(section.get('conditions', {}), SECTION_CONDITIONS):
+            result['conditions'] = conditions
         if section['type'] in GROUP_SECTIONS:
             result['group'] = section['group']
         if section['type'] not in ('page_header', 'page_footer'):
@@ -346,6 +386,8 @@ class _Normalizer:
             'height': self._number(element.get('height'), minimum=0.25),
             'style': self._style(element.get('style', {})),
         }
+        if conditions := self._conditions(element.get('conditions', {}), ELEMENT_CONDITIONS):
+            result['conditions'] = conditions
         if element_type == 'text':
             text = self._expect(element.get('text'), str)
             if len(text) > MAX_TEXT_LENGTH:
@@ -355,15 +397,15 @@ class _Normalizer:
                 if is_special:
                     self._special(name, section_type)
                 else:
-                    self._path(name)
+                    self._path(name, can_be_formula=True)
         elif element_type == 'field':
-            result['field'] = self._path(element.get('field'))
+            result['field'] = self._path(element.get('field'), can_be_formula=True)
         elif element_type == 'summary':
             if section_type not in SUMMARY_SECTIONS:
                 raise ValidationError(self.env._(
                     "Summaries can only be placed in the headers and footers of the groups and of the report.",
                 ))
-            result['field'] = self._path(element.get('field'))
+            result['field'] = self._path(element.get('field'), can_be_formula=True)
             result['operation'] = self._choice(element.get('operation'), OPERATIONS)
         elif element_type == 'special':
             result['special'] = self._special(element.get('special'), section_type)

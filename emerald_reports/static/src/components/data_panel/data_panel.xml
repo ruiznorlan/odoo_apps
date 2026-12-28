@@ -47,6 +47,11 @@
             <button t-if="this.definition.groups.length &lt; this.maxGroups" class="o_emerald_reports_add_group btn btn-sm btn-secondary w-100" t-on-click="this.onClickAddGroup">
                 <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Group by a field
             </button>
+            <select t-if="this.definition.formulas.length and this.definition.groups.length &lt; this.maxGroups" class="form-select form-select-sm mt-2" name="group_formula"
+                    aria-label="Group by a formula" t-on-change="(ev) => this.onSelectFormula(ev)">
+                <option value="">Group by a formula...</option>
+                <option t-foreach="this.definition.formulas" t-as="formula" t-key="formula.name" t-attf-value="@{{ formula.name }}" t-out="formula.name"/>
+            </select>
         </section>
         <section class="mb-4">
             <h3 class="h5">Order of the records</h3>

@@ -1,14 +1,17 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from .datasource import DataSource, check_definition_fields
+from .datasource import DataSource, check_definition_fields, resolve_path
 from .definition import (
     DEFINITION_VERSION,
+    ELEMENT_CONDITIONS,
+    SECTION_CONDITIONS,
     attachment_ids,
     default_definition,
     normalize_definition,
     upgrade_definition,
 )
+from .formula_source import FormulaSet
 from .pdf import render_pdf
 from .report_run import ReportRun
 from .sql_query import MAX_QUERY_LENGTH, get_credentials, get_parameters

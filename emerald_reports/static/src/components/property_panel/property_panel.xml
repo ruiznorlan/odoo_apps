@@ -29,6 +29,7 @@
                         <button t-if="section[background]" class="btn btn-sm btn-secondary" t-on-click="() => section[background] = null">No color</button>
                     </div>
                 </t>
+                <t t-call="emerald_reports.PropertyPanel.Conditions" item="section" canHighlight="false"/>
             </t>
             <t t-else="">
                 <DataPanel design="this.design" resModel="this.props.resModel" columns="this.props.columns"/>
@@ -48,7 +49,10 @@
                 <button class="o_emerald_reports_insert_field btn btn-sm btn-secondary flex-fill" t-on-click="(ev) => this.onClickInsertField(ev, element)">Insert field</button>
                 <select class="form-select form-select-sm w-50" name="insert_special" aria-label="Insert a special field" t-on-change="(ev) => this.onInsertSpecial(ev, element)">
                     <option value="">Special...</option>
-                    <option t-foreach="this.getSpecialFields(section)" t-as="special" t-key="special[0]" t-att-value="special[0]" t-out="special[1].label"/>
+                    <option t-foreach="this.getSpecialFields(section)" t-as="special" t-key="special[0]" t-attf-value="{{ '{:' + special[0] + '}' }}" t-out="special[1].label"/>
+                    <optgroup t-if="this.design.state.definition.formulas.length" label="Formulas">
+                        <option t-foreach="this.design.state.definition.formulas" t-as="formula" t-key="formula.name" t-attf-value="{{ '{@' + formula.name + '}' }}" t-out="formula.name"/>
+                    </optgroup>
                 </select>
             </div>
         </div>
@@ -102,6 +106,23 @@
         <t t-call="emerald_reports.PropertyPanel.Format" element="element" kind="this.design.getFormatKind(element)"/>
         <t t-call="emerald_reports.PropertyPanel.Style" element="element" hasText="!['line', 'box', 'image'].includes(element.type)"
            hasAlignment="!['line', 'box'].includes(element.type)" hasColor="!['box', 'image'].includes(element.type)" hasBorder="element.type !== 'line'"/>
+        <t t-call="emerald_reports.PropertyPanel.Conditions" item="element" canHighlight="this.canHighlight(element)"/>
+    </t>
+
+    <t t-name="emerald_reports.PropertyPanel.Conditions">
+        <div class="o_emerald_reports_conditions my-3">
+            <h4 class="h6">Conditions</h4>
+            <button t-if="canHighlight" class="btn btn-sm btn-secondary w-100 mb-2" name="highlight" t-on-click="() => this.onClickHighlight(item)">
+                <i class="oi me-1" data-icon="format_color_fill" role="img" aria-hidden="true"/>Highlight...</button>
+            <div t-foreach="this.getConditions(item)" t-as="condition" t-key="condition.name" class="d-flex align-items-center gap-2 small">
+                <button class="btn btn-sm btn-link p-0 flex-grow-1 text-start text-truncate" t-attf-name="condition_{{ condition.name }}"
+                        t-att-class="{ 'fw-bold': item.conditions?.[condition.name] }" t-att-title="item.conditions?.[condition.name]"
+                        t-on-click="() => this.onEditCondition(item, condition)">
+                    <i class="oi me-1" data-icon="functions" role="img" aria-hidden="true"/><t t-out="condition.label"/></button>
+                <button t-if="item.conditions?.[condition.name]" class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove"
+                        t-on-click="() => this.design.setCondition(item, condition.name, '')"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+            </div>
+        </div>
     </t>
 
     <t t-name="emerald_reports.PropertyPanel.Style">

@@ -178,7 +178,8 @@ def _aggregate(operation, values):
         return 0 if operation == 'sum' else None
     match operation:
         case 'sum':
-            return math.fsum(values)
+            # The sum of integers is another one, also when it is printed
+            return sum(values) if all(isinstance(value, int) for value in values) else math.fsum(values)
         case 'average':
             return math.fsum(values) / len(values)
         case 'minimum':

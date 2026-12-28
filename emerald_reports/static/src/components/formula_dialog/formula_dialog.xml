@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.FormulaDialog">
+        <Dialog title="this.props.title" size="'lg'">
+            <div class="o_emerald_reports_formula_dialog">
+                <label t-if="!this.props.condition" class="d-block small text-muted mb-3">Name
+                    <input type="text" class="form-control" name="formula_name" maxlength="64" placeholder="e.g. margin" t-att-value="this.state.name"
+                           autofocus="autofocus" t-on-change="(ev) => this.onNameChange(ev)"/>
+                </label>
+                <p t-if="this.props.hint" class="text-muted small" t-out="this.props.hint"/>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <button class="o_emerald_reports_formula_field btn btn-sm btn-secondary" t-on-click="(ev) => this.onClickInsertField(ev)">Insert field</button>
+                    <select t-if="this.otherFormulas.length" class="form-select form-select-sm w-auto" name="insert_formula" aria-label="Insert a formula" t-on-change="(ev) => this.onSelect(ev)">
+                        <option value="">Formula...</option>
+                        <option t-foreach="this.otherFormulas" t-as="formula" t-key="formula.name" t-attf-value="{{ '{@' + formula.name + '}' }}" t-out="formula.name"/>
+                    </select>
+                    <select t-foreach="this.functions" t-as="group" t-key="group_index" class="form-select form-select-sm w-auto" t-att-aria-label="group.label"
+                            t-on-change="(ev) => this.onSelect(ev)">
+                        <option value="" t-out="group.label"/>
+                        <option t-foreach="group.items" t-as="item" t-key="item[0]" t-att-value="item[0]" t-out="item[0] + '   ' + item[1]"/>
+                    </select>
+                </div>
+                <textarea class="form-control font-monospace" name="formula_text" rows="7" maxlength="5000" spellcheck="false" aria-label="Formula"
+                          t-ref="this.textRef" t-att-value="this.state.text" t-on-input="(ev) => this.onInput(ev)"/>
+                <div aria-live="polite" class="mt-2">
+                    <div t-if="this.state.error" class="o_emerald_reports_formula_error text-danger text-prewrap" t-out="this.state.error"/>
+                    <div t-if="this.state.result" class="o_emerald_reports_formula_result text-success" t-out="this.state.result"/>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_formula_save btn btn-primary" t-att-disabled="this.state.isChecking" t-on-click="() => this.onClickSave()">Apply</button>
+                <button class="o_emerald_reports_formula_check btn btn-secondary" t-att-disabled="this.state.isChecking" t-on-click="() => this.check()">Check</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

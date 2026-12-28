@@ -23,9 +23,10 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tools.misc import format_time
 
-from .datasource import DataSource
-from .definition import field_paths, image_paths, page_size, summary_specs
+from .datasource import DataSource, resolve_path
+from .definition import COLOR_RE, field_paths, image_paths, page_size, summary_specs
 from .formats import NEGATIVE_COLOR, format_day
+from .formula_source import FormulaContext, FormulaSet, FormulaSource
 from .grouping import Grouping
 from .images import make_image
 from .pagination import EPSILON, Block, Paginator
@@ -35,6 +36,12 @@ from .text_layout import get_growth, layout_text
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
 UNKNOWN = '000'  # page numbers during the pagination, to measure the texts that contain them
+# That a condition can return, besides the ones as #0F5C66
+COLORS = {
+    'black': '#000000', 'white': '#FFFFFF', 'gray': '#808080', 'silver': '#C0C0C0', 'red': '#C00000',
+    'orange': '#E67E00', 'yellow': '#FFF2A8', 'green': '#1E7B34', 'blue': '#1F5FBF', 'purple': '#6F42C1',
+    'maroon': '#800000', 'navy': '#000080', 'teal': '#008080', 'pink': '#F8D7DA',
+}
 
 
 @dataclass(slots=True)
@@ -67,10 +74,19 @@ class ReportRun:
         self.paths = field_paths(definition)
         self.image_paths = image_paths(definition)
         specs = summary_specs(definition)
-        self.source = source or DataSource(env, model_name, list(dict.fromkeys(
+        if not source and model_name not in env:
+            raise UserError(env._("The data model of this report is not available."))
+        self.formulas = FormulaSet(
+            env, definition, source.get_type if source else lambda path: resolve_path(env[model_name], path)[-1].type,
+        )
+        specs = list(dict.fromkeys(specs + self.formulas.get_totals(self.paths)))
+        source = source or DataSource(env, model_name, self.formulas.get_fields(
             [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs)],
-        )), self.image_paths)
-        self.source.check_definition(definition)
+        ), self.image_paths)
+        source.check_definition(definition)
+        self.source = FormulaSource(source, self.formulas, name)
+        # With its record, group and totals
+        self._conditions = self.formulas.conditions
 
         ids = self.source.search_ids(definition['data'], limit=max_records + 1, ids=ids)
         if len(ids) > max_records:
@@ -130,9 +146,7 @@ class ReportRun:
             'page_count': UNKNOWN,
             'record_count': self.source.format_integer(len(self.ids)),
             'print_time': format_time(env, now, time_format='short'),
-            'report_name': self.name,
-            'company_name': env.company.name,
-            'user_name': env.user.name,
+            **self.source.specials,
         }
 
     def _check_size(self):
@@ -214,8 +228,9 @@ class ReportRun:
         }
         reads_records = any(
             element['type'] == 'field' or (element['type'] == 'text' and parse_references(element['text']))
+            or element.get('conditions')
             for key in flexible for element in self.sections[key]['elements']
-        )
+        ) or any('conditions' in section for section in self.sections.values())
         # To know whether they are empty
         blank_images = image_paths({'sections': [
             section for section in self.sections.values() if section.get('suppress_blank')
@@ -225,6 +240,8 @@ class ReportRun:
 
         def add(section_type, group_id, index, group):
             section = self.sections[section_type, group_id]
+            if 'conditions' in section:
+                section = self._apply_section_conditions(section, records[index - first:index - first + 1], index, group)
             if section['hidden'] or not section['height']:
                 return
             height = section['height']
@@ -296,9 +313,17 @@ class ReportRun:
 
         def add(section, height, index, group):
             nonlocal top
+            record = record_at(index)
+            if 'conditions' in section and section['type'] in ('page_header', 'page_footer'):
+                # The other ones were calculated with their block. These two keep their height
+                if section['hidden']:
+                    return
+                section = self._apply_section_conditions(section, record, index, group)
+                if section['hidden']:
+                    top += height
+                    return
             if section['hidden']:
                 return
-            record = record_at(index)
             layout, _height = self._layout_section(section, record, index, group, page)
             self._add_items(items, section, height, top, layout, index, record)
             top += height
@@ -327,6 +352,10 @@ class ReportRun:
         growths = []  # (bottom of the element in the design, displacement of what is below it)
         for element in sorted(section['elements'], key=lambda element: element['y']):
             shift = max((extra for bottom, extra in growths if bottom <= element['y'] + 0.01), default=0)
+            if 'conditions' in element:
+                element = self._apply_conditions(element, record, index, group)  # noqa: PLW2901
+                if element is None:
+                    continue
             lines = self._layout_element(section, element, record, index, group, page, shift)
             growth = get_growth(lines, element) if can_grow(element) else 0
             result[element['id']] = PlacedElement(element, shift, element['height'] + growth, lines)
@@ -341,7 +370,35 @@ class ReportRun:
                 )
         height = round(section['height'] + max((extra for _bottom, extra in growths), default=0), 2)
         # In the order of the design, that tells which ones are in front
-        return [result[element['id']] for element in section['elements']], height
+        return [result[element['id']] for element in section['elements'] if element['id'] in result], height
+
+    def _evaluate_conditions(self, key, record, index, group):
+        """ Yield the properties that change for a record, with their value. """
+        context = FormulaContext(self.source, record, self, index, group)
+        for name, formula in self._conditions[key].items():
+            value = context.evaluate(formula)
+            if formula.type == 'text':
+                value = COLORS.get((value or '').lower(), value or '').upper()
+                if COLOR_RE.fullmatch(value):
+                    yield name, value
+            elif value is not None:
+                yield name, value
+
+    def _apply_conditions(self, element, record, index, group):
+        """ Return an element with the style of a record, or ``None`` if it is hidden. """
+        values = dict(self._evaluate_conditions(('element', element['id']), record, index, group))
+        if values.pop('hidden', False):
+            return None
+        return {**element, 'style': {**element['style'], **values}}
+
+    def _apply_section_conditions(self, section, record, index, group):
+        key = 'section', section['type'], section.get('group')
+        return {**section, **dict(self._evaluate_conditions(key, record, index, group))}
+
+    def _read(self, record, path, index, group):
+        if path.startswith('@'):
+            return FormulaContext(self.source, record, self, index, group).read(path)
+        return self.source.read(record, path) if record else None
 
     def _layout_element(self, section, element, record, index, group, page, shift):
         max_height = 0
@@ -355,11 +412,11 @@ class ReportRun:
                 def get_value(is_special, name):
                     if is_special:
                         return self._get_special(name, record, index, group, page)[0]
-                    return self.source.format(name, self.source.read(record, name)) if record else ''
+                    return self.source.format(name, self._read(record, name, index, group)) if record or name.startswith('@') else ''
                 return layout_text(fill_text(element['text'], get_value), element, max_height=max_height)
             case 'text':
                 # Always the same: a long text is not measured again for each record
-                key = element['id'], shift
+                key = element['id'], shift, element['style']['bold'], element['style']['italic']
                 if key not in self._text_layouts:
                     self._text_layouts[key] = layout_text(
                         fill_text(element['text'], None), element, max_height=max_height,
@@ -367,7 +424,7 @@ class ReportRun:
                 return self._text_layouts[key]
             case 'field':
                 path = element['field']
-                value = self.source.read(record, path) if record else None
+                value = self._read(record, path, index, group)
                 text = self.source.format(path, value, element['format'])
                 is_number = self.source.is_numeric(path)
                 colors = [_get_color(element, value, text)] if is_number else ()
