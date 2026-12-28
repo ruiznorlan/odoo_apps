@@ -52,10 +52,21 @@ MAX_GOAL = 1e15
 OWN_TYPES = ('task',)
 # The fields that place a group on a map, and that map
 MAPS = {'res.country': 'world', 'res.country.state': 'cr'}
+
+
+def is_storable(text):
+    """ Return whether PostgreSQL can store a text: neither a NUL nor half a character. """
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        return False
+    return '\0' not in text
+
+
 OPTIONS = {
     'color': lambda value: type(value) is int and 0 <= value <= 4,
     'labels': lambda value: isinstance(value, bool),
-    'unit': lambda value: isinstance(value, str) and len(value) <= 20,
+    'unit': lambda value: isinstance(value, str) and len(value) <= 20 and is_storable(value),
     'shape': lambda value: value in ('bar', 'gauge'),
 }
 
@@ -126,10 +137,14 @@ class SapphirePiece(models.Model):
     @api.constrains('options')
     def _check_options(self):
         for options in self.mapped('options'):
-            if options and not (
-                isinstance(options, dict) and all(name in OPTIONS and OPTIONS[name](value) for name, value in options.items())
-            ):
-                raise ValidationError(self.env._("The options of the piece are not valid."))
+            self._check_option_values(options)
+
+    @api.model
+    def _check_option_values(self, options):
+        if options and not (
+            isinstance(options, dict) and all(name in OPTIONS and OPTIONS[name](value) for name, value in options.items())
+        ):
+            raise ValidationError(self.env._("The options of the piece are not valid."))
 
     @api.constrains('shares_total', 'piece_type', 'groupby')
     def _check_shares_total(self):
@@ -305,17 +320,23 @@ class SapphirePiece(models.Model):
         measures[1:] = self._put_first(measures[1:], entry.get('measures', {}), lambda name: None)
         groups = self._put_first(groups, entry.get('groups', {}), lambda name: self._describe_group(Model, name))
         label = self.env['ir.model'].sudo()._get(model).name
-        dates = [{'id': group['id'].partition(':')[0], 'label': group['label']} for group in groups if group['type'] == 'date']
+        # A date is chosen by its own name, and not by “Month”
+        dates = [
+            {'id': group['id'].partition(':')[0], 'label': group.get('field_label', group['label'])}
+            for group in groups if group['type'] == 'date'
+        ]
         return {
             'label': label, 'measures': measures, 'groups': groups, 'dates': dates,
-            'main_date': entry.get('date_field') or self._get_main_date(Model),
+            'main_date': self._get_main_date(Model),
+            # The one that a piece has to store, as it is not the main one
+            'catalog_date': entry.get('date_field', False),
         }
 
     def _put_first(self, items, labels, describe):
         """ Return some measures or groups with the usual ones first, also those that only the catalog knows. """
         by_id = {item['id']: item for item in items}
         usual = [
-            {**item, 'label': label or item['label']}
+            {**item, 'label': label or item['label'], 'field_label': item['label']}
             for name, label in labels.items() if (item := by_id.get(name) or describe(name))
         ]
         return usual + [item for item in items if item['id'] not in labels]

@@ -6,6 +6,8 @@ from odoo import api, models
 from .sapphire_piece import INVOICES
 
 UNPAID = INVOICES[:-1] + ", ('payment_state', 'in', ('not_paid', 'partial'))]"
+# Not the credit notes: once they are used they are paid, with a negative amount
+ONLY_INVOICES = "[('move_type', '=', 'out_invoice'), ('state', '=', 'posted')]"
 OVERDUE = UNPAID[:-1] + ", ('invoice_date_due', '<', 'today')]"
 
 
@@ -35,7 +37,7 @@ class SapphireBoard(models.Model):
                         'sort': 'group', 'compare': 'year', 'x': 0, 'y': 7, 'w': 16, 'h': 15,
                     },
                     {
-                        **invoices, 'measure': 'amount_total_signed:sum', 'name': self.env._("Invoices by payment"), 'piece_type': 'donut',
+                        **invoices, 'domain': ONLY_INVOICES, 'measure': 'amount_total_signed:sum', 'name': self.env._("Invoices by payment"), 'piece_type': 'donut',
                         'groupby': 'payment_state', 'x': 16, 'y': 7, 'w': 8, 'h': 15,
                     },
                     {

@@ -78,6 +78,25 @@ class TestAccountCatalog(AccountTestInvoicingCommon):
         # What the company owes is negative
         self.assertEqual(self.read('bills', measure='amount_untaxed_signed:sum')['total'], -70)
 
+    def test_used_credit_note_is_not_a_payment(self):
+        invoice = self.invoice(200)
+        wizard = self.env['account.move.reversal'].with_context(active_model='account.move', active_ids=invoice.ids).create(
+            {'journal_id': invoice.journal_id.id},
+        )
+        wizard.modify_moves()
+        self.assertEqual(invoice.payment_state, 'reversed')
+        Board = self.env['sapphire.board'].with_user(self.accountant)
+        board = Board.browse(Board.create_from_template('invoicing'))
+        rows = board.piece_ids.filtered(lambda piece: piece.piece_type == 'donut').get_data()['rows']
+        self.assertTrue(all(row['value'] >= 0 for row in rows), rows)
+
+    def test_suggested_date_is_the_one_of_the_invoice(self):
+        Piece = self.env['sapphire.piece'].with_user(self.accountant)
+        description = Piece.describe_model('account.move', 'invoices')
+        self.assertEqual((description['catalog_date'], description['main_date']), ('invoice_date', 'date'))
+        labels = {item['id']: item['label'] for item in description['dates']}
+        self.assertEqual(labels['invoice_date'], self.env['account.move']._fields['invoice_date'].string)
+
     def test_foreign_currency(self):
         currency = self.setup_other_currency('EUR', rates=[('2000-01-01', 2.0)])
         invoice = self.invoice(300, currency_id=currency.id)

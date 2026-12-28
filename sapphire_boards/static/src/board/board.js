@@ -418,6 +418,10 @@ export class Board extends Component {
         document.head.append(style);
         try {
             await this.waitForPieces();
+            if (!this.rootRef()) {
+                // Someone left the board in the meantime
+                return;
+            }
             const { height } = this.rootRef().getBoundingClientRect();
             style.textContent = `
                 @page { size: ${PRINT_WIDTH}px ${Math.ceil(height) + 1}px; margin: 0; }

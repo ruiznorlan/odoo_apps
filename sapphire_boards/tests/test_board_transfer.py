@@ -5,7 +5,7 @@ import json
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 AUTHOR = 'sapphire_boards.sapphire_boards_group_author'
@@ -120,6 +120,7 @@ class TestBoardTransfer(TransactionCase):
             'version true': self.content(sapphire_boards=True),
             'empty name': self.content(name=' '),
             'NUL in name': self.content(name='a\u0000b'),
+            'half a character in name': self.content(name='a\ud800'),
             'long name': self.content(name='a' * 201),
             'no pieces': json.dumps({'sapphire_boards': 1, 'name': 'Imported'}),
             '101 pieces': self.content([self.piece_data()] * 101),
@@ -151,6 +152,7 @@ class TestBoardTransfer(TransactionCase):
             'options not a dictionary': {'options': 'red'},
             'NUL in options': {'options': {'unit': '\u0000'}},
             'half a character in options': {'options': {'unit': '\ud800'}},
+            'nested options': {'options': {'unit': json.loads('[' * 900 + ']' * 900)}},
             'unknown type': {'piece_type': 'radar'},
             'tasks not text': {'piece_type': 'task', 'tasks': [1]},
         }
@@ -161,6 +163,33 @@ class TestBoardTransfer(TransactionCase):
                 self.assertEqual(board.sudo().piece_ids.mapped('name'), ['Good'])
                 self.assertEqual(len(notes), 1)
                 self.assertIn(name, notes[0])
+
+    def test_infinite_number_of_a_file(self):
+        # Python reads it as infinite, although it is written as a number
+        content = self.content([self.piece_data(name='Infinite', options={'color': 7})]).replace('7', '1e999')
+        board, notes = self.import_board(self.other, content)
+        self.assertFalse(board.piece_ids)
+        self.assertEqual(len(notes), 1)
+
+    def test_repeated_filter(self):
+        item = {'model': 'res.partner', 'field': 'country_id'}
+        board, notes = self.import_board(self.other, self.content(filters=[item, item]))
+        self.assertEqual((board.filters, notes), ([item], []))
+        with self.assertRaises(ValidationError):
+            board.filters = [item, item]
+
+    def test_records_of_another_database(self):
+        for domain, is_told in (
+            ("[('country_id', '=', 5)]", True),
+            ("[('category_id', 'in', [5, 6])]", True),
+            ("[('id', '=', 5)]", True),
+            ("[('country_id.name', '=', 'Panama')]", False),
+            ("[('country_id', '!=', False)]", False),
+            ("[('color', '=', 5)]", False),
+        ):
+            with self.subTest(domain):
+                board, notes = self.import_board(self.other, self.content([self.piece_data(domain=domain)]))
+                self.assertEqual((len(board.piece_ids), len(notes)), (1, int(is_told)))
 
     def test_data_without_access(self):
         for model in ('ir.config_parameter', 'ir.cron'):

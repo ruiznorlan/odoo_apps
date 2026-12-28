@@ -2,15 +2,19 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, onMounted, onWillStart, onWillUnmount, proxy, useProps } from "@odoo/owl";
+import { formatDateTime } from "@web/core/l10n/dates";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
 import { Board } from "../board/board";
 import { readDarkMode } from "../core/theme";
+import { getSeconds, readTv } from "./tv_dialog";
 
 // Of a single board that does not have its own
 const REFRESH_MINUTES = 5;
 const VISIBLE_CONTROLS = 3000;
+// The board was removed, or it is no longer shared
+const GONE = ["odoo.exceptions.AccessError", "odoo.exceptions.MissingError"];
 
 /** Some boards that take turns, without anything else on the screen. */
 export class BoardTv extends Component {
@@ -18,28 +22,32 @@ export class BoardTv extends Component {
     static components = { Board };
 
     props = useProps(standardActionServiceProps);
-    state = proxy({ index: 0, board: null, isPaused: false, hasControls: false });
+    state = proxy({ index: 0, board: null, isPaused: false, hasControls: false, outdatedSince: false });
 
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        const { boards, seconds } = this.props.action.context;
-        this.boards = boards;
-        this.seconds = seconds;
+        // After loading the page again, such as when the television restarts, only this browser knows them
+        const { boards } = this.props.action.context;
+        const saved = boards ? this.props.action.context : readTv();
+        this.boards = Array.isArray(saved.boards) ? [...saved.boards] : [];
+        this.seconds = getSeconds(saved);
         this.isClosing = false;
+        this.isMounted = false;
         this.isDark = readDarkMode();
 
         onWillStart(async () => {
-            this.state.board = await this.orm.call("sapphire.board", "get_board", [this.boards[0]]);
-            if (this.boards.length === 1) {
-                // It does not take turns: its figures are updated instead
-                this.state.board.refresh_minutes ||= REFRESH_MINUTES;
-            }
+            await this.show(0, 1);
         });
         this.onFullscreenChange = () => !document.fullscreenElement && this.close();
         this.onKeydown = (ev) => this.pressKey(ev);
         this.onVisible = () => this.keepAwake();
         onMounted(() => {
+            this.isMounted = true;
+            if (!this.state.board) {
+                this.close();
+                return;
+            }
             document.addEventListener("fullscreenchange", this.onFullscreenChange);
             document.addEventListener("visibilitychange", this.onVisible);
             window.addEventListener("keydown", this.onKeydown);
@@ -47,6 +55,7 @@ export class BoardTv extends Component {
             this.schedule();
         });
         onWillUnmount(() => {
+            this.isMounted = false;
             this.isClosing = true;
             clearTimeout(this.timer);
             clearTimeout(this.controlsTimer);
@@ -85,20 +94,35 @@ export class BoardTv extends Component {
         }
     }
 
-    /** Show another board. If it cannot be read, such as without network, the one on the screen stays. */
-    async move(step) {
-        clearTimeout(this.timer);
+    /** Show a board, or the next one that can be read. If there is none, the one on the screen stays and says since when. */
+    async show(first, step) {
         const { length } = this.boards;
-        for (let tries = 1; tries <= length && !this.isClosing; tries++) {
-            const index = (((this.state.index + step * tries) % length) + length) % length;
+        for (let tries = 0; tries < length && !this.isClosing; tries++) {
+            const index = (((first + step * tries) % length) + length) % length;
             try {
                 const board = await this.orm.silent.call("sapphire.board", "get_board", [this.boards[index]]);
-                Object.assign(this.state, { index, board, turn: (this.state.turn || 0) + 1 });
-                break;
+                if (length === 1) {
+                    // It does not take turns: its figures are updated instead
+                    board.refresh_minutes ||= REFRESH_MINUTES;
+                }
+                this.readAt = luxon.DateTime.now();
+                Object.assign(this.state, { index, board, turn: (this.state.turn || 0) + 1, outdatedSince: false });
+                return;
             } catch {
                 // It was removed, or it is no longer shared: the next one
             }
         }
+        if (this.readAt) {
+            this.state.outdatedSince = formatDateTime(this.readAt);
+        }
+    }
+
+    async move(step) {
+        if (this.boards.length === 1) {
+            return;
+        }
+        clearTimeout(this.timer);
+        await this.show(this.state.index + step, step);
         if (!this.isClosing) {
             this.schedule();
         }
@@ -137,8 +161,31 @@ export class BoardTv extends Component {
         }
         this.isClosing = true;
         clearTimeout(this.timer);
-        const action = await this.orm.call("sapphire.board", "action_open", [this.state.board.id]);
-        await this.action.doAction(action, { clearBreadcrumbs: true });
+        try {
+            await this.action.doAction(await this.getNextAction(), { clearBreadcrumbs: true });
+        } catch (error) {
+            // Without network there is nowhere to go: the board stays, and it can be tried again
+            if (this.isMounted) {
+                this.isClosing = false;
+                this.schedule();
+            }
+            throw error;
+        }
+    }
+
+    async getNextAction() {
+        const home = { type: "ir.actions.client", tag: "sapphire_boards.home" };
+        if (!this.state.board) {
+            return home;
+        }
+        try {
+            return await this.orm.silent.call("sapphire.board", "action_open", [this.state.board.id]);
+        } catch (error) {
+            if (GONE.includes(error.exceptionName)) {
+                return home;
+            }
+            throw error;
+        }
     }
 }
 

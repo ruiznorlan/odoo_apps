@@ -104,6 +104,30 @@ class TestPieceExport(TransactionCase):
             ['Quantity', 'Goal', f"Quantity: {data['previous_label']}"], [data['total'], 10, data['previous']],
         ])
 
+    def set_dates(self, *dates):
+        self.env.flush_all()
+        for partner, day in zip(self.partners, dates, strict=True):
+            self.env.cr.execute("UPDATE res_partner SET create_date = %s WHERE id = %s", [day, partner.id])
+        self.env.invalidate_all()
+
+    def test_comparison_until_today(self):
+        # One of them is planned for after today
+        self.set_dates('2026-05-10', '2026-05-28', '2026-04-10')
+        cells, _about = self.export(self.piece(compare='previous'), period='month')
+        titles, values = self.values(cells)
+        self.assertEqual(titles[:2], ['Quantity', 'Quantity: until today'])
+        self.assertEqual(values, [2, 1, 0])
+
+    def test_previous_line(self):
+        self.set_dates('2026-05-10', '2025-05-10', '2026-05-10')
+        piece = self.piece(piece_type='line', groupby='create_date:month', sort='group', compare='year')
+        data = piece.get_data({'period': {'id': 'year'}})
+        self.assertEqual(sum(value or 0 for value in data['previous']), 1)
+        cells, _about = self.export(piece, period='year')
+        titles, *rows = self.values(cells)
+        self.assertEqual(titles, [data['group_label'], 'Quantity', f"Quantity: {data['previous_label']}"])
+        self.assertEqual(rows, [[row['label'], row['value'], value] for row, value in zip(data['rows'], data['previous'], strict=True)])
+
     def test_two_sides_and_two_measures(self):
         heatmap = self.piece(piece_type='heatmap', groupby='country_id', groupby2='is_company')
         data = heatmap.get_data()

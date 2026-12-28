@@ -5,8 +5,16 @@ import json
 
 from odoo import api, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.orm.utils import COLLECTION_TYPES
 
-from .sapphire_piece import COLUMNS, EMPTY_SPEC, MAX_LIMIT, OWN_TYPES, SPEC_FIELDS
+from .sapphire_piece import (
+    COLUMNS,
+    EMPTY_SPEC,
+    MAX_LIMIT,
+    OWN_TYPES,
+    SPEC_FIELDS,
+    is_storable,
+)
 from .sapphire_piece_filter import AUTHOR_GROUP, SOURCE_PREFIX
 
 FORMAT_VERSION = 1
@@ -74,7 +82,7 @@ class SapphireBoard(models.Model):
         """ Create a board from the text of an exported one.
 
         :param bool accepts_sources: whether an advanced author has read the SQL and the Python that it brings
-        :return: the id of the board with the ``notes`` of what was left out, or the ``sources`` to read before
+        :return: the id of the board with the ``notes`` of what was left out or has to be checked, or the ``sources`` to read before
         """
         self.browse().check_access('create')
         if not isinstance(content, str) or len(content) > MAX_LENGTH:
@@ -99,7 +107,7 @@ class SapphireBoard(models.Model):
     def _check_import(self, data):
         """ Check the structure of an imported board. What each value means is checked when it is created. """
         def is_text(value, length=MAX_LENGTH):
-            return isinstance(value, str) and '\0' not in value and len(value) <= length
+            return isinstance(value, str) and len(value) <= length and is_storable(value)
 
         def is_list(value, length):
             return isinstance(value, list) and len(value) <= length and all(isinstance(item, dict) for item in value)
@@ -139,11 +147,18 @@ class SapphireBoard(models.Model):
         for piece in data['pieces']:
             try:
                 with self.env.cr.savepoint():
-                    self.env['sapphire.piece'].create({**self._get_piece_values(piece, sources), 'board_id': board.id})
+                    new = self.env['sapphire.piece'].create({**self._get_piece_values(piece, sources), 'board_id': board.id})
+                    if new._has_fixed_records():
+                        notes.append(self.env._(
+                            "“%s” filters by some records of the database it comes from: check its filter, as here they can be others.",
+                            new.name,
+                        ))
             except (UserError, ValueError, TypeError, OverflowError) as error:
                 notes.append(self.env._("“%(name)s” was left out: %(reason)s", name=piece['name'], reason=error))
         filters = []
         for item in data.get('filters') or []:
+            if item in filters:
+                continue
             if item.keys() == {'model', 'field'} and self._get_filter_field(item):
                 filters.append(item)
             else:
@@ -199,10 +214,8 @@ class SapphireBoard(models.Model):
         )
         if not is_valid:
             raise ValidationError(self.env._("The piece has a value that is not valid."))
-        options = json.dumps(piece.get('options') or {}, ensure_ascii=False)
-        # Texts that PostgreSQL does not store: the encoding fails with half a character
-        if b'\\u0000' in options.encode():
-            raise ValidationError(self.env._("The options of the piece are not valid."))
+        # Before creating it, as PostgreSQL would refuse some of them with an error of its own
+        self.env['sapphire.piece']._check_option_values(piece.get('options'))
         values = {name: spec[name] or EMPTY_SPEC.get(name, False) for name in SPEC_FIELDS}
         values.update(place, name=piece['name'].strip(), options=piece.get('options') or {})
         if values['piece_type'] in OWN_TYPES:
@@ -249,3 +262,20 @@ class SapphireBoard(models.Model):
             raise UserError(self.env._("The template is no longer available."))
         board, _notes = self._create_from_data(template)
         return board.id
+
+
+class SapphirePiece(models.Model):
+    _inherit = 'sapphire.piece'
+
+    def _has_fixed_records(self):
+        """ Return whether the filter of a piece has the id of a record, that is another one in another database. """
+        self.ensure_one()
+        if not self.model or self._get_source(self.model):
+            return False
+        Model = self.env[self.model]
+        for condition in self._eval_domain(Model, self.domain).iter_conditions():
+            field = self._get_field(Model, condition.field_expr)
+            values = condition.value if isinstance(condition.value, COLLECTION_TYPES) else [condition.value]
+            if (field.relational or field.name == 'id') and any(type(value) is int for value in values):
+                return True
+        return False

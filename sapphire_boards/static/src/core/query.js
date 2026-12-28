@@ -44,7 +44,7 @@ export function readChoices(boardId, boardPeriod) {
     return {
         period: period?.id in PERIODS ? period : { id: boardPeriod },
         values: values && typeof values === "object" ? values : {},
-        clicks: Array.isArray(clicks) ? clicks : [],
+        clicks: Array.isArray(clicks) ? clicks.filter((click) => click?.pieceId) : [],
     };
 }
 

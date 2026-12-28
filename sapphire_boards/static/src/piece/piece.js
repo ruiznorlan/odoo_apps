@@ -6,6 +6,7 @@ import { _t } from "@web/core/l10n/translation";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { KeepLast } from "@web/core/utils/concurrency";
+import { useService } from "@web/core/utils/hooks";
 import { saveImage } from "../core/files";
 import { PieceContent } from "./piece_content";
 import { pieceTypes } from "./piece_types";
@@ -39,6 +40,7 @@ export class Piece extends Component {
 
     setup() {
         this.keepLast = new KeepLast();
+        this.notification = useService("notification");
         // The pieces that nobody sees yet do not ask for their data
         this.observer = new IntersectionObserver(
             (entries) => {
@@ -105,9 +107,11 @@ export class Piece extends Component {
         return !pieceTypes.get(this.props.piece.piece_type).component;
     }
 
-    saveImage() {
+    async saveImage() {
         const el = this.rootRef().querySelector(".o_sapphire_chart_canvas");
-        return saveImage(el, this.props.piece.name, this.props.colors);
+        if (!(await saveImage(el, this.props.piece.name, this.props.colors))) {
+            this.notification.add(_t("There is no chart to save."), { type: "warning" });
+        }
     }
 
     select(row) {

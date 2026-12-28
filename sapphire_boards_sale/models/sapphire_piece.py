@@ -32,7 +32,8 @@ class SapphirePiece(models.Model):
                 'id': 'sold_products', 'label': self.env._("Products sold"), 'domain': SOLD_PRODUCTS, 'model': 'sale.order.line',
                 # The one of the line is when it was written, and not when the order was confirmed
                 'date_field': 'order_id.date_order',
-                'measures': {'price_subtotal:sum': self.env._("Amount without taxes"), 'product_uom_qty:sum': self.env._("Units")},
+                # Not the quantity as “Units”: it would add up dozens and units
+                'measures': {'price_subtotal:sum': self.env._("Amount without taxes")},
                 'groups': {
                     'product_id': self.env._("Product"),
                     'product_id.product_tmpl_id.categ_id': self.env._("Product category"),

@@ -67,7 +67,7 @@ export class PiecePanel extends Component {
         onWillStart(async () => {
             const { sources, piece } = this.props;
             if (piece.model) {
-                await this.describe(piece.model, this.findSource(piece)?.id);
+                await this.describe(piece.model, this.findSource(piece)?.id, this.findSimilarSource(piece)?.id);
             } else if (sources.length && !this.isOwn()) {
                 await this.useSource(sources[0]);
             }
@@ -78,18 +78,22 @@ export class PiecePanel extends Component {
         );
     }
 
-    /** The data of the catalog that a piece shows: with the same filter, or at least of the same model. */
+    /** The data of the catalog that a piece shows, if it has the filter that their name promises. */
     findSource({ model, domain }) {
-        const sources = this.props.sources.filter((source) => source.model === model);
-        return sources.find((source) => source.domain === domain) || sources[0];
+        return this.props.sources.find((source) => source.model === model && source.domain === domain);
     }
 
-    async describe(model, sourceId = false) {
+    /** With another filter, the names of the measures and the groups are still those of the catalog. */
+    findSimilarSource(piece) {
+        return this.findSource(piece) || this.props.sources.find(({ model }) => model === piece.model);
+    }
+
+    async describe(model, sourceId = false, namesId = sourceId) {
         this.state.spec.model = model;
         this.state.sourceId = sourceId;
         this.state.description = null;
         this.state.description = await this.keepLastModel.add(
-            this.orm.call("sapphire.piece", "describe_model", [model, sourceId])
+            this.orm.call("sapphire.piece", "describe_model", [model, namesId])
         );
         this.updateTitle();
     }
@@ -282,11 +286,20 @@ export class PiecePanel extends Component {
         this.state.spec.limit = Number(ev.target.value);
     }
 
-    mainDateLabel() {
-        const { dates, main_date } = this.state.description;
-        const { groupby } = this.state.spec;
+    /** The dates of the period, the suggested one first. An empty one is what the server chooses. */
+    dateChoices() {
+        const { dates, main_date, catalog_date } = this.state.description;
+        const { date_field, groupby } = this.state.spec;
         const main = groupby && groupby.includes(":") ? groupby.split(":")[0] : main_date;
-        return dates.find(({ id }) => id === main)?.label || main;
+        const getLabel = (name) => dates.find(({ id }) => id === name)?.label || name;
+        const suggested = catalog_date
+            ? { id: catalog_date, label: getLabel(catalog_date), isSuggested: true }
+            : { id: "", label: getLabel(main), isSuggested: true };
+        const choices = [suggested, ...dates.filter(({ id }) => id !== suggested.id)];
+        if (catalog_date && !date_field) {
+            choices.push({ id: "", label: getLabel(main) });
+        }
+        return choices;
     }
 
     editFilter() {
@@ -295,6 +308,7 @@ export class PiecePanel extends Component {
             domain: this.state.spec.domain,
             onConfirm: (domain) => {
                 this.state.spec.domain = domain;
+                this.state.sourceId = this.findSource(this.state.spec)?.id || false;
             },
         });
     }

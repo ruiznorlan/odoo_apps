@@ -2,7 +2,8 @@
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Tv">
         <div class="o_action o_sapphire_tv" t-att-class="{ o_sapphire_dark: this.isDark, o_sapphire_tv_active: this.state.hasControls }" t-on-mousemove="() => this.showControls()">
-            <Board t-key="this.state.board.id + '-' + (this.state.turn || 0)" t-props="this.boardProps()"/>
+            <Board t-if="this.state.board" t-key="this.state.board.id + '-' + (this.state.turn || 0)" t-props="this.boardProps()"/>
+            <div t-if="this.state.outdatedSince" class="o_sapphire_tv_outdated" role="status">It could not be updated. Figures of <t t-out="this.state.outdatedSince"/>.</div>
             <div class="o_sapphire_tv_controls">
                 <span t-if="this.boards.length > 1" class="o_sapphire_tv_count"><t t-out="this.state.index + 1"/> / <t t-out="this.boards.length"/></span>
                 <t t-if="this.boards.length > 1">

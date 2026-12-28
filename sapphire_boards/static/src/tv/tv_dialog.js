@@ -15,12 +15,17 @@ function getStorageKey() {
     return `sapphire_boards.tv.${session.db}.${user.userId}`;
 }
 
-function readTv() {
+/** The boards that were shown the last time in this browser. */
+export function readTv() {
     try {
         return JSON.parse(localStorage.getItem(getStorageKey())) || {};
     } catch {
         return {};
     }
+}
+
+export function getSeconds({ seconds }) {
+    return SECONDS.includes(seconds) ? seconds : DEFAULT_SECONDS;
 }
 
 /** Which boards take turns on a television, and how long each one stays. This browser remembers it. */
@@ -38,7 +43,7 @@ export class TvDialog extends Component {
         this.state = proxy({
             boards: [],
             chosen: [this.props.boardId],
-            seconds: SECONDS.includes(saved.seconds) ? saved.seconds : DEFAULT_SECONDS,
+            seconds: getSeconds(saved),
             isDark: readDarkMode(),
         });
         onWillStart(async () => {

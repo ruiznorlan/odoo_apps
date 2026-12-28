@@ -50,11 +50,14 @@ class SapphirePiece(models.Model):
         for index, title in enumerate([title for title, _key in labels] + [title for title, _key, _type in measures]):
             sheet.write_string(0, index, title, bold)
         rows = data.get('rows', [data])
+        if 'rows' in data and data.get('previous'):
+            rows = [{**row, 'previous': value} for row, value in zip(rows, data['previous'], strict=True)]
         for number, row in enumerate(rows, 1):
             for index, (_title, key) in enumerate(labels):
                 sheet.write_string(number, index, str(row[key]))
             for index, (_title, key, value_type) in enumerate(measures, len(labels)):
-                sheet.write_number(number, index, row[key] or 0, formats.get(value_type))
+                if row[key] is not None:
+                    sheet.write_number(number, index, row[key], formats.get(value_type))
         sheet.set_column(0, max(len(labels) + len(measures) - 1, 0), 24)
         sheet.freeze_panes(1, 0)
 
@@ -70,8 +73,12 @@ class SapphirePiece(models.Model):
         if 'rows' not in data:
             if data.get('goal') is not None:
                 measures.append((get_title(self.env._("Goal"), data['type']), 'goal', data['type']))
-            if 'previous' in data:
-                measures.append((f"{get_title(title, data['type'])}: {data['previous_label']}", 'previous', data['type']))
+            if data.get('comparable', data['total']) != data['total']:
+                # The previous figure is only of the days that have passed
+                measures.append((f"{get_title(title, data['type'])}: {self.env._('until today')}", 'comparable', data['type']))
+        if 'previous' in data:
+            measures.append((f"{get_title(title, data['type'])}: {data['previous_label']}", 'previous', data['type']))
+        if 'rows' not in data:
             return [], measures
         labels = [(data['group_label'], 'label')]
         if self.piece_type in PAIR_TYPES:

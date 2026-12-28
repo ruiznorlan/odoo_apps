@@ -64,6 +64,8 @@ class SapphireBoard(models.Model):
             filters = board.filters or []
             if not isinstance(filters, list) or not all(isinstance(item, dict) and item.keys() == {'model', 'field'} for item in filters):
                 raise ValidationError(self.env._("The filters of the board are not valid."))
+            if any(item in filters[:index] for index, item in enumerate(filters)):
+                raise ValidationError(self.env._("The board has the same filter twice."))
             for item in filters:
                 if not self._get_filter_field(item):
                     raise ValidationError(self.env._("The board cannot be filtered by “%s”.", item['field']))

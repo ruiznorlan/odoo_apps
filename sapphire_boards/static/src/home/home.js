@@ -77,7 +77,7 @@ export class BoardsHome extends Component {
                 return false;
             }
             if (notes.length) {
-                this.dialog.add(NotesDialog, { title: _t("Something was left out"), notes });
+                this.dialog.add(NotesDialog, { title: _t("Check the new board"), notes });
             }
             return id;
         });
