@@ -144,6 +144,9 @@ export class ReportPreview extends Component {
             await this.showMatch(this.state.match + (ev.shiftKey ? -1 : 1));
             return;
         }
+        // If there is an error, the previous ones would hide it
+        this.state.matches = [];
+        this.state.searched = "";
         await this.load(async () => {
             const matches = await this.keepLast.add(
                 this.orm.call("emerald.report", "find_text", [this.props.reportId, text], this.execution)

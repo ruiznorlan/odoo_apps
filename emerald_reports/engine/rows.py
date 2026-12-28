@@ -41,7 +41,9 @@ class Grid:
 
     def __init__(self, run):
         elements = [
-            element for section in run.definition['sections'] if not section['hidden'] and section['type'] != 'page_footer'
+            element for section in run.definition['sections']
+            # A formula can show what is hidden
+            if section['type'] != 'page_footer' and (not section['hidden'] or 'hidden' in section.get('conditions', {}))
             for element in section['elements'] if element['type'] in ('text', 'field', 'summary', 'special')
         ]
         self.starts = []

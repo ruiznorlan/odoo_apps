@@ -109,7 +109,7 @@ def _write_workbook(run, write):
     # Each row is written to a temporary file once finished
     workbook = xlsxwriter.Workbook(output, {'constant_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False})
     workbook.set_properties({'title': run.name, 'author': run.env.company.name, 'comments': "Emerald Reports"})
-    name = re.sub(r"[\[\]:*?/\\\x00-\x1f]", ' ', run.name).strip().strip("'")[:31]
+    name = re.sub(r"[\[\]:*?/\\\x00-\x1f]", ' ', run.name).strip()[:31].strip("' ")
     # A name that Excel keeps for itself
     sheet = workbook.add_worksheet(name if name and name.lower() != 'history' else None)
     if get_lang(run.env).direction == 'rtl':
@@ -160,6 +160,7 @@ def _write_sections(run, styles, sheet):
     sheet.fit_to_pages(1, 0)
     sheet.outline_settings(True, False, False, False)
     number = 0
+    header_start = None
     for section in run.iter_sections():
         for row in grid.make_rows(section):
             _check_rows(run.env, number)
@@ -167,8 +168,9 @@ def _write_sections(run, styles, sheet):
             count = max((len(cell.content.values) for cell in row.cells), default=1) or 1
             for line in range(count):
                 options = {'level': min(section.level, MAX_OUTLINE_LEVEL)} if section.level else {}
-                if section.type == 'page_header' and line == 0:
-                    sheet.repeat_rows(number)
+                if section.type == 'page_header':
+                    header_start = number if header_start is None else header_start
+                    sheet.repeat_rows(header_start, number)
                 size = max((cell.element['style']['font_size'] for cell in row.cells), default=0)
                 height = max(row.height, size * 1.3) if count == 1 else size * 1.3
                 if any(cell.element.get('can_grow') or '\n' in cell.content.texts[0] for cell in row.cells if cell.content.texts):

@@ -85,6 +85,27 @@ class TestExport(EmeraldReportsCommon):
         self.assertEqual(rows[1], ["Alajuela", "=1+1", datetime(2026, 2, 28, 23, 30), 1])
         self.assertEqual(len(rows), 4)
 
+    def test_sheet_name(self):
+        """ Excel does not allow the name of a sheet to end with an apostrophe, also once cut. """
+        self.report.name = "Yearly summary of sales of all'"
+        self.assertEqual(self.read_xlsx('xlsx', self.report).parent.sheetnames, ["Yearly summary of sales of all"])
+        self.report.name = "Yearly summary of the sales off'ice"
+        self.read_xlsx('xlsx_data', self.report)
+
+    def test_hidden_section_with_condition(self):
+        """ The columns of a section that only a formula shows are also columns of the file. """
+        definition = self.definition(
+            page_header=(24, [self.element('h', text="Person"), self.element('h2', text="Second", y=12)]),
+            detail=(12, [self.element('n', 'field', field='name'), self.element('c', 'field', x=300, field='color')]),
+        )
+        definition['data']['domain'] = "[('ref', '=', 'export')]"
+        next(section for section in definition['sections'] if section['type'] == 'detail').update(hidden=True, conditions={'hidden': "false"})
+        self.report.definition = definition
+        sheet = self.read_xlsx('xlsx', self.report)
+        self.assertEqual((sheet['A3'].value, sheet['B3'].value), ("=1+1", 1))
+        # All of the rows of the header are repeated
+        self.assertEqual(sheet.print_title_rows, '$1:$2')
+
     def test_csv(self):
         rows = list(csv.reader(io.StringIO(self.report._render('csv').decode('utf-8-sig'))))
         self.assertEqual(rows[1:3], [
