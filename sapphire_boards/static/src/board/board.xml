@@ -42,7 +42,7 @@
                         </div>
                     </div>
                 </div>
-                <PiecePanel t-if="this.state.draft" t-key="this.state.draft.id || 'new'" piece="this.state.draft" query="this.getPieceQuery(this.state.draft).query" sources="board.sources" colors="this.colors()" onSave="this.savePiece" onClose="this.closePanel"/>
+                <PiecePanel t-if="this.state.draft" t-key="this.state.draft.id || 'new'" piece="this.state.draft" query="this.getPieceQuery(this.state.draft).query" sources="board.sources" isAuthor="board.is_author" colors="this.colors()" onSave="this.savePiece" onClose="this.closePanel"/>
             </div>
         </div>
     </t>

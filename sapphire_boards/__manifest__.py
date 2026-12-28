@@ -3,7 +3,7 @@
 
 {
     'name': "Sapphire Boards",
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.3.0',
     'category': 'Productivity',
     'sequence': 181,
     'summary': "Answer business questions with boards that anyone can build",
@@ -21,6 +21,8 @@ Developed by Norlan Ruiz with the assistance of AI (Claude Code).
         'security/sapphire_boards_security.xml',
         'security/ir.access.csv',
         'views/sapphire_board_views.xml',
+        'views/sapphire_source_views.xml',
+        'views/sapphire_sql_table_views.xml',
         'views/sapphire_board_menus.xml',
     ],
     'assets': {
@@ -38,4 +40,5 @@ Developed by Norlan Ruiz with the assistance of AI (Claude Code).
         ],
     },
     'application': True,
+    'uninstall_hook': 'uninstall_hook',
 }

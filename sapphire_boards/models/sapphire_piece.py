@@ -11,7 +11,13 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
-from .sapphire_piece_filter import DATE_TYPES, NO_DATE, STEPS
+from .sapphire_piece_filter import (
+    AUTHOR_GROUP,
+    DATE_TYPES,
+    NO_DATE,
+    SOURCE_PREFIX,
+    STEPS,
+)
 
 COLUMNS = 24
 DEFAULT_LIMIT = 100
@@ -94,6 +100,12 @@ class SapphirePiece(models.Model):
         help="The goal grows with the period of the board. Empty if it is the same for any period.",
     )
     options = fields.Json(help="How the piece looks: color, labels, unit and shape.")
+    shares_total = fields.Boolean(
+        string="Show the total to everyone", copy=False,
+        help="Who can open the board sees the total as its author does, also without access to the data. Only advanced authors "
+             "decide it, and it is undone if someone else changes what the piece measures.",
+    )
+    total_user_id = fields.Many2one('res.users', string="Total seen as", readonly=True, copy=False, ondelete='set null')
     task_ids = fields.One2many('sapphire.task', 'piece_id', string="Tasks", copy=True)
     x = fields.Integer()
     y = fields.Integer()
@@ -119,11 +131,43 @@ class SapphirePiece(models.Model):
             ):
                 raise ValidationError(self.env._("The options of the piece are not valid."))
 
+    @api.constrains('shares_total', 'piece_type', 'groupby')
+    def _check_shares_total(self):
+        if any(piece.shares_total and (piece.piece_type not in TOTAL_TYPES or piece.groupby) for piece in self):
+            raise ValidationError(self.env._("Only a total can be shown to everyone."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            vals_list = [self._prepare_shared_total(vals) for vals in vals_list]
+        return super().create(vals_list)
+
     def write(self, vals):
-        if not self.env.su and 'board_id' in vals:
+        if self.env.su:
+            return super().write(vals)
+        if 'board_id' in vals:
             # The access of the origin is checked before and the one of the destination would not be
             self.env['sapphire.board'].browse(vals['board_id']).check_access('write')
+        if self.env.user.has_group(AUTHOR_GROUP):
+            if {'shares_total', 'board_id', *SPEC_FIELDS} & vals.keys():
+                # From now on, the total is the one that this author sees
+                vals = {**vals, 'total_user_id': self.env.uid}
+            return super().write(vals)
+        names = [name for name in ('board_id', *SPEC_FIELDS) if name in vals]
+        changed = self.filtered(lambda piece: piece.shares_total and any(
+            (piece[name].id if name == 'board_id' else piece[name]) != vals[name] for name in names
+        ))
+        # Who changes the filter of a total could find out what is behind it
+        changed.sudo().write({'shares_total': False, 'total_user_id': False})
+        if vals.get('shares_total') and (self - changed).filtered(lambda piece: not piece.shares_total):
+            raise AccessError(self.env._("Only advanced authors can show a total to everyone."))
+        vals = {name: value for name, value in vals.items() if name != 'total_user_id' and not (name == 'shares_total' and value)}
         return super().write(vals)
+
+    def _prepare_shared_total(self, vals):
+        if vals.get('shares_total') and not self.env.user.has_group(AUTHOR_GROUP):
+            raise AccessError(self.env._("Only advanced authors can show a total to everyone."))
+        return {**vals, 'total_user_id': bool(vals.get('shares_total')) and self.env.uid}
 
     def copy_data(self, default=None):
         vals_list = super().copy_data(default)
@@ -143,7 +187,7 @@ class SapphirePiece(models.Model):
 
     def _get_client_values(self):
         return {
-            'id': self.id, 'name': self.name, 'options': self.options or {},
+            'id': self.id, 'name': self.name, 'options': self.options or {}, 'shares_total': self.shares_total,
             **self._get_spec(), **{name: self[name] for name in 'xywh'},
         }
 
@@ -157,7 +201,26 @@ class SapphirePiece(models.Model):
         self.check_access('read')
         if self.piece_type == 'task':
             return self.task_ids._get_client_data(self)
+        author = self.sudo().total_user_id
+        if self.shares_total and author.active and author.has_group(AUTHOR_GROUP):
+            return self._read_shared_total(author, query or {})
         return self._read_data(self._get_spec(), query)
+
+    def _read_shared_total(self, author, query):
+        """ Return the total that the author of a piece sees, in the company of the board.
+
+        Without the filters nor the dates that the user chooses: with them, a total would tell the detail one by one.
+        """
+        period = query.get('period')
+        is_custom = isinstance(period, dict) and period.get('id') == 'custom'
+        company = self.board_id.sudo().company_id or author.company_id
+        piece = self.with_user(author).with_context(allowed_company_ids=company.ids)
+        data = piece._read_data(self._get_spec(), {'period': {'id': 'all'} if is_custom else period})
+        data.pop('domain', None)
+        if data['status'] == 'ok':
+            data['ignored'] = list(range(len(query.get('filters') or [])))
+            data['ignores_period'] = data['ignores_period'] or is_custom
+        return data
 
     @api.model
     @api.readonly
@@ -175,7 +238,7 @@ class SapphirePiece(models.Model):
             {'model': model, 'label': label}
             for model, label in self._get_sources()
             if model in self.env and self.env[model].has_access('read')
-        ]
+        ] + [{'model': source._get_key(), 'label': source.name} for source in self.env['sapphire.source'].search([])]
 
     @api.model
     def _get_sources(self):
@@ -189,6 +252,8 @@ class SapphirePiece(models.Model):
 
         Return ``False`` if the user cannot read them, or if their application was removed.
         """
+        if source := self._get_source(model):
+            return source._describe() if source.has_access('read') else False
         try:
             Model = self._check_model_spec({**EMPTY_SPEC, 'model': model})
         except ValidationError:
@@ -229,8 +294,22 @@ class SapphirePiece(models.Model):
     # Data
     # -------------------------------------------------------------------------
 
+    @api.model
+    def _get_source(self, model):
+        """ Return the source that the data of a piece come from, or an empty one if they are those of a model. """
+        Source = self.env['sapphire.source']
+        if not isinstance(model, str) or not model.startswith(SOURCE_PREFIX):
+            return Source
+        number = model.removeprefix(SOURCE_PREFIX)
+        return Source.browse(int(number)).exists() if number.isdecimal() and number.isascii() else Source
+
     def _read_data(self, spec, query=None):
         try:
+            if source := self._get_source(spec['model']):
+                self._check_spec_values(spec)
+                if not source.has_access('read') or not source.active:
+                    return {'status': 'no_access'}
+                return source._read_piece(spec, query or {})
             Model = self._check_model_spec(spec)
             if not Model.has_access('read'):
                 return {'status': 'no_access'}
@@ -310,25 +389,19 @@ class SapphirePiece(models.Model):
             groups, truncated = self._read_periods(
                 Model, domain, groupby, aggregate, limit, (start, end) if is_period and end else None,
             )
-            months = FILLED_GRANULARITIES.get(groupby.partition(':')[2])
-            if can_compare and is_period and months and piece_type in LINE_TYPES and groups:
+            if can_compare and is_period and piece_type in LINE_TYPES and groups:
                 # The whole period, each month with the one at the same distance from the beginning
                 previous = self._shift_range(start, stop, step)
                 before = Model.formatted_read_group(
                     every_date & self._get_range_domain(Model, date_path, *previous), [groupby], [aggregate],
                     order=groupby, limit=MAX_LIMIT,
                 )
-                values = {self._get_month_number(group[groupby][0]) // months: group[aggregate] or 0 for group in before}
-                first, last, previous_first, previous_last = (
-                    self._get_month_number(day.replace(day=1)) // months
-                    for day in (start, stop - STEPS['day'], previous[0], previous[1] - STEPS['day'])
+                values = self._align_periods(
+                    {group[groupby] and group[groupby][0]: group[aggregate] or 0 for group in before},
+                    [group[groupby] and group[groupby][0] for group in groups], groupby.partition(':')[2], (start, stop), step,
                 )
-                distance = first - previous_first
-                # 30 days can touch two months or three: then there is no month for each month
-                if values and last - first == previous_last - previous_first:
-                    result['previous'] = [
-                        values.get(self._get_month_number(group[groupby][0]) // months - distance, 0) for group in groups
-                    ]
+                if values:
+                    result['previous'] = values
                     result['previous_label'] = self._format_range(*previous)
         else:
             order = {
@@ -441,6 +514,28 @@ class SapphirePiece(models.Model):
             next(row for row in rows if row['key'] == place.id)['code'] = is_there and place.code
         return MAPS[comodel]
 
+    def _align_periods(self, before, keys, granularity, days, step):
+        """ Return the values of the periods before, each one at the place of the period that is at the same distance from the
+        beginning, or ``None`` if there is not one for each.
+
+        :param dict before: the values by the start of their period
+        :param list keys: the starts of the periods that are shown
+        """
+        months = FILLED_GRANULARITIES.get(granularity)
+        if not months or not before:
+            return None
+        values = {self._get_month_number(key) // months: value for key, value in before.items() if key}
+        previous = self._shift_range(*days, step)
+        first, last, previous_first, previous_last = (
+            self._get_month_number(day.replace(day=1)) // months
+            for day in (days[0], days[1] - STEPS['day'], previous[0], previous[1] - STEPS['day'])
+        )
+        # 30 days can touch two months or three: then there is no month for each month
+        if not values or last - first != previous_last - previous_first:
+            return None
+        distance = first - previous_first
+        return [values.get(self._get_month_number(key) // months - distance, 0) if key else 0 for key in keys]
+
     def _get_period_goal(self, spec, start, stop):
         """ Return the goal of a period, or ``None`` if it depends on the period and there is none. """
         if not spec['goal_per']:
@@ -533,14 +628,15 @@ class SapphirePiece(models.Model):
 
         :raise ValidationError: if the piece cannot be calculated by anyone
         """
+        if source := self._get_source(spec['model']).sudo():
+            self._check_spec_values(spec)
+            source._check_spec(spec)
+            return None
         model_name = spec['model']
         Model = self.env.get(model_name) if isinstance(model_name, str) else None
         if Model is None or Model._abstract or Model._transient:
             raise ValidationError(self.env._("The data “%s” is not available.", model_name))
-        limit = spec['limit']
-        texts = [value for name, value in spec.items() if name not in ('model', 'limit', 'goal')]
-        if not isinstance(limit, int) or limit < 0 or not self._is_valid_goal(spec) or not all(text is False or isinstance(text, str) for text in texts):
-            raise ValidationError(self.env._("The piece has a value that is not valid."))
+        self._check_spec_values(spec)
         self._get_aggregate(Model, spec['measure'])
         if spec['groupby']:
             self._check_groupby(Model, spec['groupby'])
@@ -549,13 +645,7 @@ class SapphirePiece(models.Model):
         self._eval_domain(Model, spec['domain'])
         piece_type = spec['piece_type']
         if piece_type in PAIR_TYPES:
-            if not spec['groupby'] or not spec['groupby2'] or spec['groupby'] == spec['groupby2']:
-                raise ValidationError(self.env._("Choose two different ways to split the data."))
             self._check_groupby(Model, spec['groupby2'])
-        elif piece_type == 'goal' and spec['groupby']:
-            raise ValidationError(self.env._("A goal is only for a total."))
-        elif piece_type not in TOTAL_TYPES and not spec['groupby']:
-            raise ValidationError(self.env._("Choose how to split the data."))
         elif piece_type == 'scatter':
             self._get_aggregate(Model, spec['measure2'])
         elif piece_type == 'map' and (
@@ -564,6 +654,20 @@ class SapphirePiece(models.Model):
         ):
             raise ValidationError(self.env._("A map needs the data split by country or by province."))
         return Model
+
+    def _check_spec_values(self, spec):
+        """ Check what does not depend on the data of a piece. """
+        limit = spec['limit']
+        texts = [value for name, value in spec.items() if name not in ('model', 'limit', 'goal')]
+        if not isinstance(limit, int) or limit < 0 or not self._is_valid_goal(spec) or not all(text is False or isinstance(text, str) for text in texts):
+            raise ValidationError(self.env._("The piece has a value that is not valid."))
+        piece_type = spec['piece_type']
+        if piece_type in PAIR_TYPES and (not spec['groupby'] or not spec['groupby2'] or spec['groupby'] == spec['groupby2']):
+            raise ValidationError(self.env._("Choose two different ways to split the data."))
+        if piece_type == 'goal' and spec['groupby']:
+            raise ValidationError(self.env._("A goal is only for a total."))
+        if piece_type not in TOTAL_TYPES and not spec['groupby']:
+            raise ValidationError(self.env._("Choose how to split the data."))
 
     def _is_valid_goal(self, spec):
         goal = spec['goal']

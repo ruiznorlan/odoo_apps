@@ -134,7 +134,10 @@
                             <option value="year" t-att-selected="spec.compare === 'year'">Previous year</option>
                         </select>
                     </label>
-                    <button type="button" class="o_sapphire_button o_sapphire_edit_domain" t-on-click="() => this.editFilter()">
+                    <label t-if="this.props.isAuthor and !spec.groupby" title="Who can open the board sees the total as you do, also without access to the data">Show the total to everyone
+                        <input type="checkbox" name="shares_total" t-att-checked="spec.shares_total" t-on-change="(ev) => { spec.shares_total = ev.target.checked; }"/>
+                    </label>
+                    <button t-if="!description.is_source" type="button" class="o_sapphire_button o_sapphire_edit_domain" t-on-click="() => this.editFilter()">
                         <t t-if="spec.domain === '[]'">Filter the data</t><t t-else="">Change the filter</t>
                     </button>
                 </details>

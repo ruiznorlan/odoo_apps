@@ -28,6 +28,7 @@ const EMPTY_SPEC = {
     measure2: false,
     goal: 0,
     goal_per: false,
+    shares_total: false,
 };
 
 export class PiecePanel extends Component {
@@ -39,6 +40,7 @@ export class PiecePanel extends Component {
         sources: t.array(),
         colors: t.object(),
         query: t.object(),
+        isAuthor: t.boolean(),
         onSave: t.function(),
         onClose: t.function(),
     });
@@ -123,8 +125,9 @@ export class PiecePanel extends Component {
 
     selectType(type) {
         const { spec, description } = this.state;
-        const { needs, hasLimit } = pieceTypes.get(type);
+        const { needs, hasLimit, source } = pieceTypes.get(type);
         spec.piece_type = type;
+        spec.shares_total = Boolean(spec.shares_total) && source === "total";
         spec.compare = type === "kpi" ? "previous" : false;
         spec.sort = this.selectedGroup()?.type === "date" ? "group" : "value";
         if (hasLimit === false) {

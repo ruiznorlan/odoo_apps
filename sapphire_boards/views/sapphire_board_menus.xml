@@ -3,7 +3,12 @@
     <menuitem id="sapphire_boards_menu_root" name="Sapphire Boards" sequence="181"
               groups="base.group_user" web_icon="sapphire_boards,static/description/icon.png">
         <menuitem id="sapphire_board_menu" name="Boards" action="sapphire_board_action_home" sequence="10"/>
+        <menuitem id="sapphire_source_menu" name="Sources" action="sapphire_source_action" sequence="50"
+                  groups="sapphire_boards.sapphire_boards_group_author"/>
         <menuitem id="sapphire_board_menu_manage" name="Manage Boards" action="sapphire_board_action" sequence="90"
                   groups="sapphire_boards.sapphire_boards_group_manager"/>
+        <menuitem id="sapphire_board_menu_configuration" name="Configuration" sequence="100" groups="base.group_system">
+            <menuitem id="sapphire_sql_table_menu" name="SQL Tables" action="sapphire_sql_table_action" sequence="10"/>
+        </menuitem>
     </menuitem>
 </odoo>

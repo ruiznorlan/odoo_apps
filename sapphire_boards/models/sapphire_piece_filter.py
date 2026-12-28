@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from datetime import UTC, datetime, time, timedelta
+from types import SimpleNamespace
 
 from dateutil.relativedelta import relativedelta
 
@@ -21,6 +22,9 @@ STEPS = {
 }
 # Written in a piece that does not follow the period of the board
 NO_DATE = 'none'
+# The data of a piece are those of a source: it goes before its id
+SOURCE_PREFIX = 'source:'
+AUTHOR_GROUP = 'sapphire_boards.sapphire_boards_group_author'
 
 
 class SapphirePieceFilter(models.AbstractModel):
@@ -178,25 +182,36 @@ class SapphirePieceFilter(models.AbstractModel):
         values = board_filter['values']
         if not granularity or len(values) != 1 or not values[0] or (Model._name == board_filter['model'] and path != date_path):
             return None
-        field = self._get_field(self.env[board_filter['model']], path)
+        field = self._get_filter_field(board_filter)
         return *self._get_group_range(field, granularity, values[0]), STEPS[granularity]
+
+    @api.model
+    def _get_filter_field(self, board_filter):
+        """ Return the field that a filter comes from, once it is known that the filter is valid. """
+        try:
+            model_name, groupby, values = (board_filter[name] for name in ('model', 'groupby', 'values'))
+            is_source = model_name.startswith(SOURCE_PREFIX)
+            Source = None if is_source else self.env[model_name]
+            path, _separator, granularity = groupby.partition(':')
+            is_valid = isinstance(values, list) and all(isinstance(value, (str, int, float) if is_source else (str, int)) for value in values)
+        except (KeyError, TypeError, AttributeError):
+            is_valid = False
+        if not is_valid or (granularity and not all(value is False or isinstance(value, str) for value in values)):
+            raise ValidationError(self.env._("A filter of the board is not valid."))
+        if is_source:
+            if granularity and granularity not in STEPS:
+                raise ValidationError(self.env._("A filter of the board is not valid."))
+            # The days of a source are already those of the user
+            return SimpleNamespace(type='date' if granularity else 'char')
+        self._check_groupby(Source, groupby)
+        return self._get_field(Source, path)
 
     @api.model
     def _get_filter_domain(self, Model, spec, board_filter):
         """ Return the domain of a filter in the data of a piece, or ``None`` if they have nothing to do with it. """
-        try:
-            model_name, groupby, values = (board_filter[name] for name in ('model', 'groupby', 'values'))
-            Source = self.env[model_name]
-            path, _separator, granularity = groupby.partition(':')
-            is_valid = isinstance(values, list) and all(isinstance(value, (str, int)) for value in values)
-        except (KeyError, TypeError, AttributeError):
-            is_valid = False
-        if not is_valid:
-            raise ValidationError(self.env._("A filter of the board is not valid."))
-        self._check_groupby(Source, groupby)
-        if granularity and not all(value is False or isinstance(value, str) for value in values):
-            raise ValidationError(self.env._("A filter of the board is not valid."))
-        field = self._get_field(Source, path)
+        field = self._get_filter_field(board_filter)
+        model_name, groupby, values = (board_filter[name] for name in ('model', 'groupby', 'values'))
+        path, _separator, granularity = groupby.partition(':')
         is_same_model = Model._name == model_name
         if granularity:
             target = path if is_same_model else self._get_date_path(Model, spec)

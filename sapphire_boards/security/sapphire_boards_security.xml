@@ -6,12 +6,20 @@
         <field name="category_id" ref="base.module_category_productivity"/>
     </record>
 
+    <record id="sapphire_boards_group_author" model="res.groups">
+        <field name="name">Advanced Author</field>
+        <field name="sequence">20</field>
+        <field name="comment">Write sources in SQL and Python, and show totals to who cannot read their data. Only for people of trust: a query reads the allowed tables without the access rights of Odoo.</field>
+        <field name="privilege_id" ref="res_groups_privilege_sapphire_boards"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
     <record id="sapphire_boards_group_manager" model="res.groups">
         <field name="name">Administrator</field>
         <field name="sequence">30</field>
         <field name="comment">Manage the boards of everyone. Every employee can already create boards and share them.</field>
         <field name="privilege_id" ref="res_groups_privilege_sapphire_boards"/>
-        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+        <field name="implied_ids" eval="[Command.link(ref('sapphire_boards_group_author'))]"/>
         <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
     </record>
 </odoo>

@@ -12,3 +12,12 @@ sapphire_task_access_read,Sapphire Task: tasks of the boards that can be read,sa
 sapphire_task_access_editor,Sapphire Task: editors change the tasks,sapphire.task,base.group_user,cud,"['|', '|', ('piece_id.board_id.owner_id', '=', user.id), ('piece_id.board_id.editor_ids', 'in', user.ids), ('piece_id.board_id.editor_group_ids', 'in', user.all_group_ids.ids)]"
 sapphire_task_access_manager,Sapphire Task: administrators manage every task,sapphire.task,sapphire_boards.sapphire_boards_group_manager,crud,
 sapphire_task_access_multi_company,Sapphire Task: multi-company,sapphire.task,,crud,"[('piece_id.board_id.company_id', 'in', company_ids + [False])]"
+sapphire_source_access_read,Sapphire Source: who can use it,sapphire.source,base.group_user,r,"['|', ('reader_ids', 'in', user.ids), ('reader_group_ids', 'in', user.all_group_ids.ids)]"
+sapphire_source_access_author,Sapphire Source: advanced authors,sapphire.source,sapphire_boards.sapphire_boards_group_author,crud,
+sapphire_source_access_multi_company,Sapphire Source: multi-company,sapphire.source,,crud,"[('company_id', 'in', company_ids + [False])]"
+sapphire_source_column_access_read,Sapphire Source Column: who can use it,sapphire.source.column,base.group_user,r,"['|', ('source_id.reader_ids', 'in', user.ids), ('source_id.reader_group_ids', 'in', user.all_group_ids.ids)]"
+sapphire_source_column_access_author,Sapphire Source Column: advanced authors,sapphire.source.column,sapphire_boards.sapphire_boards_group_author,crud,
+sapphire_source_column_access_multi_company,Sapphire Source Column: multi-company,sapphire.source.column,,crud,"[('source_id.company_id', 'in', company_ids + [False])]"
+sapphire_source_test_access,Sapphire Source Test: own results,sapphire.source.test,sapphire_boards.sapphire_boards_group_author,crud,"[('create_uid', '=', user.id)]"
+sapphire_sql_table_access_author,Sapphire SQL Table: advanced authors see them,sapphire.sql.table,sapphire_boards.sapphire_boards_group_author,r,
+sapphire_sql_table_access_system,Sapphire SQL Table: administrators of Odoo allow them,sapphire.sql.table,base.group_system,crud,

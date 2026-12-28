@@ -5,7 +5,6 @@ import { Component, onWillUnmount, proxy, signal, t, useEffect, useOnChange, use
 import { _t } from "@web/core/l10n/translation";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { PieceContent } from "./piece_content";
-import { pieceTypes } from "./piece_types";
 
 export class Piece extends Component {
     static template = "sapphire_boards.Piece";
@@ -84,7 +83,8 @@ export class Piece extends Component {
     }
 
     hasRecords() {
-        return this.state.data?.status === "ok" && pieceTypes.get(this.props.piece.piece_type).source !== "own";
+        // Neither the tasks nor the sources have records behind
+        return this.state.data?.status === "ok" && Boolean(this.state.data.domain);
     }
 
     select(row) {

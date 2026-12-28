@@ -34,7 +34,7 @@ import { FilterBar } from "./filter_bar";
 // Small cells, for the pieces to stay almost where they are dropped. The limit of the columns is also in sapphire.piece
 const COLUMNS = 24;
 const ROW_HEIGHT = 20;
-const SPEC_FIELDS = ["name", "options", ...DATA_FIELDS];
+const SPEC_FIELDS = ["name", "options", "shares_total", ...DATA_FIELDS];
 
 /** The first gap where a new piece fits, from top to bottom and from left to right. */
 export function findPlace(pieces, { w, h }) {
@@ -104,6 +104,10 @@ export class Board extends Component {
     loadPieceData(piece) {
         if (pieceTypes.get(piece.piece_type).source === "own") {
             return this.orm.silent.call("sapphire.piece", "get_data", [piece.id]);
+        }
+        if (piece.shares_total) {
+            // As its author sees it, that only the saved piece can tell
+            return this.orm.silent.call("sapphire.piece", "get_data", [piece.id, this.getPieceQuery(piece).query]);
         }
         // By what it shows and not by its id: the pieces that show the same share the answer
         const request = [pick(piece, DATA_FIELDS), this.getPieceQuery(piece).query];

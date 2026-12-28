@@ -4,6 +4,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
+from .sapphire_piece_filter import AUTHOR_GROUP
+
 # Also to archive it: that takes the board away from everyone
 SHARING_FIELDS = {'active', 'owner_id', 'company_id', 'reader_ids', 'reader_group_ids', 'editor_ids', 'editor_group_ids'}
 FILTER_TYPES = ('many2one', 'selection', 'boolean')
@@ -84,6 +86,7 @@ class SapphireBoard(models.Model):
             'name': self.name,
             'can_edit': self.has_access('write'),
             'can_share': self._can_share(),
+            'is_author': self.env.user.has_group(AUTHOR_GROUP),
             'sources': self.env['sapphire.piece'].get_sources(),
             'pieces': [piece._get_client_values() for piece in self.piece_ids],
             'filters': self._describe_filters(self.filters or []),
