@@ -273,6 +273,25 @@ $o-emerald-reports-accent: #03af89;
         text {
             white-space: pre;
         }
+
+        .o_emerald_reports_link {
+            cursor: pointer;
+
+            &:hover,
+            &:focus {
+                outline: none;
+                text-decoration: underline;
+            }
+        }
+
+        .o_emerald_reports_match {
+            fill: rgba(255, 213, 0, 0.35);
+            pointer-events: none;
+
+            &.o_current {
+                fill: rgba(255, 140, 0, 0.45);
+            }
+        }
     }
 
     &[aria-busy="true"] .o_emerald_reports_page {
@@ -302,6 +321,15 @@ $o-emerald-reports-accent: #03af89;
 .o_emerald_reports_parameters {
     width: 260px;
     flex-shrink: 0;
+}
+
+.o_emerald_reports_outline {
+    width: 240px;
+    flex-shrink: 0;
+}
+
+.o_emerald_reports_search {
+    width: 190px;
 }
 
 .o_emerald_reports_end {

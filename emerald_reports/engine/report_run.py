@@ -6,18 +6,20 @@
 A composed page is a list of items with absolute positions, in points from the
 top left corner of the paper:
 
-* ``{'type': 'text', 'x', 'y', 'text', 'font_size', 'bold', 'italic', 'color'}``,
+* ``{'type': 'text', 'x', 'y', 'width', 'text', 'font_size', 'bold', 'italic', 'color'}``,
   where ``y`` is the baseline;
 * ``{'type': 'rect', 'x', 'y', 'width', 'height', 'color'}``;
 * ``{'type': 'image', 'x', 'y', 'width', 'height', 'image'}``, the key of one of
   the images of the run.
 
-The preview and the PDF draw this same list.
+The preview and the PDF draw this same list. In the preview, the texts can also have a
+``link``: ``{'record': id}`` or ``{'group': its position in the list of groups}``.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
-from itertools import accumulate
+from itertools import accumulate, zip_longest
 
 from odoo import fields
 from odoo.exceptions import UserError
@@ -44,6 +46,10 @@ from .text_layout import get_growth, get_padding, layout_text
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
 INDENT = 12  # points, of the names of a hierarchical group
+SHAPES = ('line', 'box', 'image')
+# Without meaning outside of a page
+PAGE_SPECIALS = {'page_number', 'page_count', 'page_n_of_m'}
+LINKED_SECTIONS = ('detail', *GROUP_SECTIONS, 'report_header', 'report_footer')
 UNKNOWN = '000'  # page numbers during the pagination, to measure the texts that contain them
 # That a condition can return, besides the ones as #0F5C66
 COLORS = {
@@ -60,6 +66,25 @@ class PlacedElement:
     shift: float  # how much it moves down because of the ones above
     height: float
     lines: list = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class Content:
+    """ What an element prints: one text for each value, that is, for each currency. """
+    texts: list
+    values: list = ()  # as Source.read returns them; none if it is only text
+    type: str = 'char'  # of the values: the one of a field, or “percentage”
+    is_number: bool = False
+
+
+@dataclass(slots=True)
+class PrintedSection:
+    """ A section without its place in the pages. """
+    type: str
+    height: float
+    background: str | None
+    level: int  # how many groups contain it
+    contents: list  # (element with its final style, Content or None if it is a shape)
 
 
 class ReportRun:
@@ -122,6 +147,8 @@ class ReportRun:
             - self._fixed_height('page_header') - self._fixed_height('page_footer')
         )
         self._text_layouts = {}
+        self.has_links = False
+        self._group_numbers = {id(group): number for number, group in enumerate(self.grouping.all_groups)}
         self.images = {}  # the ones of the last composed pages, by key
         self._fixed_images = {}
         self._specials = self._get_specials()
@@ -136,6 +163,41 @@ class ReportRun:
     @property
     def record_count(self):
         return len(self.ids)
+
+    def get_outline(self, limit):
+        """ Return the first groups of the report, each one with the page where it begins. """
+        outline = []
+        pages = {}
+        for page in self.pages:
+            for block in page.blocks:
+                if not block.is_repeated and block.section['type'] not in ('report_header', 'report_footer') and self.record_count:
+                    for group in self.grouping.groups_by_record[block.record]:
+                        pages.setdefault(id(group), page.number)
+        for group in self.grouping.all_groups[1:]:
+            if len(outline) == limit:
+                break
+            if id(group) in pages:
+                outline.append({'name': group.name, 'depth': group.position, 'page': pages[id(group)]})
+        return outline
+
+    def find_text(self, text, limit):
+        """ Return the ``{'page', 'item'}`` of the printed lines that contain a text, whatever its case and accents. """
+        text = _fold(text)
+        matches = []
+        for number, items in enumerate(self.iter_pages(), start=1):
+            for position, item in enumerate(items):
+                if item['type'] == 'text' and text in _fold(item['text']):
+                    matches.append({'page': number, 'item': position})
+                    if len(matches) == limit:
+                        return matches
+        return matches
+
+    def get_group_ids(self, number):
+        """ Return the name and the records of a group, by its number in the links of :meth:`compose_page`. """
+        if not 0 <= number < len(self.grouping.all_groups):
+            return '', []
+        group = self.grouping.all_groups[number]
+        return group.name or '', self.ids[group.start:group.end]
 
     def compose_page(self, number):
         """ Return the items of one page, reading only its records. """
@@ -154,6 +216,59 @@ class ReportRun:
                 self.env.invalidate_all()
         if batch:
             yield from self._compose(batch)
+
+    def iter_sections(self):
+        """ Yield a :class:`PrintedSection` for each one of the report, in order and without pages.
+
+        The page header is printed once, below the one of the report. The page footer is not.
+        """
+        blocks = [block for page in self.pages for block in page.blocks if not block.is_repeated]
+        page_header = self.sections['page_header', None]
+        position = 1 if blocks and blocks[0].section['type'] == 'report_header' else 0
+        if not page_header['hidden'] and page_header['height']:
+            blocks.insert(position, Block(page_header, page_header['height'], 0, self.grouping.root))
+        for start in range(0, len(blocks), RECORDS_PER_BATCH):
+            batch = blocks[start:start + RECORDS_PER_BATCH]
+            indexes = sorted({block.record for block in batch})
+            records = self._load(indexes)
+            positions = {index: position for position, index in enumerate(indexes)}
+            for block in batch:
+                record = records[positions[block.record]:positions[block.record] + 1]
+                section = block.section
+                if section['type'] == 'page_header' and 'conditions' in section:
+                    section = self._apply_section_conditions(section, record, block.record, block.group)
+                    if section['hidden']:
+                        continue
+                yield self._make_printed_section(section, block, record)
+            self.env.invalidate_all()
+
+    def _make_printed_section(self, section, block, record):
+        contents = []
+        for element in section['elements']:
+            if _depends_on_page(element):
+                continue
+            if 'conditions' in element:
+                element = self._apply_conditions(element, record, block.record, block.group)  # noqa: PLW2901
+                if element is None:
+                    continue
+            contents.append((
+                element, None if element['type'] in SHAPES else self.get_content(element, record, block.record, block.group),
+            ))
+        level = 0
+        if section['type'] in GROUP_SECTIONS:
+            level = block.group.position
+        elif section['type'] == 'detail' and self.record_count:
+            level = len(self.grouping.groups_by_record[block.record])
+        return PrintedSection(section['type'], block.height, _get_background(section, block.record), level, contents)
+
+    def iter_records(self):
+        """ Yield ``(index, record)`` in the order of the report, reading them in batches. """
+        for start in range(0, self.record_count, RECORDS_PER_BATCH):
+            indexes = range(start, min(start + RECORDS_PER_BATCH, self.record_count))
+            records = self._load(indexes)
+            for position, index in enumerate(indexes):
+                yield index, records[position:position + 1]
+            self.env.invalidate_all()
 
     def _get_specials(self):
         env = self.env
@@ -345,7 +460,7 @@ class ReportRun:
             if section['hidden']:
                 return
             layout, _height = self._layout_section(section, record, index, group, page)
-            self._add_items(items, section, height, top, layout, index, record)
+            self._add_items(items, section, height, top, layout, index, record, group)
             top += height
 
         blocks = list(page.blocks)
@@ -452,65 +567,87 @@ class ReportRun:
         return result
 
     def _layout_element(self, section, element, record, index, group, page, shift):
+        if element['type'] in SHAPES:
+            return []
         max_height = 0
         if can_grow(element):
             # The objects above have already taken part of the page
             max_height = self.body_height - (section['height'] - element['height']) - shift
+        if element['type'] == 'text' and not parse_references(element['text']):
+            # Always the same: a long text is not measured again for each record
+            style = element['style']
+            key = element['id'], shift, style['bold'], style['italic'], get_padding(style)
+            if key not in self._text_layouts:
+                self._text_layouts[key] = layout_text(fill_text(element['text'], None), element, max_height=max_height)
+            return self._text_layouts[key]
+        content = self.get_content(element, record, index, group, page)
+        # One line per currency
+        printed = [
+            (text, _get_color(element, value, text) if content.is_number else None)
+            for text, value in zip_longest(content.texts, content.values) if text
+        ]
+        return layout_text(
+            '\n'.join(text for text, _color in printed), element, content.is_number, max_height,
+            [color for _text, color in printed],
+        )
+
+    def get_content(self, element, record, index, group, page=None):
+        """ Return the :class:`Content` of an element that is not a shape, for the record at ``index``.
+
+        :param page: page that is being composed, unknown during the pagination
+        """
+        source = self.source
         match element['type']:
-            case 'line' | 'box' | 'image':
-                return []
-            case 'text' if parse_references(element['text']):
+            case 'text':
                 def get_value(is_special, name):
                     if is_special:
                         return self._get_special(name, record, index, group, page)[0]
                     if name.startswith('#'):
-                        return ' + '.join(self.source.format(name, value) for value in self.get_running_total(name[1:], index))
-                    return self.source.format(name, self._read(record, name, index, group)) if record or not is_field(name) else ''
-                return layout_text(fill_text(element['text'], get_value), element, max_height=max_height)
-            case 'text':
-                # Always the same: a long text is not measured again for each record
-                style = element['style']
-                key = element['id'], shift, style['bold'], style['italic'], get_padding(style)
-                if key not in self._text_layouts:
-                    self._text_layouts[key] = layout_text(
-                        fill_text(element['text'], None), element, max_height=max_height,
-                    )
-                return self._text_layouts[key]
+                        return ' + '.join(source.format(name, value) for value in self.get_running_total(name[1:], index))
+                    return source.format(name, self._read(record, name, index, group)) if record or not is_field(name) else ''
+                return Content([fill_text(element['text'], get_value)])
             case 'field' if element['field'].startswith('#'):
                 path = element['field']
                 values = self.get_running_total(path[1:], index)
-                return self._layout_values(
-                    element, values, lambda value: self.source.format(path, value, element['format']), max_height,
+                return Content(
+                    [source.format(path, value, element['format']) for value in values], values,
+                    self.get_running_type(path), is_number=True,
                 )
             case 'field':
                 path = element['field']
                 value = self._read(record, path, index, group)
-                text = self.source.format(path, value, element['format'])
-                is_number = self.source.is_numeric(path)
-                colors = [_get_color(element, value, text)] if is_number else ()
-                return layout_text(text, element, is_number, max_height, colors)
+                return Content(
+                    [source.format(path, value, element['format'])], [value], source.get_type(path), source.is_numeric(path),
+                )
+            case 'summary' if element.get('percent_of'):
+                values = self._get_percentages(element, group, index)
+                return Content(
+                    [source.format_percentage(value, element['format']) for value in values], values, 'percentage', is_number=True,
+                )
             case 'summary':
-                # One line per currency
                 path, operation = element['field'], element['operation']
-                if element.get('percent_of'):
-                    return self._layout_values(
-                        element, self._get_percentages(element, group, index),
-                        lambda value: self.source.format_percentage(value, element['format']), max_height,
-                    )
-                return self._layout_values(
-                    element, group.summaries[path, operation],
-                    lambda value: self.source.format_summary(path, operation, value, element['format']), max_height,
+                values = group.summaries[path, operation]
+                return Content(
+                    [source.format_summary(path, operation, value, element['format']) for value in values], values,
+                    self._get_summary_type(path, operation), is_number=True,
                 )
         text, is_number = self._get_special(element['special'], record, index, group, page, element.get('format'))
-        return layout_text(text, element, is_number)
+        values = {'record_number': [index + 1], 'record_count': [self.record_count]}.get(element['special'], [])
+        return Content([text], values if self.record_count else [], 'integer' if values else 'char', is_number)
 
-    def _layout_values(self, element, values, format_value, max_height):
-        """ Lay out one line per currency. """
-        printed = [(text, _get_color(element, value, text)) for value in values if (text := format_value(value))]
-        return layout_text(
-            '\n'.join(text for text, _color in printed), element, is_number=True, max_height=max_height,
-            colors=[color for _text, color in printed],
-        )
+    def make_text(self, text):
+        return Content([text])
+
+    def get_running_type(self, path):
+        total = self.formulas.running_totals[path[1:]]
+        return self._get_summary_type(total['field'], total['operation'])
+
+    def _get_summary_type(self, path, operation):
+        """ Return the type of what :meth:`Source.format_summary` prints. """
+        field_type = self.source.get_type(path)
+        if operation == 'count':
+            return 'integer'
+        return 'float' if operation == 'average' and field_type == 'integer' else field_type
 
     def _get_special(self, name, record, index, group, page, options=None):
         """ Return the text of a special field and whether it is a number. """
@@ -556,7 +693,15 @@ class ReportRun:
             self._fixed_images[element['id']] = make_image(content, *size)
         return self._fixed_images[element['id']]
 
-    def _add_items(self, items, section, height, top, layout, index, record):
+    def _get_link(self, element, index, group):
+        """ Return what can be opened from an element: its record, or the ones that it summarizes. """
+        if not self.has_links or not self.record_count:
+            return None
+        if element['type'] == 'summary':
+            return {'group': self._group_numbers[id(group)]}
+        return {'record': self.ids[index]} if element['type'] == 'field' and group is self.grouping.root else None
+
+    def _add_items(self, items, section, height, top, layout, index, record, group):
         def add_rect(x, y, width, height, color):
             items.append({
                 'type': 'rect', 'x': round(x, 2), 'y': round(y, 2),
@@ -564,9 +709,7 @@ class ReportRun:
             })
 
         left = self.definition['page']['margin_left']
-        background = section['background']
-        if section.get('alternate_background') and index % 2:
-            background = section['alternate_background']
+        background = _get_background(section, index)
         if background and height:
             add_rect(left, top, self.content_width, height, background)
         for placed in layout:
@@ -594,15 +737,17 @@ class ReportRun:
                 add_rect(x, y + placed.height - border, width, border, color)
                 add_rect(x, y + border, border, placed.height - 2 * border, color)
                 add_rect(x + width - border, y + border, border, placed.height - 2 * border, color)
+            link = self._get_link(element, index, group) if section['type'] in LINKED_SECTIONS else None
             for line in placed.lines:
                 color = line.get('color', style['color'])
                 items.append({
                     'type': 'text',
-                    'x': round(x + line['x'], 2), 'y': round(y + line['y'], 2),
+                    'x': round(x + line['x'], 2), 'y': round(y + line['y'], 2), 'width': line['width'],
                     'text': line['text'],
                     'font_size': style['font_size'],
                     'bold': style['bold'], 'italic': style['italic'],
                     'color': color,
+                    **({'link': link} if link else {}),
                 })
                 if style['underline']:
                     add_rect(
@@ -616,11 +761,30 @@ def _get_color(element, value, text):
 
     :param str text: the printed number, that may have been rounded to zero
     """
-    if not element['format'].get('negative_red'):
+    if not (element.get('format') or {}).get('negative_red'):
         return None
     amount = value[0] if isinstance(value, tuple) else value
     is_negative = isinstance(amount, (int, float)) and amount < 0 and re.search(r'[1-9]', text)
     return NEGATIVE_COLOR if is_negative else None
+
+
+def _fold(text):
+    """ Return a text to compare, without case nor accents. """
+    return ''.join(
+        character for character in unicodedata.normalize('NFKD', text) if not unicodedata.combining(character)
+    ).casefold()
+
+
+def _get_background(section, index):
+    if section.get('alternate_background') and index % 2:
+        return section['alternate_background']
+    return section['background']
+
+
+def _depends_on_page(element):
+    return element.get('special') in PAGE_SPECIALS or (element['type'] == 'text' and any(
+        is_special and name in PAGE_SPECIALS for is_special, name in parse_references(element['text'])
+    ))
 
 
 def _prints_group_name(element):

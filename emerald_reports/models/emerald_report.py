@@ -25,11 +25,28 @@ from odoo.addons.emerald_reports.engine import (
     get_parameters,
     merge_column,
     normalize_definition,
+    render_csv,
+    render_docx,
+    render_html,
     render_pdf,
+    render_xlsx,
+    render_xlsx_data,
     resolve_path,
 )
 
 DEFAULT_MAX_RECORDS = 50000
+MAX_GROUPS_IN_OUTLINE = 5000
+MAX_MATCHES = 1000
+MAX_SEARCH_LENGTH = 200
+# {format: (extension, MIME type)}
+EXPORT_FORMATS = {
+    'pdf': ('pdf', 'application/pdf'),
+    'xlsx': ('xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    'xlsx_data': ('xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+    'csv': ('csv', 'text/csv; charset=utf-8'),
+    'docx': ('docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    'html': ('html', 'text/html; charset=utf-8'),
+}
 SQL_GROUP = 'emerald_reports.emerald_reports_group_sql_designer'
 
 
@@ -284,28 +301,82 @@ class EmeraldReport(models.Model):
         return ParameterSet(self.env, self._read_definition(definition), values, is_draft=True).describe()
 
     @api.readonly
-    def get_page(self, number=1, definition=None, parameters=None):
+    def get_page(self, number=1, definition=None, parameters=None, with_groups=False):
         """ Return one composed page and the size of the report.
 
         :param int number: page to compose, moved to the last one if there are fewer
         :param dict definition: unsaved definition to use instead of the stored one,
             only for the users that could save it
         :param dict parameters: values of the parameters, the initial ones by default
+        :param bool with_groups: also return the groups, with their page
         """
-        self.ensure_one()
-        if definition is not None:
-            self.check_access('write')
-        run = self._prepare_run(definition, parameters=parameters)
+        run = self._prepare_preview(definition, parameters)
+        # The rows of a query are not records
+        run.has_links = self.source_type == 'model'
         number = min(max(int(number), 1), run.page_count)
         return {
             'number': number,
+            'model': run.model_name,
             'page_count': run.page_count,
             'record_count': run.record_count,
             'width': run.page_width,
             'height': run.page_height,
             'items': run.compose_page(number),
             'images': {key: image.data_uri for key, image in run.images.items()},
+            **({'groups': run.get_outline(MAX_GROUPS_IN_OUTLINE)} if with_groups else {}),
         }
+
+    def _prepare_preview(self, definition, parameters):
+        self.ensure_one()
+        if definition is not None:
+            self.check_access('write')
+        return self._prepare_run(definition, parameters=parameters)
+
+    @api.readonly
+    def find_text(self, text, definition=None, parameters=None):
+        """ Return where a text is printed, as in :meth:`ReportRun.find_text`. The other arguments are the ones of :meth:`get_page`. """
+        text = str(text or '').strip()[:MAX_SEARCH_LENGTH]
+        return self._prepare_preview(definition, parameters).find_text(text, MAX_MATCHES) if text else []
+
+    @api.readonly
+    def get_group_action(self, number, definition=None, parameters=None):
+        """ Return the action that opens the records of a group, the ones that its totals add up.
+
+        :param int number: group of the links of :meth:`get_page`; the first one is the whole report
+        """
+        self.ensure_one()
+        if self.source_type != 'model':
+            raise UserError(self.env._("The rows of a query cannot be opened."))
+        run = self._prepare_preview(definition, parameters)
+        name, ids = run.get_group_ids(int(number))
+        return {
+            'type': 'ir.actions.act_window',
+            'name': name or self.name,
+            'res_model': run.model_name,
+            'views': [(False, 'list'), (False, 'form')],
+            'domain': [('id', 'in', ids)],
+            'context': {'active_test': False, 'create': False},
+        }
+
+    def _render(self, file_format, parameters=None):
+        """ Return the content of a file with the report, with the data the current user can read.
+
+        :param str file_format: one of ``EXPORT_FORMATS``
+        :param dict parameters: values of the parameters, the initial ones by default
+        """
+        self.ensure_one()
+        run = self._prepare_run(parameters=parameters)
+        match file_format:
+            case 'pdf':
+                return render_pdf([run])
+            case 'xlsx':
+                return render_xlsx(run)
+            case 'docx':
+                return render_docx(run)
+            case 'html':
+                return render_html(run)
+        labels = {column.name: column.label for column in self.sudo().sql_column_ids}
+        return (render_csv if file_format == 'csv' else render_xlsx_data)(run, labels)
 
     def _render_pdf(self, record_ids=None, parameters=None):
         """ Return the PDF as bytes, with the data the current user can read.

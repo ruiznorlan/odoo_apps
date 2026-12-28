@@ -3,8 +3,24 @@
     <t t-name="emerald_reports.ReportPreview">
         <div class="o_emerald_reports_preview d-flex flex-column flex-grow-1 overflow-hidden">
             <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom bg-view">
-                <button class="o_emerald_reports_download btn btn-secondary btn-sm" t-att-disabled="this.state.isDownloading or !this.state.page" t-on-click="this.downloadPdf">
+                <button class="o_emerald_reports_download btn btn-secondary btn-sm" t-att-disabled="this.state.isDownloading or !this.state.page" t-on-click="() => this.downloadFile('pdf')">
                     <i class="oi me-1" data-icon="download" role="img" aria-hidden="true"/>Download PDF
+                </button>
+                <Dropdown>
+                    <button class="o_emerald_reports_export btn btn-secondary btn-sm" t-att-disabled="this.state.isDownloading or !this.state.page">Export</button>
+                    <t t-set-slot="content">
+                        <DropdownItem t-foreach="this.exportFormats" t-as="format" t-key="format[0]" class="'o_emerald_reports_export_' + format[0]" onSelected="() => this.downloadFile(format[0])">
+                            <t t-out="format[1]"/>
+                        </DropdownItem>
+                        <div t-if="this.exportActions.length" role="separator" class="dropdown-divider"/>
+                        <DropdownItem t-foreach="this.exportActions" t-as="action" t-key="action[0]" class="'o_emerald_reports_export_' + action[0]" onSelected="() => this.runExportAction(action[1])">
+                            <t t-out="action[1].label"/>
+                        </DropdownItem>
+                    </t>
+                </Dropdown>
+                <button t-if="this.state.groups.length" class="o_emerald_reports_toggle_groups btn btn-secondary btn-sm" t-att-class="{ active: this.state.showGroups }"
+                        t-att-aria-pressed="this.state.showGroups ? 'true' : 'false'" t-on-click="() => this.state.showGroups = !this.state.showGroups">
+                    <i class="oi me-1" data-icon="account_tree" role="img" aria-hidden="true"/>Groups
                 </button>
                 <button t-if="this.hasParameters" class="o_emerald_reports_toggle_parameters btn btn-secondary btn-sm" t-att-class="{ active: this.state.showParameters }"
                         t-att-aria-pressed="this.state.showParameters ? 'true' : 'false'" t-on-click="() => this.state.showParameters = !this.state.showParameters">
@@ -15,6 +31,8 @@
                     <option t-foreach="this.zoomLevels" t-as="zoom" t-key="zoom" t-att-value="zoom"
                             t-att-selected="zoom === this.state.zoom" t-out="zoom + ' %'"/>
                 </select>
+                <input type="search" class="o_emerald_reports_search form-control form-control-sm" placeholder="Find in the report..." aria-label="Find in the report" t-on-keydown="this.onSearchKeydown"/>
+                <span class="o_emerald_reports_search_status small text-muted text-nowrap" role="status" t-out="this.searchStatus"/>
                 <t t-if="this.state.page">
                     <span class="text-muted small ms-auto"><t t-out="this.state.page.record_count"/> records</span>
                     <Pager offset="this.state.page.number - 1" limit="1" total="this.state.page.page_count"
@@ -31,6 +49,12 @@
                     <button type="submit" class="o_emerald_reports_apply btn btn-primary w-100" t-att-disabled="this.state.isLoading">Show report</button>
                 </div>
             </form>
+            <nav t-if="this.state.showGroups and this.state.groups.length" class="o_emerald_reports_outline border-end bg-view overflow-auto p-2" aria-label="Groups">
+                <button t-foreach="this.state.groups" t-as="group" t-key="group_index" class="btn btn-sm btn-link d-flex w-100 gap-2 text-start" t-attf-style="padding-left: {{ 8 + group.depth * 14 }}px"
+                        t-on-click="() => this.loadPage(group.page)">
+                    <span class="flex-grow-1 text-truncate" t-out="group.name" t-att-title="group.name"/><span class="text-muted" t-out="group.page"/>
+                </button>
+            </nav>
             <div class="o_emerald_reports_pages flex-grow-1 overflow-auto p-4" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
                 <div t-if="this.state.error" class="alert alert-warning mx-auto" role="alert" t-out="this.state.error"/>
                 <svg t-if="this.state.page" class="o_emerald_reports_page d-block mx-auto shadow" t-att-style="this.getSvgStyle(this.state.page)"
@@ -40,9 +64,14 @@
                         <rect t-if="item.type === 'rect'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height" t-att-fill="item.color"/>
                         <image t-elif="item.type === 'image'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height"
                                preserveAspectRatio="none" t-att-href="this.state.page.images[item.image]"/>
+                        <text t-elif="item.link" class="o_emerald_reports_link" role="link" tabindex="0" t-on-click="() => this.openLink(item.link)" t-on-keydown="(ev) => ev.key === 'Enter' and this.openLink(item.link)"
+                              t-att-x="item.x" t-att-y="item.y" t-att-fill="item.color" t-att-font-size="item.font_size"
+                              t-att-font-weight="item.bold ? 700 : 400" t-att-font-style="item.italic ? 'italic' : 'normal'"><title t-out="this.getLinkTitle(item.link)"/><t t-out="item.text"/></text>
                         <text t-else="" t-att-x="item.x" t-att-y="item.y" t-att-fill="item.color" t-att-font-size="item.font_size"
                               t-att-font-weight="item.bold ? 700 : 400" t-att-font-style="item.italic ? 'italic' : 'normal'" t-out="item.text"/>
                     </t>
+                    <rect t-foreach="this.highlights" t-as="found" t-key="found_index" class="o_emerald_reports_match" t-att-class="{ o_current: found.isCurrent }" t-att-x="found.item.x - 1" t-att-y="found.item.y - found.item.font_size"
+                          t-att-width="found.item.width + 2" t-att-height="found.item.font_size * 1.3"/>
                 </svg>
             </div>
             </div>

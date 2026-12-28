@@ -25,6 +25,20 @@ class TestController(HttpCase, EmeraldReportsCommon):
         self.assertIn('attachment', response.headers['Content-Disposition'])
         self.assertTrue(response.content.startswith(b'%PDF'))
 
+    def test_other_formats(self):
+        self.authenticate('emerald_user', 'emerald_user')
+        for file_format, mimetype, start in (
+            ('xlsx', 'spreadsheetml', b'PK'), ('xlsx_data', 'spreadsheetml', b'PK'), ('csv', 'text/csv', b'\xef\xbb\xbf'),
+            ('docx', 'wordprocessingml', b'PK'), ('html', 'text/html', b'<!DOCTYPE'),
+        ):
+            with self.subTest(file_format=file_format):
+                response = self.url_open(f'/emerald_reports/{self.report.id}/{file_format}')
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(mimetype, response.headers['Content-Type'])
+                self.assertIn('attachment', response.headers['Content-Disposition'])
+                self.assertTrue(response.content.startswith(start))
+        self.assertEqual(self.url_open(f'/emerald_reports/{self.report.id}/exe').status_code, 404)
+
     def test_login_is_required(self):
         response = self.url_open(self.url, allow_redirects=False)
         self.assertNotEqual(response.status_code, 200)
