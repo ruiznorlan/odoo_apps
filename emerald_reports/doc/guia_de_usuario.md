@@ -171,6 +171,83 @@ El filtro del reporte sigue aplicándose. Si solo incluye pedidos confirmados y 
 
 La opción aparece a quienes tienen permiso de usuario de Emerald Reports.
 
+## Reportes SQL
+
+![Consulta de un reporte SQL](../static/description/img/10_consulta_sql.png)
+
+Un reporte puede partir de una consulta `SELECT` en lugar de un modelo.
+
+> **Importante:** una consulta no aplica los permisos de Odoo. Quien pueda abrir el reporte verá todas las filas que devuelva. Por eso solo los crean los administradores con el permiso **Diseñador SQL**.
+
+### Activarlos (una vez por servidor)
+
+1. Cree el usuario de PostgreSQL de solo lectura con el script [create_sql_reader.sql](../scripts/create_sql_reader.sql), como administrador de PostgreSQL y con una contraseña larga:
+
+   ```bash
+   psql -d postgres -v reader_password='SU_CONTRASEÑA' -f create_sql_reader.sql
+   ```
+
+2. Añada esto al final del archivo de configuración de Odoo, que solo debe poder leer Odoo, y reinicie el servicio:
+
+   ```ini
+   [emerald_reports]
+   sql_user = emerald_reports_reader
+   sql_password = SU_CONTRASEÑA
+   ```
+
+3. En **Emerald Reports › Configuración › Tablas SQL**, añada los modelos que las consultas podrán leer. La lista empieza vacía. La columna **Columnas ocultas** muestra las que no se podrán usar. No se admiten las vistas de la base de datos, porque muestran datos de otras tablas: añada esas tablas y únalas en la consulta.
+
+Después de instalar o actualizar módulos, pulse **Volver a aplicar los permisos** para incluir sus columnas nuevas.
+
+### Crear el reporte
+
+1. Cree un reporte y elija **Consulta SQL** como origen.
+2. Escriba la consulta y pulse **Probar consulta**. Se guardan sus columnas.
+3. En la pestaña **Columnas**, ajuste la etiqueta y el tipo. Para un importe, elija **Importe** e indique la columna con el identificador de su moneda.
+4. En **Grupos permitidos**, elija quién puede abrirlo. Sin grupos, solo lo ven los diseñadores SQL.
+5. Pulse **Diseñar**. Las columnas aparecen en lugar de los campos.
+
+Si cambia la consulta, vuelva a probarla. Un aviso le dirá si el reporte usa una columna que ya no existe.
+
+### Valores que puede usar la consulta
+
+| Valor | Contenido | Ejemplo |
+|---|---|---|
+| `:company_ids` | Empresas activas del usuario | `WHERE company_id = ANY(:company_ids)` |
+| `:record_id` | Documento que se imprime | `WHERE m.id = :record_id` |
+| `:user_id` | Usuario que abre el reporte | `WHERE o.user_id = :user_id` |
+| `:lang` | Su idioma, como `es_CR` | `t.name->>:lang` |
+| `:tz` | Su zona horaria | `o.date_order AT TIME ZONE 'UTC' AT TIME ZONE :tz` |
+
+Los campos traducibles, como el nombre de un producto, contienen todos los idiomas. Si devuelve la columna completa, el reporte imprime el idioma del usuario. Dentro de la consulta use `t.name->>:lang`.
+
+### Imprimir un documento (el «DocEntry» de SAP Business One)
+
+En Odoo, el equivalente del `DocEntry` es el `id` del registro.
+
+1. En **Documentos**, elija el modelo, como **Asiento contable** para las facturas.
+2. Use `:record_id` en la consulta:
+
+   ```sql
+   SELECT m.name AS numero, m.invoice_date AS fecha, p.name AS cliente,
+          l.quantity AS cantidad, l.price_subtotal AS subtotal
+     FROM account_move m
+     JOIN res_partner p ON p.id = m.partner_id
+     JOIN account_move_line l ON l.move_id = m.id
+    WHERE m.id = :record_id AND l.display_type = 'product'
+   ```
+
+3. Elija un **Documento de ejemplo** para la vista previa.
+4. Marque **En el menú Imprimir**.
+
+Al imprimir varios documentos sale un solo PDF. Cada uno empieza en página nueva y con su propia numeración. Odoo comprueba antes que el usuario puede leerlos todos.
+
+### Plantilla de factura
+
+Con el módulo `emerald_reports_account`, que se instala solo si usa Facturación, marque **Plantilla de factura** en un reporte de asientos contables, de modelo o SQL. Después elíjalo en el diario de ventas o en el cliente. Odoo lo usará en **Enviar e imprimir**, lo adjuntará a la factura y lo enviará por correo.
+
+Quien envía la factura no necesita permisos en Emerald Reports.
+
 ## Límites de esta versión
 
 - Sin fórmulas ni parámetros. El filtro es el mismo para todas las personas.

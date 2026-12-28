@@ -17,6 +17,8 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - Arrastrar, mover, alinear y redimensionar campos, textos, líneas, cuadros, imágenes y campos especiales, como «Página N de M». Todo se puede deshacer.
 - Textos con campos dentro, y formatos de número y fecha.
 - Impresión de los registros seleccionados desde el menú **Imprimir** de cualquier modelo.
+- Reportes a partir de consultas SQL de solo lectura, también para imprimir un documento concreto. Requieren [una configuración previa](doc/guia_de_usuario.md#reportes-sql).
+- Con el módulo `emerald_reports_account`, reportes como plantilla de factura de un diario o un cliente.
 - Vista previa inmediata con datos reales, sin guardar.
 - PDF idéntico a la vista previa.
 - Cada persona ve solo los datos que ya puede leer en Odoo.
@@ -44,7 +46,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 |---|---|---|
 | 0 y 1 | Diseñador básico, vista previa y PDF | Hecho en 1.0.0 |
 | 2 | Filtro, orden, grupos, subtotales, diseñador completo, imágenes, formatos y menú Imprimir | Hecho en 1.1.0 y 1.2.0 |
-| 3 | Reportes a partir de consultas SQL de solo lectura | Siguiente |
+| 3 | Reportes a partir de consultas SQL de solo lectura y plantillas de factura | Hecho en 1.3.0 |
 | 4 | Fórmulas y formato condicional | Pendiente |
 | 5 | Parámetros, Top N y totales acumulados | Pendiente |
 | 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Pendiente |

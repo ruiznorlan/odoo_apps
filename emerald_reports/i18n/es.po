@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 05:02+0000\n"
-"PO-Revision-Date: 2026-12-28 05:02+0000\n"
+"POT-Creation-Date: 2026-12-28 05:56+0000\n"
+"PO-Revision-Date: 2026-12-28 05:56+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -37,6 +37,12 @@ msgstr "%s (copia)"
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "100 or more"
+msgstr "100 o más"
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
 msgid "A report cannot have more than %s groups."
 msgstr "Un reporte no puede tener más de %s grupos."
@@ -49,9 +55,33 @@ msgstr "Un reporte no puede tener más de %s objetos."
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"A report of documents must use :record_id in its query. Otherwise it would "
+"print data of other documents."
+msgstr ""
+"Un reporte de documentos debe usar :record_id en su consulta. De lo "
+"contrario, imprimiría datos de otros documentos."
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid ""
+"A single SELECT. It can use <code>:company_ids</code>, as in <code>company_id = ANY(:company_ids)</code>,\n"
+"                                <code>:user_id</code>, <code>:lang</code>, <code>:tz</code> and, to print documents, <code>:record_id</code>."
+msgstr ""
+"Un único SELECT. Puede usar <code>:company_ids</code>, como en <code>company_id = ANY(:company_ids)</code>,\n"
+"                                <code>:user_id</code>, <code>:lang</code>, <code>:tz</code> y, para imprimir documentos, <code>:record_id</code>."
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
 msgid "A text cannot have more than %s characters."
 msgstr "Un texto no puede tener más de %s caracteres."
+
+#. module: emerald_reports
+#: model:ir.model,name:emerald_reports.model_ir_actions_actions
+msgid "Action"
+msgstr "Acción"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__active
@@ -63,6 +93,12 @@ msgstr "Activo"
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Add a summary to the footers"
 msgstr "Añadir un resumen a los pies"
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_sql_table_view_list
+msgid "After updating or installing modules, to allow their new columns"
+msgstr ""
+"Después de actualizar o instalar módulos, para permitir sus columnas nuevas"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -123,6 +159,21 @@ msgstr "Alinear los bordes superiores"
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Alignment"
 msgstr "Alineación"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__group_ids
+msgid "Allowed Groups"
+msgstr "Grupos permitidos"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__monetary
+msgid "Amount"
+msgstr "Importe"
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_sql_table_view_list
+msgid "Apply Permissions Again"
+msgstr "Aplicar los permisos de nuevo"
 
 #. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
@@ -208,6 +259,17 @@ msgstr ""
 "vea las páginas con sus datos."
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Choose the data model of the report."
+msgstr "Elija el modelo de datos del reporte."
+
+#. module: emerald_reports
+#: model_terms:ir.actions.act_window,help:emerald_reports.emerald_report_sql_table_action
+msgid "Choose the tables that the SQL reports can read"
+msgstr "Elija las tablas que pueden leer los reportes SQL"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Choose..."
@@ -218,6 +280,33 @@ msgstr "Elegir..."
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Color"
 msgstr "Color"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__name
+msgid "Column"
+msgstr "Columna"
+
+#. module: emerald_reports
+#: model:ir.model,name:emerald_reports.model_emerald_report_column
+msgid "Column of an SQL Report"
+msgstr "Columna de un reporte SQL"
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report_column__currency_column
+msgid ""
+"Column with the id of the currency of an amount. Leave it empty to use the "
+"currency of the company."
+msgstr ""
+"Columna con el id de la moneda de un importe. Déjela vacía para usar la "
+"moneda de la empresa."
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/column_popover/column_popover.xml:0
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__sql_column_ids
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "Columns"
+msgstr "Columnas"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -231,6 +320,11 @@ msgstr "Empresa"
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Company logo"
 msgstr "Logotipo de la empresa"
+
+#. module: emerald_reports
+#: model:ir.ui.menu,name:emerald_reports.emerald_report_menu_configuration
+msgid "Configuration"
+msgstr "Configuración"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -262,13 +356,22 @@ msgstr "Crear, modificar y eliminar reportes."
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__create_uid
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__create_uid
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__create_uid
 msgid "Created by"
 msgstr "Creado por"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__create_date
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__create_date
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__create_date
 msgid "Created on"
 msgstr "Creado el"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__currency_column
+msgid "Currency Column"
+msgstr "Columna de moneda"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -278,9 +381,25 @@ msgstr "Símbolo de moneda"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__model_id
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_search
 msgid "Data Model"
 msgstr "Modelo de datos"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report__source_type__model
+msgid "Data model"
+msgstr "Modelo de datos"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__date
+msgid "Date"
+msgstr "Fecha"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__datetime
+msgid "Date and time"
+msgstr "Fecha y hora"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -293,6 +412,11 @@ msgstr "Formato de fecha"
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Day"
 msgstr "Día"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__float
+msgid "Decimal"
+msgstr "Decimal"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -356,6 +480,9 @@ msgstr "Descartar"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__display_name
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__display_name
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__display_name
+#: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__display_name
 msgid "Display Name"
 msgstr "Nombre mostrado"
 
@@ -370,6 +497,16 @@ msgstr "Distribuir horizontalmente"
 #: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
 msgid "Distribute vertically"
 msgstr "Distribuir verticalmente"
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__sql_sample_id
+msgid "Document printed in the preview."
+msgstr "Documento que se imprime en la vista previa."
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "Documents"
+msgstr "Documentos"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -486,6 +623,11 @@ msgid "Height (cm)"
 msgstr "Alto (cm)"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__hidden_columns
+msgid "Hidden Columns"
+msgstr "Columnas ocultas"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "Hide"
@@ -505,6 +647,9 @@ msgstr "Ocultar ceros"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__id
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__id
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__id
+#: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__id
 msgid "ID"
 msgstr "ID"
 
@@ -534,6 +679,11 @@ msgid "Insert field"
 msgstr "Insertar campo"
 
 #. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__integer
+msgid "Integer"
+msgstr "Entero"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "Interval"
@@ -552,6 +702,11 @@ msgid "Keep together on a page"
 msgstr "Mantener junto en una página"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__label
+msgid "Label"
+msgstr "Etiqueta"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Landscape"
@@ -559,11 +714,15 @@ msgstr "Horizontal"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__write_uid
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__write_uid
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__write_uid
 msgid "Last Updated by"
 msgstr "Última actualización por"
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__write_date
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__write_date
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__write_date
 msgid "Last Updated on"
 msgstr "Última actualización el"
 
@@ -622,7 +781,13 @@ msgid "Minimum"
 msgstr "Mínimo"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__model_id
+msgid "Model"
+msgstr "Modelo"
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__model
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__model
 msgid "Model Name"
 msgstr "Nombre del modelo"
 
@@ -676,6 +841,7 @@ msgstr "Página nueva antes"
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/datasource.py:0
+#: code:addons/emerald_reports/engine/sql_source.py:0
 #: model:res.groups.privilege,placeholder:emerald_reports.res_groups_privilege_emerald_reports
 msgid "No"
 msgstr "No"
@@ -688,6 +854,7 @@ msgstr "Sin color"
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/column_popover/column_popover.xml:0
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "No field found"
 msgstr "No se encontró ningún campo"
@@ -709,6 +876,28 @@ msgstr "El del idioma"
 #: code:addons/emerald_reports/engine/datasource.py:0
 msgid "Only dates can be grouped by interval."
 msgstr "Solo las fechas se pueden agrupar por intervalo."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Only the SQL designers can do this."
+msgstr "Solo los diseñadores SQL pueden hacer esto."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Only the SQL reports of documents can be in the Print menu."
+msgstr "Solo los reportes SQL de documentos pueden estar en el menú Imprimir."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"Open a document and print this report from its Print menu, or choose a "
+"sample document."
+msgstr ""
+"Abra un documento e imprima este reporte desde su menú Imprimir, o elija un "
+"documento de ejemplo."
 
 #. module: emerald_reports
 #: model:res.groups,comment:emerald_reports.emerald_reports_group_user
@@ -828,6 +1017,21 @@ msgid "Quarter"
 msgstr "Trimestre"
 
 #. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report_sql_table__hidden_columns
+msgid ""
+"Queries cannot read these columns: Odoo only shows them to certain groups, "
+"or they can contain secrets."
+msgstr ""
+"Las consultas no pueden leer estas columnas: Odoo solo las muestra a ciertos"
+" grupos, o pueden contener secretos."
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__sql_query
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "Query"
+msgstr "Consulta"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Record Number"
@@ -853,10 +1057,25 @@ msgid "Remove the group and its sections"
 msgstr "Quitar el grupo y sus secciones"
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_source.py:0
+msgid ""
+"Rename the column “%s” with AS: use only letters without accents, digits and"
+" underscores."
+msgstr ""
+"Cambie el nombre de la columna «%s» con AS: use solo letras sin tilde, "
+"números y guiones bajos."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "Repeat header on each page"
 msgstr "Repetir encabezado en cada página"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__report_id
+msgid "Report"
+msgstr "Reporte"
 
 #. module: emerald_reports
 #: model:ir.actions.client,name:emerald_reports.emerald_report_action_designer
@@ -905,6 +1124,32 @@ msgid "Right"
 msgstr "Derecho"
 
 #. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_search
+msgid "SQL"
+msgstr "SQL"
+
+#. module: emerald_reports
+#: model:res.groups,name:emerald_reports.emerald_reports_group_sql_designer
+msgid "SQL Designer"
+msgstr "Diseñador SQL"
+
+#. module: emerald_reports
+#: model:ir.model,name:emerald_reports.model_emerald_report_sql_table
+msgid "SQL Table Allowed in the Reports"
+msgstr "Tabla SQL permitida en los reportes"
+
+#. module: emerald_reports
+#: model:ir.actions.act_window,name:emerald_reports.emerald_report_sql_table_action
+#: model:ir.ui.menu,name:emerald_reports.emerald_report_sql_table_menu
+msgid "SQL Tables"
+msgstr "Tablas SQL"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report__source_type__sql
+msgid "SQL query"
+msgstr "Consulta SQL"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
 msgid "Same height"
@@ -915,6 +1160,11 @@ msgstr "Mismo alto"
 #: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
 msgid "Same width"
 msgstr "Mismo ancho"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__sql_sample_id
+msgid "Sample Document"
+msgstr "Documento de ejemplo"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -933,6 +1183,17 @@ msgstr "Buscar campos"
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "Search fields..."
 msgstr "Buscar campos..."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Select the documents to print."
+msgstr "Seleccione los documentos que desea imprimir."
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__sequence
+msgid "Sequence"
+msgstr "Secuencia"
 
 #. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
@@ -958,10 +1219,21 @@ msgid "Show the time"
 msgstr "Mostrar la hora"
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Some of the documents to print no longer exist."
+msgstr "Algunos de los documentos que desea imprimir ya no existen."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "Sort by a field"
 msgstr "Ordenar por un campo"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__source_type
+msgid "Source"
+msgstr "Origen"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -974,6 +1246,11 @@ msgstr "Campos especiales"
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Special..."
 msgstr "Especial..."
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__sql_warning
+msgid "Sql Warning"
+msgstr "Aviso de SQL"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -998,13 +1275,66 @@ msgid "Summary added to the footers"
 msgstr "Resumen añadido a los pies"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__table_name
+msgid "Table"
+msgstr "Tabla"
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "Test Query"
+msgstr "Probar consulta"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__char
 msgid "Text"
 msgstr "Texto"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid ""
+"The PostgreSQL user of the SQL reports has too many privileges. Ask your "
+"administrator."
+msgstr ""
+"El usuario de PostgreSQL de los reportes SQL tiene demasiados privilegios. "
+"Consulte a su administrador."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+#: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
+msgid ""
+"The SQL reports are not configured in this server. Ask your administrator."
+msgstr ""
+"Los reportes SQL no están configurados en este servidor. Consulte a su "
+"administrador."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"The SQL reports are not configured in this server: follow the guide of the "
+"module to create their PostgreSQL user."
+msgstr ""
+"Los reportes SQL no están configurados en este servidor: siga la guía del "
+"módulo para crear su usuario de PostgreSQL."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_source.py:0
+#: code:addons/emerald_reports/models/emerald_report_column.py:0
+msgid "The column “%s” must be the id of a currency."
+msgstr "La columna «%s» debe ser el id de una moneda."
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "The columns appear when the query is tested."
+msgstr "Las columnas aparecen al probar la consulta."
 
 #. module: emerald_reports
 #. odoo-python
@@ -1015,9 +1345,14 @@ msgstr "El modelo de datos de este reporte no está disponible."
 
 #. module: emerald_reports
 #: model:ir.model.fields,help:emerald_reports.field_emerald_report__model_id
-msgid "The detail section is printed once per record of this model."
+msgid ""
+"The detail section is printed once per record of this model. In an SQL "
+"report, the model of the documents that it prints, if the query uses "
+":record_id."
 msgstr ""
-"La sección de detalle se imprime una vez por cada registro de este modelo."
+"La sección de detalle se imprime una vez por cada registro de este modelo. "
+"En un reporte SQL, el modelo de los documentos que imprime, si la consulta "
+"usa :record_id."
 
 #. module: emerald_reports
 #. odoo-python
@@ -1065,12 +1400,139 @@ msgid "The image does not belong to a report. Upload it again."
 msgstr "La imagen no pertenece a un reporte. Vuelva a subirla."
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_source.py:0
+msgid "The images of a query cannot be printed."
+msgstr "Las imágenes de una consulta no se pueden imprimir."
+
+#. module: emerald_reports
 #. odoo-javascript
 #. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "The margins leave no room to print."
 msgstr "Los márgenes no dejan espacio para imprimir."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
+msgid "The permissions of the tables are up to date."
+msgstr "Los permisos de las tablas están al día."
+
+#. module: emerald_reports
+#: model_terms:ir.actions.act_window,help:emerald_reports.emerald_report_sql_table_action
+msgid ""
+"The queries cannot read anything else. They ignore the access rights: add "
+"only what is needed."
+msgstr ""
+"Las consultas no pueden leer nada más. No tienen en cuenta los permisos de "
+"acceso: añada solo lo necesario."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_column.py:0
+msgid "The query does not return the column “%s”."
+msgstr "La consulta no devuelve la columna «%s»."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"The query does not use :company_ids. It can show data of all the companies."
+msgstr ""
+"La consulta no usa :company_ids. Puede mostrar datos de todas las empresas."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid ""
+"The query is not valid:\n"
+"\n"
+"%s"
+msgstr ""
+"La consulta no es válida:\n"
+"\n"
+"%s"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The query is too long."
+msgstr "La consulta es demasiado larga."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid "The query must be a single SELECT."
+msgstr "La consulta debe ser un único SELECT."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid "The query of this report has failed. Ask its author to review it."
+msgstr ""
+"La consulta de este reporte ha fallado. Pida a su autor que la revise."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid "The query returns a date that cannot be printed."
+msgstr "La consulta devuelve una fecha que no se puede imprimir."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_source.py:0
+msgid "The query returns no column."
+msgstr "La consulta no devuelve ninguna columna."
+
+#. module: emerald_reports
+#: model:ir.model.constraint,message:emerald_reports.constraint_emerald_report_column_name_uniq
+msgid "The query returns two columns with the same name."
+msgstr "La consulta devuelve dos columnas con el mismo nombre."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid ""
+"The query returns two columns with the same name. Rename one of them with "
+"AS."
+msgstr ""
+"La consulta devuelve dos columnas con el mismo nombre. Cambie el nombre de "
+"una con AS."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid ""
+"The query takes more than %s seconds, the limit set by the administrator."
+msgstr ""
+"La consulta tarda más de %s segundos, el límite fijado por el administrador."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"The query uses :record_id: choose the model of the documents that it prints."
+msgstr ""
+"La consulta usa :record_id: elija el modelo de los documentos que imprime."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid ""
+"The query uses something that is not allowed. If it is a table, add its model in Configuration › SQL Tables.\n"
+"\n"
+"%s"
+msgstr ""
+"La consulta usa algo que no está permitido. Si es una tabla, añada su modelo en Configuración › Tablas SQL.\n"
+"\n"
+"%s"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The query works: %(columns)s columns and %(rows)s rows."
+msgstr "La consulta funciona: %(columns)s columnas y %(rows)s filas."
 
 #. module: emerald_reports
 #. odoo-python
@@ -1086,6 +1548,12 @@ msgstr "La definición del reporte no es válida."
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/sql_source.py:0
+msgid "The report uses the column “%s”, that the query does not return."
+msgstr "El reporte usa la columna «%s», que la consulta no devuelve."
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/pagination.py:0
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid ""
@@ -1095,10 +1563,38 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The source of a report cannot be changed. Create another one."
+msgstr "El origen de un reporte no se puede cambiar. Cree otro."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
+msgid "The table of “%s” cannot be used in the reports."
+msgstr "La tabla de «%s» no se puede usar en los reportes."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/sql_query.py:0
+msgid ""
+"The user of the SQL reports cannot connect to the database. Ask your "
+"administrator."
+msgstr ""
+"El usuario de los reportes SQL no puede conectarse a la base de datos. "
+"Consulte a su administrador."
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid "There are too many objects on each page. Make the sections taller."
 msgstr ""
 "Hay demasiados objetos en cada página. Aumente el alto de las secciones."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "There is no document to test the query with."
+msgstr "No hay ningún documento con el que probar la consulta."
 
 #. module: emerald_reports
 #. odoo-python
@@ -1120,6 +1616,11 @@ msgstr ""
 #: code:addons/emerald_reports/engine/definition.py:0
 msgid "This report was saved with an unsupported format version."
 msgstr "Este reporte se guardó con una versión de formato no admitida."
+
+#. module: emerald_reports
+#: model:ir.model.constraint,message:emerald_reports.constraint_emerald_report_sql_table_model_uniq
+msgid "This table is already allowed."
+msgstr "Esta tabla ya está permitida."
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -1162,6 +1663,11 @@ msgstr "Total de páginas"
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Total Record Count"
 msgstr "Total de registros"
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__type
+msgid "Type"
+msgstr "Tipo"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -1228,10 +1734,41 @@ msgid "What the report shows and who uses it"
 msgstr "Qué muestra el reporte y quién lo usa"
 
 #. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__group_ids
+msgid ""
+"Who can open an SQL report. They see every row of the query, whatever their "
+"access rights are."
+msgstr ""
+"Quién puede abrir un reporte SQL. Ve todas las filas de la consulta, sin "
+"importar sus permisos de acceso."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Width (cm)"
 msgstr "Ancho (cm)"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Without allowed groups, only the SQL designers can open this report."
+msgstr ""
+"Sin grupos permitidos, solo los diseñadores SQL pueden abrir este reporte."
+
+#. module: emerald_reports
+#: model:res.groups,comment:emerald_reports.emerald_reports_group_sql_designer
+msgid ""
+"Write reports with SQL queries, that ignore the access rights. Only for "
+"administrators: it includes the access to the settings."
+msgstr ""
+"Escribir reportes con consultas SQL, que no tienen en cuenta los permisos de"
+" acceso. Solo para administradores: incluye el acceso a los ajustes."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "Write the query of the report."
+msgstr "Escriba la consulta del reporte."
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -1242,8 +1779,14 @@ msgstr "Año"
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/datasource.py:0
+#: code:addons/emerald_reports/engine/sql_source.py:0
 msgid "Yes"
 msgstr "Sí"
+
+#. module: emerald_reports
+#: model:ir.model.fields.selection,name:emerald_reports.selection__emerald_report_column__type__boolean
+msgid "Yes or no"
+msgstr "Sí o no"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -1273,3 +1816,19 @@ msgstr "registros"
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "selected objects"
 msgstr "objetos seleccionados"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
+msgid "“%s” has no table in the database."
+msgstr "«%s» no tiene ninguna tabla en la base de datos."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
+msgid ""
+"“%s” is a view with data of other tables. Allow those tables and use them in"
+" the query."
+msgstr ""
+"«%s» es una vista con datos de otras tablas. Permita esas tablas y úselas en"
+" la consulta."

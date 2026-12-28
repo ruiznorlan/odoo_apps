@@ -81,6 +81,15 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - La definición no contiene código y nada de ella se evalúa, tampoco el filtro.
 - Solo se aceptan imágenes adjuntas a un reporte, y se leen con los permisos de quien lo abre. Todas se vuelven a codificar o se descartan si no son PNG, JPEG, GIF o WebP.
 - El menú Imprimir usa una `ir.actions.server` por reporte, que el módulo crea como superusuario con un código fijo y el grupo de usuarios de Emerald Reports. Los registros recibidos se combinan con el filtro y con las reglas de acceso.
+- Un reporte SQL guarda su consulta en `sql_query`, visible solo para el grupo de diseñadores SQL, que incluye `base.group_system`. El origen de un reporte no se puede cambiar.
+- `engine/sql_query.py` ejecuta la consulta con el usuario de PostgreSQL de la sección `[emerald_reports]` de la configuración, en una conexión de un solo uso, de solo lectura y sin `commit`. La abre como cursor desde un bloque PL/pgSQL: PostgreSQL rechaza así varias sentencias. No se usa `SET ROLE`, porque la propia consulta podría deshacerlo.
+- Antes de cada consulta se comprueba que ese usuario no sea superusuario, no pertenezca a otros roles y no pueda escribir.
+- Los valores como `:record_id` se pasan con `USING`; nunca forman parte del texto.
+- Los errores de PostgreSQL se registran en el log y no se encadenan (`from None`): Odoo envía la traza al navegador, y mostraría la consulta.
+- `emerald.report.sql.table` concede `SELECT` columna por columna. Excluye los campos con `groups`, los de nombre sospechoso (`token`, `password`...) los modelos de `FORBIDDEN_MODELS` y las vistas, que leen con los permisos de su dueño. `_register_hook` repite los permisos cuando se actualizan módulos.
+- `_render_document(record_id)` imprime un documento sin comprobar el acceso al reporte, pero sí al documento. Lo usa `emerald_reports_account` para las plantillas de factura.
+- Límites: `emerald_reports.max_records` y `emerald_reports.sql_timeout` (30 segundos), en los parámetros del sistema.
+- Los tests de SQL se omiten si el usuario de solo lectura no está configurado.
 - Los diseñadores pueden leer `ir.model` para elegir el modelo de datos.
 
 ## Configuración
@@ -88,6 +97,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 | Parámetro del sistema | Tipo | Valor por defecto | Uso |
 |---|---|---|---|
 | `emerald_reports.max_records` | entero | 50000 | Máximo de registros por reporte |
+| `emerald_reports.sql_timeout` | entero | 30 | Segundos que puede tardar una consulta SQL |
 
 Además, una página admite hasta 20.000 objetos.
 

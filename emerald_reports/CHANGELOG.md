@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.3.0] - 2026-12-28
+
+Reportes a partir de consultas SQL.
+
+### Añadido
+
+- Reportes con una consulta `SELECT` como origen, con los mismos grupos, resúmenes, formatos y PDF que los de modelo.
+- Reportes de documento: la consulta recibe en `:record_id` el registro seleccionado en el menú **Imprimir**, como el `DocEntry` de SAP Business One.
+- Permiso **Diseñador SQL**, solo para administradores, y grupos que pueden abrir cada reporte SQL.
+- Lista de tablas que las consultas pueden leer. Las columnas restringidas o con secretos quedan siempre fuera, y las vistas no se admiten. Los permisos se vuelven a aplicar al actualizar módulos.
+- Script para crear el usuario de PostgreSQL de solo lectura. Sin él, los reportes SQL están desactivados.
+- Módulo `emerald_reports_account`: usar un reporte como plantilla de factura de un diario o un cliente.
+
 ## [1.2.0] - 2026-12-27
 
 Diseñador completo, imágenes, formatos e impresión desde cualquier modelo.
