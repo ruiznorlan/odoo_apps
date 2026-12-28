@@ -85,14 +85,14 @@
                                 <tbody>
                                     <tr><td><code>:date_from</code></td><td><code>date_from</code></td><td>First day of the period of the board. Empty with all the dates.</td></tr>
                                     <tr><td><code>:date_until</code></td><td><code>date_until</code></td><td>The day after the last one of the period: compare with “less than”.</td></tr>
-                                    <tr><td><code>:filter_partner_id</code></td><td><code>filters['filter_partner_id']</code></td><td>The ids chosen in the filter of that field, or empty. It works with any field that links to a record. 0 is for those without it.</td></tr>
+                                    <tr><td><code>:filter_partner_id</code></td><td><code>filters['filter_partner_id']</code></td><td>The ids chosen in the filter of that field, or empty. It works with any field that links to a record. 0 in SQL, and False in Python, is for those without it.</td></tr>
                                     <tr><td><code>:company_ids</code></td><td><code>company_ids</code></td><td>Companies that the user has active.</td></tr>
                                     <tr><td><code>:user_id</code></td><td><code>user_id</code></td><td>Who looks at the board.</td></tr>
                                     <tr><td><code>:lang</code>, <code>:tz</code></td><td><code>lang</code>, <code>tz</code></td><td>Their language and their time zone.</td></tr>
                                 </tbody>
                             </table>
                             <p>Without the dates in the source, the period filters its first column with dates.</p>
-                            <pre>SELECT o.date_order, o.state, o.amount_untaxed AS subtotal
+                            <pre>SELECT o.date_order, o.state, o.amount_untaxed / o.currency_rate AS subtotal
   FROM sale_order o
  WHERE o.company_id = ANY(:company_ids)
    AND (:filter_partner_id IS NULL OR o.partner_id = ANY(:filter_partner_id))</pre>

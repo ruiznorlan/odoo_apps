@@ -7,5 +7,8 @@ from . import (
     test_piece_data,
     test_piece_filters,
     test_piece_types,
+    test_sources_pieces,
+    test_sources_python,
+    test_sources_sql,
     test_tasks,
 )

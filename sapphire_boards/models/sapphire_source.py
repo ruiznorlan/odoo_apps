@@ -127,6 +127,8 @@ class SapphireSource(models.Model):
         else:
             if not (source.code or '').strip():
                 raise UserError(self.env._("The source has no code yet."))
+            # As the domains of Odoo write the records without a value
+            filters = {name: [value or False for value in ids] for name, ids in filters.items()}
             names, rows = python_code.run_code(
                 self.env, source.code, {**values, 'filters': defaultdict(lambda: None, filters)}, timeout, show_errors,
             )
@@ -160,7 +162,9 @@ class SapphireSource(models.Model):
         started = time.monotonic()
         columns, rows = self._run()
         elapsed = round((time.monotonic() - started) * 1000)
-        self._update_columns(columns)
+        if columns:
+            # Without rows, the code does not tell which columns it has
+            self._update_columns(columns)
         test = self.env['sapphire.source.test'].create({
             'source_id': self.id,
             'summary': self.env._("%(rows)s rows and %(columns)s columns in %(time)s ms", rows=len(rows), columns=len(columns), time=elapsed),
@@ -210,7 +214,8 @@ class SapphireSource(models.Model):
         columns = self.column_ids
         measures = [{'id': '__count', 'label': self.env._("Quantity"), 'type': 'integer'}] + [
             {'id': f'{column.name}:sum', 'label': column.label, 'type': column.column_type}
-            for column in columns if column.column_type in NUMBER_TYPES
+            # Nobody adds up the ids of the records
+            for column in columns if column.column_type in NUMBER_TYPES and column.name != 'id' and not column.name.endswith('_id')
         ]
         groups = [
             {
