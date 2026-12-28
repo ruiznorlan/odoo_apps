@@ -7,7 +7,7 @@
                     <i class="oi me-1" data-icon="download" role="img" aria-hidden="true"/>Download PDF
                 </button>
                 <select class="o_emerald_reports_zoom form-select form-select-sm w-auto" aria-label="Zoom"
-                        t-on-change="(ev) => this.state.zoom = Number(ev.target.value)">
+                        t-on-change="this.onZoomChange">
                     <option t-foreach="this.zoomLevels" t-as="zoom" t-key="zoom" t-att-value="zoom"
                             t-att-selected="zoom === this.state.zoom" t-out="zoom + ' %'"/>
                 </select>

@@ -57,6 +57,10 @@ export class ReportPreview extends Component {
         }
     }
 
+    onZoomChange(ev) {
+        this.state.zoom = Number(ev.target.value);
+    }
+
     getSvgStyle({ width, height }) {
         const scale = (PIXELS_PER_POINT * this.state.zoom) / 100;
         return `width: ${width * scale}px; height: ${height * scale}px;`;
