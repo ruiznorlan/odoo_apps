@@ -25,7 +25,9 @@
                          t-on-pointerdown="(ev) => this.onElementPointerDown(ev, section, element)"
                          t-on-click="(ev) => this.onElementClick(ev, section, element)"
                          t-on-keydown="(ev) => this.onElementKeydown(ev, section, element)">
-                        <div class="o_emerald_reports_element_text" t-out="this.getElementLabel(element)"/>
+                        <img t-if="element.type === 'image' and this.getImageUrl(element)" t-att-src="this.getImageUrl(element)" alt=""
+                             t-attf-style="object-position: {{ element.style.align }}"/>
+                        <div t-else="" class="o_emerald_reports_element_text" t-out="this.getElementLabel(element)"/>
                         <div t-if="this.design.selectedElement() === element" class="o_emerald_reports_handle o_emerald_reports_handle_element"/>
                     </div>
                     <div t-if="this.design.guide() !== null" class="o_emerald_reports_guide" t-attf-style="left: {{ this.toCss(this.design.guide()) }}"/>

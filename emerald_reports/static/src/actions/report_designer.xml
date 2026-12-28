@@ -25,7 +25,7 @@
                         <DesignToolbar design="this.design"/>
                         <DesignCanvas design="this.design"/>
                     </div>
-                    <PropertyPanel design="this.design" resModel="this.report.model"/>
+                    <PropertyPanel design="this.design" resModel="this.report.model" reportId="this.reportId"/>
                 </t>
                 <ReportPreview t-else="" t-key="this.state.previewKey" reportId="this.reportId" definition="this.getUnsavedDefinition()" beforeDownload="() => this.save()"/>
             </div>

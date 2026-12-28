@@ -13,41 +13,56 @@ from psycopg2 import DataError
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
-from odoo.tools.misc import format_date, format_datetime, formatLang
 
-from .definition import field_paths, parse_domain, summary_specs
+from .definition import (
+    attachment_ids,
+    field_paths,
+    image_paths,
+    parse_domain,
+    summary_specs,
+)
+from .formats import format_day, format_moment, format_number
 
 NUMERIC_TYPES = {'integer', 'float', 'monetary'}
 DATE_TYPES = {'date', 'datetime'}
 SUPPORTED_TYPES = NUMERIC_TYPES | DATE_TYPES | {
     'boolean', 'char', 'many2one', 'selection', 'text',
 }
+IMAGE_TYPES = {'binary'}
 RECORDS_PER_BATCH = 1000
 
 
 class DataSource:
-    def __init__(self, env, model_name, paths):
+    def __init__(self, env, model_name, paths, images=()):
         if model_name not in env:
             raise UserError(env._("The data model of this report is not available."))
         self.env = env
         self.model = env[model_name]
         self.model.check_access('read')
         self._fields = {}
-        for path in paths:
-            crossed = resolve_path(self.model, path)
+        for path in [*paths, *images]:
+            crossed = resolve_path(self.model, path, IMAGE_TYPES if path in images else SUPPORTED_TYPES)
             for field in crossed:
                 env[field.model_name].check_field_access(field, 'read')
             self._fields[path] = crossed[-1]
-        self._formatters = {path: self._make_formatter(field) for path, field in self._fields.items()}
+        self._formatters = {path: self._make_formatter(field) for path, field in self._fields.items() if path not in images}
         self._currency_names = {
             path: field.get_currency_field(env[field.model_name])
             for path, field in self._fields.items()
             if field.type == 'monetary'
         }
 
-    def search_ids(self, data, limit):
-        """ Return the ids of the records that match the filter, in order. """
-        domain = parse_domain(self.env, data['domain'])
+    def search_ids(self, data, limit, ids=None):
+        """ Return the ids of the records that match the filter, in order.
+
+        :param list ids: records to choose from, all of them by default
+        """
+        domain = Domain(parse_domain(self.env, data['domain']))
+        if ids is not None:
+            domain &= Domain('id', 'in', ids)
+            if active_name := self.model._active_name:
+                # Whoever selects archived records wants to print them
+                domain &= Domain(active_name, 'in', [True, False])
         order = ', '.join(f"{item['field']} {item['direction']}" for item in data['order'])
         # Always the same order: each page of the preview searches again
         order = f'{order or self.model._order}, id'
@@ -114,46 +129,49 @@ class DataSource:
             return record[name], (record[currency_name].id if currency_name else False)
         return record[name]
 
-    def format(self, path, value):
+    def format(self, path, value, options=None):
         """ Return a value obtained with :meth:`read` as the text to print. """
-        return '' if value is None else self._formatters[path](value)
+        return '' if value is None else self._formatters[path](value, options)
+
+    def format_summary(self, path, operation, value, options=None):
+        """ Return a value calculated by :class:`Grouping` as the text to print. """
+        if operation == 'count':
+            return format_number(self.env, value, 0, options)
+        if operation == 'average' and self.get_type(path) == 'integer':
+            return format_number(self.env, value, 2, options)
+        return self.format(path, value, options)
 
     def format_integer(self, value):
-        return formatLang(self.env, value, digits=0)
-
-    def format_decimal(self, value):
-        return formatLang(self.env, value, digits=2)
+        return format_number(self.env, value, 0)
 
     def _make_formatter(self, field):
         env = self.env
         match field.type:
             case 'integer':
-                return lambda value: formatLang(env, value, digits=0)
+                return lambda value, options: format_number(env, value, 0, options)
             case 'float':
                 digits = (field.get_digits(env) or (16, 2))[1]
-                return lambda value: formatLang(env, value, digits=digits)
+                return lambda value, options: format_number(env, value, digits, options)
             case 'monetary':
                 currencies = env['res.currency']
-                return lambda value: formatLang(
-                    env, value[0], currency_obj=currencies.browse(value[1]) if value[1] else None,
-                )
+                return lambda value, options: format_number(env, value[0], 2, options, currencies.browse(value[1] or ()))
             case 'boolean':
                 labels = {True: env._("Yes"), False: env._("No")}
-                return lambda value: labels[bool(value)]
+                return lambda value, options: labels[bool(value)]
             case 'date':
-                return lambda value: format_date(env, value) if value else ''
+                return lambda value, options: format_day(env, value, options) if value else ''
             case 'datetime':
-                return lambda value: format_datetime(env, value, dt_format='short') if value else ''
+                return lambda value, options: format_moment(env, value, options) if value else ''
             case 'selection':
                 labels = dict(field._description_selection(env))
-                return lambda value: str(labels.get(value, value or ''))
+                return lambda value, options: str(labels.get(value, value or ''))
             case 'many2one':
-                return lambda value: value[1] or ''
+                return lambda value, options: value[1] or ''
             case _:
-                return lambda value: value or ''
+                return lambda value, options: value or ''
 
 
-def resolve_path(model, path):
+def resolve_path(model, path, types=SUPPORTED_TYPES):
     """ Return the fields crossed by ``path``, starting from ``model``.
 
     :raise ValidationError: if the path cannot be printed in a report
@@ -170,7 +188,7 @@ def resolve_path(model, path):
     field = model._fields.get(last)
     if field is None:
         raise ValidationError(env._("The field “%(path)s” does not exist in %(model)s.", path=path, model=model._description))
-    if field.type not in SUPPORTED_TYPES:
+    if field.type not in types:
         raise ValidationError(env._("The field “%s” has a type that reports cannot print yet.", path))
     return [*fields, field]
 
@@ -183,6 +201,13 @@ def check_definition_fields(model, definition):
     env = model.env
     for path in field_paths(definition):
         resolve_path(model, path)
+    for path in image_paths(definition):
+        resolve_path(model, path, IMAGE_TYPES)
+    if ids := attachment_ids(definition):
+        # The users of the report could not read the attachments of other documents
+        attachments = env['ir.attachment'].browse(ids).exists()
+        if any(attachment.res_model != 'emerald.report' for attachment in attachments):
+            raise ValidationError(env._("The image does not belong to a report. Upload it again."))
     for path, operation in summary_specs(definition):
         field_type = resolve_path(model, path)[-1].type
         if (

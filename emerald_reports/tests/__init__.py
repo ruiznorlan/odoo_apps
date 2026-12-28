@@ -7,7 +7,9 @@ from . import (
     test_definition,
     test_designer,
     test_grouping,
+    test_objects,
     test_pagination,
+    test_print_menu,
     test_report_run,
     test_text_layout,
 )

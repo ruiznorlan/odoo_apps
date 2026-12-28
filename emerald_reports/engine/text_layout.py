@@ -6,19 +6,23 @@
 from .fonts import ASCENT, LINE_HEIGHT, font_name, text_width
 
 ELLIPSIS = '…'
+TEXT_PADDING = 2  # points, only with border or background
 
 
-def layout_text(text, element, is_number=False, max_height=0):
+def layout_text(text, element, is_number=False, max_height=0, colors=()):
     """ Return the lines of ``text``, placed inside the box of ``element``.
 
     Each line carries its position, so the outputs only have to draw it.
 
     :param float max_height: height that the text can take, if more than its box
+    :param colors: color of each line of a number, ``None`` for the one of the element
     """
     style = element['style']
     size = style['font_size']
     font = font_name(style['bold'], style['italic'])
-    width = element['width']
+    padding = get_padding(style)
+    border = style.get('border_width', 0)
+    width = max(element['width'] - 2 * padding, 0.25)
 
     if is_number:
         # Part of a number would be read as another number
@@ -28,7 +32,7 @@ def layout_text(text, element, is_number=False, max_height=0):
             for line in text.split('\n')
         ]
     else:
-        height = max(element['height'], max_height)
+        height = max(element['height'], max_height) - 2 * border
         max_lines = max(1, int((height + 0.01) / (size * LINE_HEIGHT)))
         lines = _wrap(text, font, size, width, max_lines)
 
@@ -38,20 +42,31 @@ def layout_text(text, element, is_number=False, max_height=0):
             continue
         line_width = text_width(line, font, size)
         x = {'left': 0, 'center': (width - line_width) / 2, 'right': width - line_width}[style['align']]
-        result.append({
-            'x': round(x, 2),
-            'y': round(size * ASCENT + index * size * LINE_HEIGHT, 2),
+        item = {
+            'x': round(padding + x, 2),
+            'y': round(border + size * ASCENT + index * size * LINE_HEIGHT, 2),
             'width': round(line_width, 2),
             'text': line,
-        })
+        }
+        if index < len(colors) and colors[index]:
+            item['color'] = colors[index]
+        result.append(item)
     return result
+
+
+def get_padding(style):
+    """ Return the space between the sides of the box and the text, so that it does not touch them. """
+    if style.get('border_width') or style.get('background'):
+        return style.get('border_width', 0) + TEXT_PADDING
+    return 0
 
 
 def get_growth(lines, element):
     """ Return how much the lines stick out below the box of ``element``. """
     if not lines:
         return 0
-    bottom = lines[-1]['y'] + element['style']['font_size'] * (LINE_HEIGHT - ASCENT)
+    style = element['style']
+    bottom = lines[-1]['y'] + style['font_size'] * (LINE_HEIGHT - ASCENT) + style.get('border_width', 0)
     return round(max(0, bottom - element['height']), 2)
 
 

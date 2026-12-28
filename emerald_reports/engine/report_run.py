@@ -8,32 +8,51 @@ top left corner of the paper:
 
 * ``{'type': 'text', 'x', 'y', 'text', 'font_size', 'bold', 'italic', 'color'}``,
   where ``y`` is the baseline;
-* ``{'type': 'rect', 'x', 'y', 'width', 'height', 'color'}``.
+* ``{'type': 'rect', 'x', 'y', 'width', 'height', 'color'}``;
+* ``{'type': 'image', 'x', 'y', 'width', 'height', 'image'}``, the key of one of
+  the images of the run.
 
 The preview and the PDF draw this same list.
 """
 
+import re
+from dataclasses import dataclass, field
 from itertools import accumulate
 
 from odoo import fields
 from odoo.exceptions import UserError
-from odoo.tools.misc import format_date, format_time
+from odoo.tools.misc import format_time
 
 from .datasource import DataSource, check_definition_fields
-from .definition import field_paths, page_size, summary_specs
+from .definition import field_paths, image_paths, page_size, summary_specs
+from .formats import NEGATIVE_COLOR, format_day
 from .grouping import Grouping
+from .images import make_image
 from .pagination import EPSILON, Block, Paginator
+from .references import fill_text, parse_references
 from .text_layout import get_growth, layout_text
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
-UNKNOWN = '0'  # page numbers during the pagination: only tells that they are not blank
+UNKNOWN = '000'  # page numbers during the pagination, to measure the texts that contain them
+
+
+@dataclass(slots=True)
+class PlacedElement:
+    """ An element of a printed section. """
+    element: dict
+    shift: float  # how much it moves down because of the ones above
+    height: float
+    lines: list = field(default_factory=list)
 
 
 class ReportRun:
-    """ One execution of a report, for the user and the companies of ``env``. """
+    """ One execution of a report, for the user and the companies of ``env``.
 
-    def __init__(self, env, name, model_name, definition, max_records):
+    :param list ids: records to print, all of them by default
+    """
+
+    def __init__(self, env, name, model_name, definition, max_records, ids=None):
         self.env = env
         self.name = name
         self.definition = definition
@@ -42,13 +61,14 @@ class ReportRun:
         }
         self.groups = definition['groups']
         self.paths = field_paths(definition)
+        self.image_paths = image_paths(definition)
         specs = summary_specs(definition)
         self.source = DataSource(env, model_name, list(dict.fromkeys(
             [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs)],
-        )))
+        )), self.image_paths)
         check_definition_fields(self.source.model, definition)
 
-        ids = self.source.search_ids(definition['data'], limit=max_records + 1)
+        ids = self.source.search_ids(definition['data'], limit=max_records + 1, ids=ids)
         if len(ids) > max_records:
             raise UserError(env._(
                 "This report has more than %s records, the limit set by the administrator.",
@@ -65,6 +85,8 @@ class ReportRun:
             - self._fixed_height('page_header') - self._fixed_height('page_footer')
         )
         self._text_layouts = {}
+        self.images = {}  # the ones of the last composed pages, by key
+        self._fixed_images = {}
         self._specials = self._get_specials()
         self.pages = self._paginate()
         self._specials['page_count'] = self.source.format_integer(len(self.pages))
@@ -99,10 +121,10 @@ class ReportRun:
     def _get_specials(self):
         env = self.env
         now = fields.Datetime.now()
+        self._today = fields.Datetime.context_timestamp(env.user, now).date()
         return {
             'page_count': UNKNOWN,
             'record_count': self.source.format_integer(len(self.ids)),
-            'print_date': format_date(env, fields.Datetime.context_timestamp(env.user, now).date()),
             'print_time': format_time(env, now, time_format='short'),
             'report_name': self.name,
             'company_name': env.company.name,
@@ -187,9 +209,15 @@ class ReportRun:
             or (key[0] not in ('page_header', 'page_footer') and any(map(can_grow, section['elements'])))
         }
         reads_records = any(
-            element['type'] == 'field' for key in flexible for element in self.sections[key]['elements']
+            element['type'] == 'field' or (element['type'] == 'text' and parse_references(element['text']))
+            for key in flexible for element in self.sections[key]['elements']
         )
-        records, first = self._load([0]), 0
+        # To know whether they are empty
+        blank_images = image_paths({'sections': [
+            section for section in self.sections.values() if section.get('suppress_blank')
+        ]})
+        reads_records = reads_records or bool(blank_images)
+        records, first = self._load([0], blank_images), 0
 
         def add(section_type, group_id, index, group):
             section = self.sections[section_type, group_id]
@@ -199,7 +227,9 @@ class ReportRun:
             if (section_type, group_id) in flexible:
                 record = records[index - first:index - first + 1]
                 layout, height = self._layout_section(section, record, index, group)
-                if section['suppress_blank'] and not any(lines for _element, _shift, lines in layout):
+                if section['suppress_blank'] and not any(
+                    placed.lines or self._has_image(placed.element, record) for placed in layout
+                ):
                     return
             blocks.append(Block(section, height, index, group))
 
@@ -209,7 +239,7 @@ class ReportRun:
             if reads_records and index % RECORDS_PER_BATCH == 0:
                 # The footers show the previous record
                 first = max(index - 1, 0)
-                records = self._load(range(first, index + RECORDS_PER_BATCH))
+                records = self._load(range(first, index + RECORDS_PER_BATCH), blank_images)
             for group in reversed(previous):
                 if group.end == index:
                     add('group_footer', self.groups[group.level]['id'], index - 1, group)
@@ -220,7 +250,7 @@ class ReportRun:
             previous = current
         if not reads_records:
             first = last
-            records = self._load([last])
+            records = self._load([last], blank_images)
         for group in reversed(previous):
             add('group_footer', self.groups[group.level]['id'], last, group)
         add('report_footer', None, last, root)
@@ -230,13 +260,16 @@ class ReportRun:
     # Composition
     # -------------------------------------------------------------------------
 
-    def _load(self, indexes):
+    def _load(self, indexes, paths=()):
         """ Return the records at ``indexes``, or an empty recordset if there are none. """
-        return self.source.load([self.ids[index] for index in indexes if index < self.record_count], self.paths)
+        return self.source.load(
+            [self.ids[index] for index in indexes if index < self.record_count], [*self.paths, *paths],
+        )
 
     def _compose(self, pages):
         indexes = sorted({0} | {block.record for page in pages for block in page.blocks})
-        records = self._load(indexes)
+        records = self._load(indexes, self.image_paths)
+        self.images = {}
         positions = {index: position for position, index in enumerate(indexes)}
 
         def record_at(index):
@@ -261,8 +294,9 @@ class ReportRun:
             nonlocal top
             if section['hidden']:
                 return
-            layout, _height = self._layout_section(section, record_at(index), index, group, page)
-            self._add_items(items, section, height, top, layout, index)
+            record = record_at(index)
+            layout, _height = self._layout_section(section, record, index, group, page)
+            self._add_items(items, section, height, top, layout, index, record)
             top += height
 
         blocks = list(page.blocks)
@@ -282,20 +316,28 @@ class ReportRun:
         """ Lay out the texts of a section.
 
         :param page: page that is being composed, unknown during the pagination
-        :return: ``(element, displacement, lines)`` of each element, and the
-            height of the section. An element moves down when one above it grows.
+        :return: a :class:`PlacedElement` for each element, and the height of the
+            section. An element moves down when one above it grows.
         """
-        result = []
+        result = {}
         growths = []  # (bottom of the element in the design, displacement of what is below it)
         for element in sorted(section['elements'], key=lambda element: element['y']):
             shift = max((extra for bottom, extra in growths if bottom <= element['y'] + 0.01), default=0)
             lines = self._layout_element(section, element, record, index, group, page, shift)
             growth = get_growth(lines, element) if can_grow(element) else 0
-            result.append((element, shift, lines))
+            result[element['id']] = PlacedElement(element, shift, element['height'] + growth, lines)
             if shift or growth:
                 growths.append((element['y'] + element['height'], shift + growth))
+        for placed in result.values():
+            if placed.element['type'] == 'box':
+                # It grows with what it contains
+                top, bottom = placed.element['y'], placed.element['y'] + placed.element['height']
+                placed.height += max(
+                    (extra - placed.shift for end, extra in growths if top < end <= bottom + 0.01), default=0,
+                )
         height = round(section['height'] + max((extra for _bottom, extra in growths), default=0), 2)
-        return result, height
+        # In the order of the design, that tells which ones are in front
+        return [result[element['id']] for element in section['elements']], height
 
     def _layout_element(self, section, element, record, index, group, page, shift):
         max_height = 0
@@ -303,82 +345,148 @@ class ReportRun:
             # The objects above have already taken part of the page
             max_height = self.body_height - (section['height'] - element['height']) - shift
         match element['type']:
-            case 'line':
+            case 'line' | 'box' | 'image':
                 return []
+            case 'text' if parse_references(element['text']):
+                def get_value(is_special, name):
+                    if is_special:
+                        return self._get_special(name, record, index, group, page)[0]
+                    return self.source.format(name, self.source.read(record, name)) if record else ''
+                return layout_text(fill_text(element['text'], get_value), element, max_height=max_height)
             case 'text':
                 # Always the same: a long text is not measured again for each record
                 key = element['id'], shift
                 if key not in self._text_layouts:
-                    self._text_layouts[key] = layout_text(element['text'], element, max_height=max_height)
+                    self._text_layouts[key] = layout_text(
+                        fill_text(element['text'], None), element, max_height=max_height,
+                    )
                 return self._text_layouts[key]
             case 'field':
                 path = element['field']
-                text = self.source.format(path, self.source.read(record, path)) if record else ''
-                return layout_text(text, element, self.source.is_numeric(path), max_height)
+                value = self.source.read(record, path) if record else None
+                text = self.source.format(path, value, element['format'])
+                is_number = self.source.is_numeric(path)
+                colors = [_get_color(element, value, text)] if is_number else ()
+                return layout_text(text, element, is_number, max_height, colors)
             case 'summary':
                 # One line per currency
-                text = '\n'.join(group.summaries[element['field'], element['operation']])
-                return layout_text(text, element, is_number=True)
-        text, is_number = self._get_special(element['special'], record, index, group, page)
+                path, operation = element['field'], element['operation']
+                values = group.summaries[path, operation]
+                texts = [self.source.format_summary(path, operation, value, element['format']) for value in values]
+                printed = [(text, _get_color(element, value, text)) for text, value in zip(texts, values, strict=True) if text]
+                return layout_text(
+                    '\n'.join(text for text, _color in printed), element, is_number=True,
+                    colors=[color for _text, color in printed],
+                )
+        text, is_number = self._get_special(element['special'], record, index, group, page, element.get('format'))
         return layout_text(text, element, is_number)
 
-    def _get_special(self, name, record, index, group, page):
+    def _get_special(self, name, record, index, group, page, options=None):
         """ Return the text of a special field and whether it is a number. """
         match name:
             case 'page_number':
                 return (self.source.format_integer(page.number) if page else UNKNOWN), True
             case 'page_n_of_m':
-                if not page:
-                    return UNKNOWN, False
                 return self.env._(
                     "Page %(number)s of %(total)s",
-                    number=self.source.format_integer(page.number), total=self._specials['page_count'],
+                    number=self.source.format_integer(page.number) if page else UNKNOWN,
+                    total=self._specials['page_count'],
                 ), False
             case 'record_number':
                 return (self.source.format_integer(index + 1) if self.record_count else ''), True
+            case 'print_date':
+                return format_day(self.env, self._today, options), False
             case 'group_name':
                 return group.name, False
             case 'page_count' | 'record_count':
                 return self._specials[name], True
         return self._specials[name], False
 
-    def _add_items(self, items, section, height, top, layout, index):
+    def _has_image(self, element, record):
+        if element['type'] != 'image':
+            return False
+        return element['source'] != 'field' or bool(record and self.source.read(record, element['field']))
+
+    def _get_image(self, element, record):
+        """ Return the image to print in an element, or ``None``. """
+        size = element['width'], element['height']
+        if element['source'] == 'field':
+            return make_image(self.source.read(record, element['field']), *size) if record else None
+        if element['id'] not in self._fixed_images:
+            if element['source'] == 'company_logo':
+                content = self.env.company.logo
+            else:
+                attachment = self.env['ir.attachment'].browse(element['attachment_id'] or ()).exists()
+                # The definition could have been stored before the check of its attachments
+                content = attachment.raw if attachment.res_model == 'emerald.report' else None
+            self._fixed_images[element['id']] = make_image(content, *size)
+        return self._fixed_images[element['id']]
+
+    def _add_items(self, items, section, height, top, layout, index, record):
+        def add_rect(x, y, width, height, color):
+            items.append({
+                'type': 'rect', 'x': round(x, 2), 'y': round(y, 2),
+                'width': round(width, 2), 'height': round(height, 2), 'color': color,
+            })
+
         left = self.definition['page']['margin_left']
         background = section['background']
         if section.get('alternate_background') and index % 2:
             background = section['alternate_background']
         if background and height:
-            items.append({
-                'type': 'rect', 'x': round(left, 2), 'y': round(top, 2),
-                'width': self.content_width, 'height': height, 'color': background,
-            })
-        for element, shift, lines in layout:
-            x, y, style = left + element['x'], top + element['y'] + shift, element['style']
+            add_rect(left, top, self.content_width, height, background)
+        for placed in layout:
+            element, style = placed.element, placed.element['style']
+            x, y, width = left + element['x'], top + element['y'] + placed.shift, element['width']
             if element['type'] == 'line':
+                add_rect(x, y, width, placed.height, style['color'])
+                continue
+            if style['background']:
+                add_rect(x, y, width, placed.height, style['background'])
+            if element['type'] == 'image' and (image := self._get_image(element, record)):
+                self.images[image.key] = image
+                image_width, image_height = image.fit(width, placed.height)
+                free = {'left': 0, 'center': 0.5, 'right': 1}[style['align']]
                 items.append({
-                    'type': 'rect',
-                    'x': round(x, 2), 'y': round(y, 2),
-                    'width': element['width'], 'height': element['height'],
-                    'color': style['color'],
+                    'type': 'image',
+                    'x': round(x + (width - image_width) * free, 2),
+                    'y': round(y + (placed.height - image_height) / 2, 2),
+                    'width': round(image_width, 2), 'height': round(image_height, 2),
+                    'image': image.key,
                 })
-            for line in lines:
+            if border := min(style['border_width'], width / 2, placed.height / 2):
+                color = style['border_color']
+                add_rect(x, y, width, border, color)
+                add_rect(x, y + placed.height - border, width, border, color)
+                add_rect(x, y + border, border, placed.height - 2 * border, color)
+                add_rect(x + width - border, y + border, border, placed.height - 2 * border, color)
+            for line in placed.lines:
+                color = line.get('color', style['color'])
                 items.append({
                     'type': 'text',
                     'x': round(x + line['x'], 2), 'y': round(y + line['y'], 2),
                     'text': line['text'],
                     'font_size': style['font_size'],
                     'bold': style['bold'], 'italic': style['italic'],
-                    'color': style['color'],
+                    'color': color,
                 })
                 if style['underline']:
-                    items.append({
-                        'type': 'rect',
-                        'x': round(x + line['x'], 2),
-                        'y': round(y + line['y'] + style['font_size'] * 0.1, 2),
-                        'width': line['width'],
-                        'height': round(max(style['font_size'] * 0.06, 0.4), 2),
-                        'color': style['color'],
-                    })
+                    add_rect(
+                        x + line['x'], y + line['y'] + style['font_size'] * 0.1,
+                        line['width'], max(style['font_size'] * 0.06, 0.4), color,
+                    )
+
+
+def _get_color(element, value, text):
+    """ Return the color of a negative number, if it has its own.
+
+    :param str text: the printed number, that may have been rounded to zero
+    """
+    if not element['format'].get('negative_red'):
+        return None
+    amount = value[0] if isinstance(value, tuple) else value
+    is_negative = isinstance(amount, (int, float)) and amount < 0 and re.search(r'[1-9]', text)
+    return NEGATIVE_COLOR if is_negative else None
 
 
 def can_grow(element):

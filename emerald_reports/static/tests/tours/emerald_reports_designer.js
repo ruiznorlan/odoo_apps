@@ -215,3 +215,97 @@ registry.category("web_tour.tours").add("emerald_reports_editing", {
         { trigger: ".o_emerald_reports_save:not(:enabled)" },
     ],
 });
+
+const property = (name) => `.o_emerald_reports_properties [name=${name}]`;
+
+registry.category("web_tour.tours").add("emerald_reports_objects", {
+    steps: () => [
+        {
+            content: "Decimals of a number",
+            trigger: object("color"),
+            run: "click",
+        },
+        { trigger: property("decimals"), run: "select 2" },
+        { trigger: property("zero_blank"), run: "click" },
+        {
+            content: "Insert fields in a text",
+            trigger: object("text"),
+            run: "click",
+        },
+        { trigger: property("text"), run: "edit Dear:" },
+        { trigger: ".o_emerald_reports_insert_field", run: "click" },
+        selectField("name"),
+        { trigger: `${object("text")}:contains({name})` },
+        { trigger: property("insert_special"), run: "select page_number" },
+        { trigger: `${object("text")}:contains({:page_number})` },
+        { trigger: property("border_width"), run: "edit 1 && press Tab" },
+        {
+            trigger: ".o_emerald_reports_item[data-kind=box]",
+            run: dropAtCenter(body("report_header")),
+        },
+        {
+            content: "A box is placed behind the other objects",
+            trigger: `${body("report_header")} .o_emerald_reports_element:first-child.o_emerald_reports_element_box`,
+        },
+        { trigger: property("to_front"), run: "click" },
+        {
+            trigger: `${body("report_header")} .o_emerald_reports_element_text + .o_emerald_reports_element_box`,
+        },
+        {
+            trigger: ".o_emerald_reports_item[data-kind=image]",
+            run: dropAtCenter(body("page_footer")),
+        },
+        { trigger: `${body("page_footer")} img[src*='/web/image/res.company']` },
+        { trigger: property("source"), run: "select file" },
+        { trigger: ".o_emerald_reports_properties .o_file_input" },
+        { trigger: property("source"), run: "select company_logo" },
+        { trigger: ".o_emerald_reports_tab_preview", run: "click" },
+        { trigger: ".o_emerald_reports_page image[href^='data:image/']" },
+        { trigger: ".o_emerald_reports_page text:contains(Dear:AAA Emerald Customer1)" },
+        { trigger: ".o_emerald_reports_page text:contains(7.00)" },
+        { trigger: ".o_emerald_reports_save", run: "click" },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+    ],
+});
+
+registry.category("web_tour.tours").add("emerald_reports_columns", {
+    steps: () => [
+        { trigger: object("a"), run: "click" },
+        addToSelection("heading"),
+        { trigger: ".o_emerald_reports_properties h3:contains(2 selected objects)" },
+        addToSelection("heading"),
+        {
+            content: "The field of the details still cannot be summarized",
+            trigger:
+                ".o_emerald_reports_properties:has([name=decimals], [name=bold]):not(:has([name=operation]))",
+        },
+        {
+            content: "The arrows of the explorer do not move the selection",
+            trigger: item("country_id"),
+            run: ({ anchor }) =>
+                anchor.dispatchEvent(
+                    new KeyboardEvent("keydown", {
+                        key: "ArrowRight",
+                        bubbles: true,
+                        cancelable: true,
+                    })
+                ),
+        },
+        { trigger: item("country_id.code") },
+        { trigger: `${object("a")}[style*='left: 0pt']` },
+        { trigger: object("stacked"), run: "click" },
+        pressKey("ArrowRight"),
+        {
+            content: "The title belongs to the other field of the column",
+            trigger: `${object("stacked")}[style*='left: 2.83pt']`,
+        },
+        { trigger: object("a"), run: "click" },
+        addToSelection("b"),
+        addToSelection("c"),
+        addToSelection("d"),
+        { trigger: toolbar("distribute_x"), run: "click" },
+        { trigger: `${object("title_c")}[style*='left: 280pt']` },
+        { trigger: ".o_emerald_reports_save", run: "click" },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+    ],
+});

@@ -5,25 +5,40 @@ import { Component, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import {
+    DATE_FORMATS,
     DATE_TYPES,
+    FIELD_WIDTHS,
+    IMAGE_SOURCES,
     NUMERIC_TYPES,
     OPERATIONS,
     PAGE_FORMATS,
     SPECIAL_FIELDS,
 } from "../../core/report_design";
+import { FileInput } from "@web/core/file_input/file_input";
+import { ModelFieldSelectorPopover } from "@web/core/model_field_selector/model_field_selector_popover";
+import { usePopover } from "@web/core/popover/popover_hook";
 import { DataPanel } from "../data_panel/data_panel";
 import { fromCm, toCm } from "../../core/units";
 
 /** Edits the selected object or section, or the page when nothing is selected. */
 export class PropertyPanel extends Component {
     static template = "emerald_reports.PropertyPanel";
-    static components = { DataPanel };
+    static components = { DataPanel, FileInput };
 
     props = useProps({
         design: t.object(),
         resModel: t.string(),
+        reportId: t.number(),
     });
 
+    imageSources = IMAGE_SOURCES;
+    specialFields = Object.entries(SPECIAL_FIELDS);
+    numberOptions = [
+        ["thousands", _t("Thousands separator"), true],
+        ["symbol", _t("Currency symbol"), true],
+        ["zero_blank", _t("Hide zeros"), false],
+        ["negative_red", _t("Negatives in red"), false],
+    ];
     pageFormats = PAGE_FORMATS;
     toCm = toCm;
     backgroundLabel = _t("Background");
@@ -47,6 +62,9 @@ export class PropertyPanel extends Component {
 
     setup() {
         this.notification = useService("notification");
+        this.fieldPopover = usePopover(ModelFieldSelectorPopover, {
+            popoverClass: "o_popover_field_selector",
+        });
     }
 
     get design() {
@@ -94,12 +112,111 @@ export class PropertyPanel extends Component {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Formats
+    // -------------------------------------------------------------------------
+
+    /** Only the values that are not the default ones are stored. */
+    setFormat(element, name, value, defaultValue) {
+        const format = { ...element.format, [name]: value };
+        if (value === defaultValue) {
+            delete format[name];
+        }
+        element.format = format;
+    }
+
+    getDateFormats() {
+        const now = luxon.DateTime.now();
+        const patterns = {
+            short: luxon.DateTime.DATE_SHORT,
+            medium: luxon.DateTime.DATE_MED,
+            long: luxon.DateTime.DATE_FULL,
+            full: luxon.DateTime.DATE_HUGE,
+            month_year: { month: "long", year: "numeric" },
+            year: { year: "numeric" },
+        };
+        return DATE_FORMATS.map((name) => [
+            name,
+            name === "iso" ? now.toISODate() : now.toLocaleString(patterns[name]),
+        ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Texts and images
+    // -------------------------------------------------------------------------
+
+    onClickInsertField(ev, element) {
+        const textarea = ev.currentTarget.closest(".o_emerald_reports_text").querySelector("textarea");
+        const { selectionStart, selectionEnd } = textarea;
+        this.fieldPopover.open(ev.currentTarget, {
+            resModel: this.props.resModel,
+            path: "",
+            showSearchInput: true,
+            filter: ({ type }) => type in FIELD_WIDTHS && type !== "binary",
+            // Without definition, the user is only looking at the fields of a relation
+            update: (path, fieldDef) =>
+                fieldDef && this.insertInText(element, `{${path}}`, selectionStart, selectionEnd),
+        });
+    }
+
+    onInsertSpecial(ev, element) {
+        const { value } = ev.target;
+        ev.target.value = "";
+        if (value) {
+            const textarea = ev.target.closest(".o_emerald_reports_text").querySelector("textarea");
+            this.insertInText(
+                element,
+                `{:${value}}`,
+                textarea.selectionStart,
+                textarea.selectionEnd
+            );
+        }
+    }
+
+    insertInText(element, reference, start, end) {
+        element.text = element.text.slice(0, start) + reference + element.text.slice(end);
+    }
+
+    getSpecialFields({ group }) {
+        return this.specialFields.filter(([name]) => name !== "group_name" || group);
+    }
+
+    onSourceChange(ev, element) {
+        element.source = ev.target.value;
+        if (element.source === "file") {
+            element.attachment_id = null;
+        } else {
+            delete element.attachment_id;
+        }
+    }
+
+    onUploadImage([file], element) {
+        if (file?.error || !file?.mimetype?.startsWith("image/") || file.mimetype.includes("svg")) {
+            this.notification.add(file?.error || _t("Choose a PNG, JPEG, GIF or WebP image."), {
+                type: "danger",
+            });
+            return;
+        }
+        element.attachment_id = file.id;
+    }
+
+    onBorderWidthChange(ev, style) {
+        const value = this.readNumber(ev, style.border_width, { max: 10 });
+        if (value !== null) {
+            this.design.setStyle({ border_width: value });
+        }
+    }
+
     getElementTitle({ type, field, special }) {
         switch (type) {
             case "text":
                 return _t("Text");
             case "line":
                 return _t("Line");
+            case "box":
+                return _t("Box");
+            case "image":
+                return field ? this.design.fieldLabels[field] || field : _t("Image");
             case "special":
                 return SPECIAL_FIELDS[special].label;
         }

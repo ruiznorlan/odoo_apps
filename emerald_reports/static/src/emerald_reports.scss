@@ -27,6 +27,12 @@ $o-emerald-reports-accent: #03af89;
         flex-shrink: 0;
     }
 
+    .o_emerald_reports_objects {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+
     .o_emerald_reports_special_list {
         max-height: 220px;
     }
@@ -213,6 +219,13 @@ $o-emerald-reports-accent: #03af89;
     .o_emerald_reports_element[data-type="text"] .o_emerald_reports_element_text {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
+    }
+
+    .o_emerald_reports_element_image img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        pointer-events: none;
     }
 
     // Thin lines need a larger area to be grabbed

@@ -206,9 +206,9 @@ class TestGrouping(EmeraldReportsCommon):
         original_read, original_get_type, original_format = DataSource.read, DataSource.get_type, DataSource.format
         self.patch(DataSource, 'read', read)
         self.patch(DataSource, 'get_type', lambda source, path: 'monetary' if path == 'color' else original_get_type(source, path))
-        self.patch(DataSource, 'format', lambda source, path, value: (
+        self.patch(DataSource, 'format', lambda source, path, value, options=None: (
             f'{source.env["res.currency"].browse(value[1]).name} {value[0]:.2f}'
-            if path == 'color' else original_format(source, path, value)
+            if path == 'color' else original_format(source, path, value, options)
         ))
         page = self.render([], {
             'report_footer': (30, [

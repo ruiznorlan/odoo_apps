@@ -24,6 +24,8 @@ export class FieldExplorer extends Component {
     objects = [
         { kind: "text", label: _t("Text"), icon: "text_fields" },
         { kind: "line", label: _t("Line"), icon: "remove" },
+        { kind: "box", label: _t("Box"), icon: "square" },
+        { kind: "image", label: _t("Image"), icon: "image" },
     ];
     specials = Object.entries(SPECIAL_FIELDS).map(([name, { label }]) => ({
         kind: "special",
@@ -84,6 +86,8 @@ export class FieldExplorer extends Component {
             case "date":
             case "datetime":
                 return "calendar_today";
+            case "binary":
+                return "image";
             case "boolean":
                 return "check_box";
             case "many2one":
@@ -99,8 +103,11 @@ export class FieldExplorer extends Component {
             ev.preventDefault();
             this.props.onAdd(item);
         } else if (ev.key === "ArrowRight" && this.canOpen(item) && !item.isOpen) {
+            // The designer would also move the selection
+            ev.preventDefault();
             this.toggle(item);
         } else if (ev.key === "ArrowLeft" && item.isOpen) {
+            ev.preventDefault();
             this.toggle(item);
         }
     }

@@ -17,11 +17,12 @@ _logger = logging.getLogger(__name__)
 class EmeraldReportsController(Controller):
 
     @route('/emerald_reports/<int:report_id>/pdf', type='http', auth='user', readonly=True)
-    def report_pdf(self, report_id, company_ids='', **kwargs):
+    def report_pdf(self, report_id, company_ids='', record_ids=None, **kwargs):
         """ Download a report as PDF.
 
         :param company_ids: active companies in the web client, separated by
             commas, to print the same records as the preview
+        :param record_ids: records to print, separated by commas, all by default
         """
         report = request.env['emerald.report'].browse(report_id)
         allowed_company_ids = [int(company_id) for company_id in company_ids.split(',') if company_id.isdecimal()]
@@ -30,7 +31,9 @@ class EmeraldReportsController(Controller):
         if not report.exists():
             raise NotFound
         try:
-            pdf = report._render_pdf()
+            pdf = report._render_pdf(None if record_ids is None else [
+                int(record_id) for record_id in record_ids.split(',') if record_id.isdecimal()
+            ])
             filename = f"{report.name}.pdf"
         except Exception as error:
             _logger.warning("Error while printing the report %s", report_id, exc_info=True)

@@ -90,3 +90,50 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
         })
         self.assertEqual(elements['title_b']['text'], "Title B")
         self.assertEqual(elements['c']['section'], 'report_footer')
+
+    def test_objects_tour(self):
+        self.env['res.partner'].create({'name': "AAA Emerald Customer", 'color': 7})
+        report = self.create_report(
+            report_header=(30, [self.element('title', text="Title")]),
+            detail=(20, [
+                self.element('text', text="Dear", width=300), self.element('color', 'field', field='color', x=350),
+            ]),
+            page_footer=(80, []),
+        )
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer',
+            'emerald_reports_objects', login='emerald_designer',
+        )
+        sections = {section['type']: section['elements'] for section in report.definition['sections']}
+        text, color = sections['detail']
+        self.assertEqual(text['text'], "Dear:{name}{:page_number}")
+        self.assertEqual(text['style']['border_width'], 1)
+        self.assertEqual(color['format'], {'decimals': 2, 'zero_blank': True})
+        self.assertEqual([element['type'] for element in sections['report_header']], ['text', 'box'])
+        self.assertEqual([element['source'] for element in sections['page_footer']], ['company_logo'])
+
+    def test_columns_tour(self):
+        def element(element_id, x, y=0, **values):
+            return self.element(element_id, 'text' if 'text' in values else 'field', x=x, y=y, **values)
+
+        report = self.create_report(
+            report_header=(20, [element('heading', 0, text="Heading")]),
+            page_header=(20, [
+                element(f'title_{key}', x, text=key) for key, x in (('a', 0), ('b', 50), ('c', 150), ('d', 420))
+            ]),
+            detail=(60, [
+                element('a', 0, field='name'), element('stacked', 0, 40, field='ref'),
+                element('b', 50, 15, field='email'), element('c', 150, field='phone'), element('d', 420, field='city'),
+            ]),
+        )
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer',
+            'emerald_reports_columns', login='emerald_designer',
+        )
+        positions = {
+            element['id']: element['x'] for section in report.definition['sections'] for element in section['elements']
+        }
+        columns = {'a': 0, 'b': 140, 'c': 280, 'd': 420}
+        self.assertEqual(positions, {
+            'heading': 0, 'stacked': 2.83, **columns, **{f'title_{key}': x for key, x in columns.items()},
+        })

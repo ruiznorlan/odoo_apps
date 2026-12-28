@@ -14,7 +14,10 @@ import re
 
 from odoo.exceptions import ValidationError
 
-DEFINITION_VERSION = 2
+from .formats import DATE_FORMATS, DEFAULT_FORMAT, MAX_DECIMALS, NEGATIVE_FORMATS
+from .references import escape_text, parse_references
+
+DEFINITION_VERSION = 3
 
 PAGE_FORMATS = {
     'letter': (612.0, 792.0),
@@ -24,7 +27,8 @@ PAGE_FORMATS = {
 }
 ORIENTATIONS = ('portrait', 'landscape')
 MARGINS = ('margin_top', 'margin_right', 'margin_bottom', 'margin_left')
-ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line')
+ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line', 'box', 'image')
+IMAGE_SOURCES = ('file', 'field', 'company_logo')
 GROUP_SECTIONS = ('group_header', 'group_footer')
 SUMMARY_SECTIONS = (*GROUP_SECTIONS, 'report_header', 'report_footer')
 OPERATIONS = ('sum', 'count', 'average', 'minimum', 'maximum')
@@ -43,6 +47,7 @@ MAX_DOMAIN_LENGTH = 10000
 MAX_TEXT_LENGTH = 5000
 MAX_LENGTH = 2000.0  # points, larger than any supported page
 MAX_FIELD_DEPTH = 6
+MAX_BORDER = 10
 
 COLOR_RE = re.compile(r'#[0-9a-fA-F]{6}')
 FIELD_PATH_RE = re.compile(r'\w+(\.\w+)*', re.ASCII)
@@ -70,12 +75,34 @@ def section_keys(groups):
 
 
 def field_paths(definition):
-    """ Return the distinct field paths printed by the report, in order. """
+    """ Return the distinct field paths printed as text, in order. """
+    paths = []
+    for section in definition['sections']:
+        for element in section['elements']:
+            if element['type'] == 'field':
+                paths.append(element['field'])
+            elif element['type'] == 'text':
+                paths.extend(name for is_special, name in parse_references(element['text']) if not is_special)
+    return list(dict.fromkeys(paths))
+
+
+def image_paths(definition):
+    """ Return the distinct field paths printed as images, in order. """
     return list(dict.fromkeys(
         element['field']
         for section in definition['sections']
         for element in section['elements']
-        if element['type'] == 'field'
+        if element['type'] == 'image' and element['source'] == 'field'
+    ))
+
+
+def attachment_ids(definition):
+    """ Return the ids of the uploaded images. """
+    return list(dict.fromkeys(
+        element['attachment_id']
+        for section in definition['sections']
+        for element in section['elements']
+        if element['type'] == 'image' and element.get('attachment_id')
     ))
 
 
@@ -105,10 +132,24 @@ def parse_domain(env, text):
 
 def upgrade_definition(definition):
     """ Return ``definition`` in the current version of the format. """
-    if isinstance(definition, dict) and definition.get('version') == 1:
+    if isinstance(definition, dict) and definition.get('version') in (1, 2):
         # 2: filter, order, groups and options of the sections. All of them are optional.
-        definition = {**definition, 'version': 2}
+        # 3: the braces of a text enclose a field
+        definition = {**definition, 'version': 3}
+        if isinstance(definition.get('sections'), list):
+            definition['sections'] = [_escape_section(section) for section in definition['sections']]
     return definition
+
+
+def _escape_section(section):
+    if not isinstance(section, dict) or not isinstance(section.get('elements'), list):
+        return section
+    return {**section, 'elements': [
+        {**element, 'text': escape_text(element['text'])}
+        if isinstance(element, dict) and element.get('type') == 'text' and isinstance(element.get('text'), str)
+        else element
+        for element in section['elements']
+    ]}
 
 
 def default_definition():
@@ -310,6 +351,11 @@ class _Normalizer:
             if len(text) > MAX_TEXT_LENGTH:
                 raise ValidationError(self.env._("A text cannot have more than %s characters.", MAX_TEXT_LENGTH))
             result['text'] = text
+            for is_special, name in parse_references(text):
+                if is_special:
+                    self._special(name, section_type)
+                else:
+                    self._path(name)
         elif element_type == 'field':
             result['field'] = self._path(element.get('field'))
         elif element_type == 'summary':
@@ -320,12 +366,46 @@ class _Normalizer:
             result['field'] = self._path(element.get('field'))
             result['operation'] = self._choice(element.get('operation'), OPERATIONS)
         elif element_type == 'special':
-            result['special'] = self._choice(element.get('special'), SPECIAL_FIELDS)
-            if result['special'] == 'group_name' and section_type not in GROUP_SECTIONS:
-                raise ValidationError(self.env._("The group name can only be placed in the sections of a group."))
+            result['special'] = self._special(element.get('special'), section_type)
+        elif element_type == 'image':
+            result['source'] = self._choice(element.get('source'), IMAGE_SOURCES)
+            if result['source'] == 'field':
+                result['field'] = self._path(element.get('field'))
+            elif result['source'] == 'file':
+                attachment_id = element.get('attachment_id')
+                if attachment_id is not None and (type(attachment_id) is not int or not 0 < attachment_id < 2**31):
+                    self._fail()
+                result['attachment_id'] = attachment_id
+        if element_type in ('field', 'summary') or result.get('special') == 'print_date':
+            result['format'] = self._format(element.get('format', {}))
         if element_type in ('text', 'field', 'summary') and section_type not in ('page_header', 'page_footer'):
             result['can_grow'] = self._expect(element.get('can_grow', False), bool)
         return result
+
+    def _special(self, name, section_type):
+        if not isinstance(name, str) or name not in SPECIAL_FIELDS:
+            raise ValidationError(self.env._("There is no special field called “%s”.", name))
+        if name == 'group_name' and section_type not in GROUP_SECTIONS:
+            raise ValidationError(self.env._("The group name can only be placed in the sections of a group."))
+        return name
+
+    def _format(self, options):
+        """ Return the options that are not the default ones. """
+        self._expect(options, dict)
+        options = {**DEFAULT_FORMAT, **options}
+        decimals = options['decimals']
+        if decimals is not None and (type(decimals) is not int or not 0 <= decimals <= MAX_DECIMALS):
+            self._fail()
+        result = {
+            'decimals': decimals,
+            'negative': self._choice(options['negative'], NEGATIVE_FORMATS),
+            'date': self._choice(options['date'], DATE_FORMATS) if options['date'] else None,
+            **{
+                name: self._expect(options[name], bool)
+                for name in ('thousands', 'symbol', 'negative_red', 'zero_blank', 'time')
+            },
+        }
+        return {name: value for name, value in result.items() if value != DEFAULT_FORMAT[name]}
 
     def _style(self, style):
         self._expect(style, dict)
@@ -336,4 +416,7 @@ class _Normalizer:
             'underline': self._expect(style.get('underline', False), bool),
             'color': self._match(style.get('color', '#000000'), COLOR_RE).upper(),
             'align': self._choice(style.get('align', 'left'), ALIGNMENTS),
+            'background': self._color(style.get('background')),
+            'border_width': self._number(style.get('border_width', 0), maximum=MAX_BORDER),
+            'border_color': self._match(style.get('border_color', '#000000'), COLOR_RE).upper(),
         }

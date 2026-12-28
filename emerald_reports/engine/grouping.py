@@ -143,18 +143,14 @@ class Grouping:
                 group.summaries[path, operation] = self._calculate(path, operation, column[group.start:group.end])
 
     def _calculate(self, path, operation, values):
-        """ Return the lines to print: amounts in different currencies are never added up. """
+        """ Return the values to print: amounts in different currencies are never added up. """
         field_type = self.source.get_type(path)
         if operation == 'count':
-            return [self.source.format_integer(sum(not _is_empty(value, field_type) for value in values))]
+            return [sum(not _is_empty(value, field_type) for value in values)]
         if field_type != 'monetary':
             values = [value for value in values if value is not None and value is not False]
             result = _aggregate(operation, values)
-            if result is None:
-                return []
-            if operation == 'average' and field_type == 'integer':
-                return [self.source.format_decimal(result)]
-            return [self.source.format(path, result)]
+            return [] if result is None else [result]
         by_currency = {}
         for value in values:
             if value is not None:
@@ -165,7 +161,7 @@ class Grouping:
                 currency: amounts for currency, amounts in by_currency.items() if currency or any(amounts)
             }
         return [
-            self.source.format(path, (_aggregate(operation, amounts), currency))
+            (_aggregate(operation, amounts), currency)
             for currency, amounts in sorted(by_currency.items())
         ]
 

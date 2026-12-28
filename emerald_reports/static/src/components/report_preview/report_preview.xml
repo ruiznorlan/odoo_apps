@@ -24,6 +24,8 @@
                      t-att-data-page="this.state.page.number">
                     <t t-foreach="this.state.page.items" t-as="item" t-key="item_index">
                         <rect t-if="item.type === 'rect'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height" t-att-fill="item.color"/>
+                        <image t-elif="item.type === 'image'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height"
+                               preserveAspectRatio="none" t-att-href="this.state.page.images[item.image]"/>
                         <text t-else="" t-att-x="item.x" t-att-y="item.y" t-att-fill="item.color" t-att-font-size="item.font_size"
                               t-att-font-weight="item.bold ? 700 : 400" t-att-font-style="item.italic ? 'italic' : 'normal'" t-out="item.text"/>
                     </t>

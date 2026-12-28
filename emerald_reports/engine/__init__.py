@@ -4,6 +4,7 @@
 from .datasource import DataSource, check_definition_fields
 from .definition import (
     DEFINITION_VERSION,
+    attachment_ids,
     default_definition,
     normalize_definition,
     upgrade_definition,

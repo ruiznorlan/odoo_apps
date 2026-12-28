@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="emerald_reports.FieldExplorer">
         <aside class="o_emerald_reports_explorer d-flex flex-column border-end bg-view" aria-label="Field explorer">
-            <div class="d-flex gap-2 p-2 border-bottom">
+            <div class="o_emerald_reports_objects p-2 border-bottom">
                 <t t-foreach="this.objects" t-as="item" t-key="item.kind">
                     <div class="o_emerald_reports_item btn btn-secondary btn-sm flex-fill" role="button" tabindex="0"
                          title="Drag to a section, or double-click to add to the details"

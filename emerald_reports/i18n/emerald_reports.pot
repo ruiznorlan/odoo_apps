@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 04:41+0000\n"
-"PO-Revision-Date: 2026-12-28 04:41+0000\n"
+"POT-Creation-Date: 2026-12-28 05:02+0000\n"
+"PO-Revision-Date: 2026-12-28 05:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -80,6 +80,42 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Align the bottoms"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Align the centers"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Align the left sides"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Align the middles"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Align the right sides"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Align the tops"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Alignment"
 msgstr ""
@@ -98,6 +134,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Automatic"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Average"
 msgstr ""
@@ -105,6 +147,7 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Background"
 msgstr ""
 
@@ -122,8 +165,33 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Border (pt)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Border color"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "Bottom"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Box"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Choose a PNG, JPEG, GIF or WebP image."
 msgstr ""
 
 #. module: emerald_reports
@@ -155,6 +223,24 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Company logo"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Copy (Ctrl+C)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Copy the style to the next object clicked"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Count"
 msgstr ""
 
@@ -179,6 +265,12 @@ msgid "Created on"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Currency symbol"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__model_id
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_search
 msgid "Data Model"
@@ -186,8 +278,20 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Date format"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Day"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Decimals"
 msgstr ""
 
 #. module: emerald_reports
@@ -220,6 +324,12 @@ msgid "Design banded reports by dragging fields, preview them and get the PDF"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Design tools"
+msgstr ""
+
+#. module: emerald_reports
 #: model:res.groups,name:emerald_reports.emerald_reports_group_designer
 msgid "Designer"
 msgstr ""
@@ -239,6 +349,18 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__display_name
 msgid "Display Name"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Distribute horizontally"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Distribute vertically"
 msgstr ""
 
 #. module: emerald_reports
@@ -368,8 +490,39 @@ msgid "Hide if blank"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Hide zeros"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__id
 msgid "ID"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Image"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__show_in_print_menu
+msgid "In the Print Menu"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Insert a special field"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Insert field"
 msgstr ""
 
 #. module: emerald_reports
@@ -478,8 +631,26 @@ msgid "Move out of the previous group"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Move the title and the summaries of a column with its field"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__name
 msgid "Name"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Negatives"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Negatives in red"
 msgstr ""
 
 #. module: emerald_reports
@@ -517,6 +688,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/grouping.py:0
 msgid "None"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Of the language"
 msgstr ""
 
 #. module: emerald_reports
@@ -588,6 +765,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Paste (Ctrl+V)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Portrait"
 msgstr ""
@@ -596,6 +779,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
 msgid "Preview"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__print_action_id
+msgid "Print Action"
 msgstr ""
 
 #. module: emerald_reports
@@ -608,6 +796,11 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Print Time"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__show_in_print_menu
+msgid "Print the selected records from the Print menu of the data model."
 msgstr ""
 
 #. module: emerald_reports
@@ -626,6 +819,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Record Number"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Redo (Ctrl+Y)"
 msgstr ""
 
 #. module: emerald_reports
@@ -695,6 +894,18 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Same height"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.js:0
+msgid "Same width"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
 msgid "Save"
 msgstr ""
@@ -730,6 +941,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Show the time"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "Sort by a field"
 msgstr ""
@@ -738,6 +955,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "Special fields"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Special..."
 msgstr ""
 
 #. module: emerald_reports
@@ -819,6 +1042,12 @@ msgid "The group name can only be placed in the sections of a group."
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "The image does not belong to a report. Upload it again."
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-javascript
 #. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
@@ -854,6 +1083,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "There is no special field called “%s”."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid ""
 "This report has more than %s records, the limit set by the administrator."
@@ -863,6 +1098,24 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
 msgid "This report was saved with an unsupported format version."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "Thousands separator"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "To back"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "To front"
 msgstr ""
 
 #. module: emerald_reports
@@ -893,6 +1146,24 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "Underline"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Undo (Ctrl+Z)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Upload image"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_design.js:0
+msgid "Uploaded file"
 msgstr ""
 
 #. module: emerald_reports
@@ -955,6 +1226,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
 #: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
 msgid "Zoom"
 msgstr ""
@@ -973,4 +1245,10 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
 msgid "records"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "selected objects"
 msgstr ""

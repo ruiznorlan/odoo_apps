@@ -56,8 +56,22 @@ export const INTERVALS = {
 
 export const MAX_GROUPS = 5;
 
+/** Must match DATE_FORMATS in engine/formats.py. Shown with an example, see the property panel. */
+export const DATE_FORMATS = ["short", "medium", "long", "full", "month_year", "year", "iso"];
+
+export const IMAGE_SOURCES = {
+    file: _t("Uploaded file"),
+    company_logo: _t("Company logo"),
+};
+
+/** The braces of a text enclose a field. */
+export function escapeText(text) {
+    return text.replaceAll("{", "{{").replaceAll("}", "}}");
+}
+
 /** Field types that can be printed, with the initial width of their column */
 export const FIELD_WIDTHS = {
+    binary: 60,
     boolean: 40,
     char: 130,
     date: 65,
@@ -90,6 +104,8 @@ const MAX_HISTORY = 100;
 
 const DEFAULT_FONT_SIZE = 10;
 const DEFAULT_HEIGHT = 13;
+const IMAGE_SIZE = 56.69; // 2 cm
+const BOX_WIDTH = 141.73;
 const GAP = 6;
 
 const DEFAULT_STYLE = {
@@ -99,6 +115,9 @@ const DEFAULT_STYLE = {
     underline: false,
     color: "#000000",
     align: "left",
+    background: null,
+    border_width: 0,
+    border_color: "#000000",
 };
 
 /** Report being designed: its definition, the selection and the operations on them. */
@@ -302,12 +321,15 @@ export class ReportDesign {
     /** Add an object to the selection, or take it out. */
     toggleSelection(sectionKey, elementId) {
         const ids = this.selection()?.elementIds || [];
-        this.select(
-            sectionKey,
-            ...(ids.includes(elementId)
-                ? ids.filter((id) => id !== elementId)
-                : [...ids, elementId])
-        );
+        if (!ids.includes(elementId)) {
+            this.select(sectionKey, ...ids, elementId);
+            return;
+        }
+        const others = ids.filter((id) => id !== elementId);
+        if (others.length) {
+            sectionKey = getSectionKey(this.find(others.at(-1)).section);
+        }
+        this.select(sectionKey, ...others);
     }
 
     selectAll() {
@@ -328,8 +350,13 @@ export class ReportDesign {
             position = { x: ends.length ? Math.max(...ends) + GAP : 0, y: 0 };
         }
         this.placeElement(element, section, position);
-        section.elements.push(element);
-        if (item.kind === "field" && sectionKey === "detail") {
+        if (element.type === "box") {
+            // Behind what it will contain
+            section.elements.unshift(element);
+        } else {
+            section.elements.push(element);
+        }
+        if (element.type === "field" && sectionKey === "detail") {
             this.addColumnTitle(element, item.label);
         }
         this.select(sectionKey, element.id);
@@ -345,12 +372,19 @@ export class ReportDesign {
             height: DEFAULT_HEIGHT,
             style: { ...DEFAULT_STYLE },
         };
-        if (kind === "field") {
+        if (kind === "field" && fieldType === "binary") {
+            Object.assign(element, { type: "image", source: "field", field: name });
+            Object.assign(element, { width: IMAGE_SIZE, height: IMAGE_SIZE });
+        } else if (kind === "field") {
             element.field = name;
+            element.format = {};
             element.width = FIELD_WIDTHS[fieldType];
             element.style.align = NUMERIC_TYPES.includes(fieldType) ? "right" : "left";
         } else if (kind === "special") {
             element.special = name;
+            if (name === "print_date") {
+                element.format = {};
+            }
             element.width = SPECIAL_FIELDS[name].width;
             element.style.align = SPECIAL_FIELDS[name].align || "left";
         } else if (kind === "text") {
@@ -358,6 +392,12 @@ export class ReportDesign {
         } else if (kind === "line") {
             element.width = this.contentWidth();
             element.height = 0.75;
+        } else if (kind === "box") {
+            Object.assign(element, { width: BOX_WIDTH, height: IMAGE_SIZE });
+            element.style.border_width = 0.75;
+        } else if (kind === "image") {
+            element.source = "company_logo";
+            Object.assign(element, { width: 2 * IMAGE_SIZE, height: IMAGE_SIZE });
         }
         return element;
     }
@@ -370,7 +410,8 @@ export class ReportDesign {
             id: this.generateId(),
             type: "text",
             field: undefined,
-            text: label,
+            format: undefined,
+            text: escapeText(label),
             y: Math.max(0, roundPoints(pageHeader.height - element.height)),
             style: { ...element.style, bold: true },
         });
@@ -429,15 +470,23 @@ export class ReportDesign {
         return shift;
     }
 
-    /** Return the titles and summaries aligned with the given fields of the details. */
-    getColumns(elements) {
+    /**
+     * Return the titles and summaries aligned with the given fields of the details, unless
+     * they are also aligned with another field that stays in its place.
+     *
+     * @param {Object[]} elements
+     * @param {Object[]} [moved] every object that is going to move
+     */
+    getColumns(elements, moved = elements) {
         if (!this.movesColumns()) {
             return [];
         }
         const detail = this.getSection("detail");
-        const fields = elements.filter(
-            (element) => element.type === "field" && detail.elements.includes(element)
-        );
+        const detailFields = detail.elements.filter(({ type }) => type === "field");
+        const fields = detailFields.filter((element) => elements.includes(element));
+        const otherFields = detailFields.filter((element) => !moved.includes(element));
+        const isAligned = (candidate) => (field) =>
+            candidate.x === field.x && candidate.width === field.width;
         return this.state.definition.sections
             .filter(({ type }) => COLUMN_SECTIONS.includes(type))
             .flatMap((section) => section.elements)
@@ -445,7 +494,8 @@ export class ReportDesign {
                 (candidate) =>
                     ["text", "summary"].includes(candidate.type) &&
                     !elements.includes(candidate) &&
-                    fields.some(({ x, width }) => candidate.x === x && candidate.width === width)
+                    fields.some(isAligned(candidate)) &&
+                    !otherFields.some(isAligned(candidate))
             );
     }
 
@@ -499,8 +549,12 @@ export class ReportDesign {
     }
 
     /** Move an object to a position, with its column. */
-    setPosition(element, section, { x = element.x, y = element.y }) {
-        const columns = this.getColumns([element]);
+    setPosition(
+        element,
+        section,
+        { x = element.x, y = element.y },
+        columns = this.getColumns([element])
+    ) {
         element.x = roundPoints(clamp(x, 0, this.contentWidth() - element.width));
         element.y = roundPoints(clamp(y, 0, MAX_LENGTH - element.height));
         for (const column of columns) {
@@ -553,26 +607,39 @@ export class ReportDesign {
         const elements = this.selectedElements();
         const reference = elements.at(-1);
         const { section: referenceSection } = this.find(reference.id);
+        // Before moving any of them, as they could match the columns of the others
+        const columns = new Map(elements.map((element) => [element, this.getColumns([element], elements)]));
         for (const element of elements.slice(0, -1)) {
             const { section } = this.find(element.id);
             const isSameSection = section === referenceSection;
             switch (mode) {
                 case "left":
-                    this.setPosition(element, section, { x: reference.x });
+                    this.setPosition(element, section, { x: reference.x }, columns.get(element));
                     break;
                 case "center":
-                    this.setPosition(element, section, {
-                        x: reference.x + (reference.width - element.width) / 2,
-                    });
+                    this.setPosition(
+                        element,
+                        section,
+                        { x: reference.x + (reference.width - element.width) / 2 },
+                        columns.get(element)
+                    );
                     break;
                 case "right":
-                    this.setPosition(element, section, {
-                        x: reference.x + reference.width - element.width,
-                    });
+                    this.setPosition(
+                        element,
+                        section,
+                        { x: reference.x + reference.width - element.width },
+                        columns.get(element)
+                    );
                     break;
                 case "width":
                 case "height":
-                    this.resizeElement(element, section, { [mode]: reference[mode] });
+                    this.resizeElement(
+                        element,
+                        section,
+                        { [mode]: reference[mode] },
+                        columns.get(element)
+                    );
                     break;
                 default:
                     if (isSameSection) {
@@ -603,10 +670,23 @@ export class ReportDesign {
         const end = elements.at(-1)[axis] + elements.at(-1)[size];
         const used = elements.reduce((total, element) => total + element[size], 0);
         const gap = (end - start - used) / (elements.length - 1);
+        const columns = elements.map((element) => this.getColumns([element], elements));
         let position = start;
-        for (const element of elements) {
-            this.setPosition(element, section, { [axis]: position });
+        for (const [index, element] of elements.entries()) {
+            this.setPosition(element, section, { [axis]: position }, columns[index]);
             position += element[size] + gap;
+        }
+    }
+
+    /** Move the selection in front of the other objects of its section, or behind them. */
+    reorder(toFront) {
+        const elements = this.selectedElements();
+        for (const section of this.state.definition.sections) {
+            const moved = section.elements.filter((element) => elements.includes(element));
+            if (moved.length) {
+                const others = section.elements.filter((element) => !elements.includes(element));
+                section.elements = toFront ? [...others, ...moved] : [...moved, ...others];
+            }
         }
     }
 
@@ -657,6 +737,9 @@ export class ReportDesign {
         if (element.special === "group_name" && !section.group) {
             element.special = "report_name";
         }
+        if (element.type === "text" && !section.group) {
+            element.text = element.text.replaceAll("{:group_name}", "{:report_name}");
+        }
         if (["page_header", "page_footer"].includes(section.type)) {
             delete element.can_grow;
         }
@@ -668,6 +751,7 @@ export class ReportDesign {
 
     /** Print a summary of the field instead of its value, or its value without `operation`. */
     setOperation(element, operation) {
+        const kind = this.getFormatKind(element);
         if (operation) {
             element.type = "summary";
             element.operation = operation;
@@ -675,6 +759,24 @@ export class ReportDesign {
             element.type = "field";
             delete element.operation;
         }
+        if (this.getFormatKind(element) !== kind) {
+            element.format = {};
+        }
+    }
+
+    /** Return "number", "date", "datetime" or null. */
+    getFormatKind({ type, field, special, operation }) {
+        if (special) {
+            return special === "print_date" ? "date" : null;
+        }
+        if (!["field", "summary"].includes(type)) {
+            return null;
+        }
+        const fieldType = this.fieldTypes[field];
+        if (operation === "count" || NUMERIC_TYPES.includes(fieldType)) {
+            return "number";
+        }
+        return DATE_TYPES.includes(fieldType) ? fieldType : null;
     }
 
     /** Copy a field of the details, as a summary, below its column in every footer. */

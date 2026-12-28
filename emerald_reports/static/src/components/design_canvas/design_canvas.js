@@ -2,6 +2,7 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, t, useProps } from "@odoo/owl";
+import { user } from "@web/core/user";
 import { getSectionKey, OPERATIONS, SPECIAL_FIELDS } from "../../core/report_design";
 import { POINTS_PER_CM } from "../../core/units";
 
@@ -38,6 +39,10 @@ export class DesignCanvas extends Component {
                 const label = this.design.fieldLabels[element.field] || element.field;
                 return `${OPERATIONS[element.operation]}: ${label}`;
             }
+            case "image":
+                return element.source === "field"
+                    ? this.design.fieldLabels[element.field] || element.field
+                    : "";
             case "special":
                 return SPECIAL_FIELDS[element.special].label;
         }
@@ -52,6 +57,14 @@ export class DesignCanvas extends Component {
     getSectionStyle({ height, background }) {
         const color = background ? `background-color: ${background};` : "";
         return `width: ${this.toCss(this.design.contentWidth())}; height: ${this.toCss(height)}; ${color}`;
+    }
+
+    /** Return the address of the images that are the same in all of the records. */
+    getImageUrl({ source, attachment_id: attachmentId }) {
+        if (source === "company_logo") {
+            return `/web/image/res.company/${user.activeCompany.id}/logo`;
+        }
+        return source === "file" && attachmentId ? `/web/image/${attachmentId}` : null;
     }
 
     getElementStyle({ type, x, y, width, height, style }) {
@@ -72,6 +85,12 @@ export class DesignCanvas extends Component {
             `text-decoration: ${style.underline ? "underline" : "none"};`,
             `text-align: ${style.align};`,
             `color: ${style.color};`,
+            style.background ? `background-color: ${style.background};` : "",
+            style.border_width
+                ? `border: ${this.toCss(style.border_width)} solid ${style.border_color};`
+                : "",
+            // As get_padding in engine/text_layout.py
+            style.border_width || style.background ? `padding: 0 ${this.toCss(2)};` : "",
         ].join(" ");
     }
 

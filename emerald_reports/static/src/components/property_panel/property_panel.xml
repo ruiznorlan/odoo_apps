@@ -8,7 +8,7 @@
             <t t-if="element" t-call="emerald_reports.PropertyPanel.Element"/>
             <t t-elif="elements.length">
                 <h3 class="h5 mb-3"><t t-out="elements.length"/> selected objects</h3>
-                <t t-call="emerald_reports.PropertyPanel.Style" element="elements.at(-1)" hasText="elements.some((element) => element.type !== 'line')"/>
+                <t t-call="emerald_reports.PropertyPanel.Style" element="elements.at(-1)" hasText="true" hasAlignment="true" hasColor="true" hasBorder="true"/>
             </t>
             <t t-elif="section">
                 <h3 class="h5" t-out="this.design.getSectionLabel(section)"/>
@@ -39,10 +39,31 @@
 
     <t t-name="emerald_reports.PropertyPanel.Element">
         <h3 class="h5 text-truncate" t-out="this.getElementTitle(element)" t-att-title="element.field"/>
-        <label t-if="element.type === 'text'" class="d-block small text-muted mb-3">Text
-            <textarea class="form-control form-control-sm" name="text" rows="3" maxlength="5000" t-att-value="element.text"
-                      t-on-input="(ev) => element.text = ev.target.value"/>
-        </label>
+        <div t-if="element.type === 'text'" class="o_emerald_reports_text mb-3">
+            <label class="d-block small text-muted">Text
+                <textarea class="form-control form-control-sm" name="text" rows="3" maxlength="5000" t-att-value="element.text"
+                          t-on-input="(ev) => element.text = ev.target.value"/>
+            </label>
+            <div class="d-flex gap-2 mt-1">
+                <button class="o_emerald_reports_insert_field btn btn-sm btn-secondary flex-fill" t-on-click="(ev) => this.onClickInsertField(ev, element)">Insert field</button>
+                <select class="form-select form-select-sm w-50" name="insert_special" aria-label="Insert a special field" t-on-change="(ev) => this.onInsertSpecial(ev, element)">
+                    <option value="">Special...</option>
+                    <option t-foreach="this.getSpecialFields(section)" t-as="special" t-key="special[0]" t-att-value="special[0]" t-out="special[1].label"/>
+                </select>
+            </div>
+        </div>
+        <div t-if="element.type === 'image' and element.source !== 'field'" class="mb-3">
+            <label class="d-block small text-muted mb-2">Image
+                <select class="form-select form-select-sm" name="source" t-on-change="(ev) => this.onSourceChange(ev, element)">
+                    <option t-foreach="Object.entries(this.imageSources)" t-as="source" t-key="source[0]" t-att-value="source[0]"
+                            t-att-selected="element.source === source[0]" t-out="source[1]"/>
+                </select>
+            </label>
+            <FileInput t-if="element.source === 'file'" t-key="element.id" resModel="'emerald.report'" resId="this.props.reportId"
+                       acceptedFileExtensions="'image/png,image/jpeg,image/gif,image/webp'" onUpload="(files) => this.onUploadImage(files, element)">
+                <span class="btn btn-sm btn-secondary w-100"><i class="oi me-1" data-icon="upload" role="img" aria-hidden="true"/>Upload image</span>
+            </FileInput>
+        </div>
         <label t-if="['field', 'summary'].includes(element.type) and this.design.canSummarize(section)" class="d-block small text-muted mb-3">Show
             <select class="form-select form-select-sm" name="operation" t-on-change="(ev) => this.design.setOperation(element, ev.target.value)">
                 <option value="" t-att-selected="element.type === 'field'">Value</option>
@@ -78,7 +99,9 @@
                        t-on-change="(ev) => this.onSizeChange(ev, element, section, 'height')"/>
             </label>
         </div>
-        <t t-call="emerald_reports.PropertyPanel.Style" element="element" hasText="element.type !== 'line'"/>
+        <t t-call="emerald_reports.PropertyPanel.Format" element="element" kind="this.design.getFormatKind(element)"/>
+        <t t-call="emerald_reports.PropertyPanel.Style" element="element" hasText="!['line', 'box', 'image'].includes(element.type)"
+           hasAlignment="!['line', 'box'].includes(element.type)" hasColor="!['box', 'image'].includes(element.type)" hasBorder="element.type !== 'line'"/>
     </t>
 
     <t t-name="emerald_reports.PropertyPanel.Style">
@@ -87,8 +110,9 @@
                 <input type="number" class="form-control form-control-sm" name="font_size" step="1" min="4" max="96"
                        t-att-value="element.style.font_size" t-on-change="(ev) => this.onFontSizeChange(ev, element.style)"/>
             </label>
-            <div class="d-flex gap-2 mb-3">
-                <div class="btn-group btn-group-sm" role="group" aria-label="Font style">
+        </t>
+        <div t-if="hasAlignment" class="d-flex gap-2 mb-3">
+                <div t-if="hasText" class="btn-group btn-group-sm" role="group" aria-label="Font style">
                     <button t-foreach="this.fontStyles" t-as="fontStyle" t-key="fontStyle[0]" class="btn btn-secondary" t-att-name="fontStyle[0]"
                             t-att-class="{ active: element.style[fontStyle[0]] }" t-att-title="fontStyle[1]"
                             t-att-aria-pressed="element.style[fontStyle[0]] ? 'true' : 'false'"
@@ -105,15 +129,74 @@
                         <span t-attf-class="o_emerald_reports_align o_emerald_reports_align_{{ alignment[0] }}"/>
                     </button>
                 </div>
-            </div>
-        </t>
-        <label class="d-block small text-muted mb-3">Color
+        </div>
+        <label t-if="hasColor" class="d-block small text-muted mb-3">Color
             <input type="color" class="form-control form-control-sm form-control-color" name="color" t-att-value="element.style.color.toLowerCase()"
                    t-on-input="(ev) => this.design.setStyle({ color: ev.target.value })"/>
         </label>
+        <t t-if="hasBorder">
+            <div class="small text-muted">Background</div>
+            <div class="d-flex gap-2 mb-3">
+                <input type="color" class="form-control form-control-sm form-control-color" name="element_background" t-att-aria-label="this.backgroundLabel"
+                       t-att-value="(element.style.background or '#FFFFFF').toLowerCase()" t-on-input="(ev) => this.design.setStyle({ background: ev.target.value })"/>
+                <button t-if="element.style.background" class="btn btn-sm btn-secondary" t-on-click="() => this.design.setStyle({ background: null })">No color</button>
+            </div>
+            <div class="o_emerald_reports_grid mb-3">
+                <label class="small text-muted">Border (pt)
+                    <input type="number" class="form-control form-control-sm" name="border_width" step="0.25" min="0" max="10" t-att-value="element.style.border_width"
+                           t-on-change="(ev) => this.onBorderWidthChange(ev, element.style)"/>
+                </label>
+                <label class="small text-muted">Border color
+                    <input type="color" class="form-control form-control-sm form-control-color" name="border_color" t-att-value="(element.style.border_color or '#000000').toLowerCase()"
+                           t-on-input="(ev) => this.design.setStyle({ border_color: ev.target.value })"/>
+                </label>
+            </div>
+        </t>
+        <div class="d-flex gap-2 mb-3">
+            <button class="btn btn-sm btn-secondary flex-fill" name="to_front" t-on-click="() => this.design.reorder(true)">To front</button>
+            <button class="btn btn-sm btn-secondary flex-fill" name="to_back" t-on-click="() => this.design.reorder(false)">To back</button>
+        </div>
         <button class="o_emerald_reports_remove btn btn-sm btn-outline-danger w-100" t-on-click="() => this.design.removeSelectedElements()">
             <i class="oi me-1" data-icon="delete" role="img" aria-hidden="true"/>Remove
         </button>
+    </t>
+
+    <t t-name="emerald_reports.PropertyPanel.Format">
+        <t t-set="format" t-value="element.format or {}"/>
+        <div t-if="kind === 'number'" class="mb-3">
+            <div class="o_emerald_reports_grid mb-2">
+                <label class="small text-muted">Decimals
+                    <select class="form-select form-select-sm" name="decimals"
+                            t-on-change="(ev) => this.setFormat(element, 'decimals', ev.target.value === '' ? null : +ev.target.value, null)">
+                        <option value="" t-att-selected="format.decimals === undefined">Automatic</option>
+                        <option t-foreach="[0, 1, 2, 3, 4, 5, 6]" t-as="decimals" t-key="decimals" t-att-value="decimals" t-att-selected="format.decimals === decimals" t-out="decimals"/>
+                    </select>
+                </label>
+                <label class="small text-muted">Negatives
+                    <select class="form-select form-select-sm" name="negative" t-on-change="(ev) => this.setFormat(element, 'negative', ev.target.value, 'minus')">
+                        <option value="minus" t-att-selected="!format.negative">-5</option>
+                        <option value="parentheses" t-att-selected="format.negative === 'parentheses'">(5)</option>
+                    </select>
+                </label>
+            </div>
+            <label t-foreach="this.numberOptions" t-as="option" t-key="option[0]" class="d-flex align-items-center gap-2 small">
+                <input type="checkbox" class="form-check-input m-0" t-att-name="option[0]" t-att-checked="option[0] in format ? format[option[0]] : option[2]"
+                       t-on-change="(ev) => this.setFormat(element, option[0], ev.target.checked, option[2])"/><t t-out="option[1]"/>
+            </label>
+        </div>
+        <div t-elif="kind" class="mb-3">
+            <label class="d-block small text-muted">Date format
+                <select class="form-select form-select-sm" name="date_format" t-on-change="(ev) => this.setFormat(element, 'date', ev.target.value or null, null)">
+                    <option value="" t-att-selected="!format.date">Of the language</option>
+                    <option t-foreach="this.getDateFormats()" t-as="dateFormat" t-key="dateFormat[0]" t-att-value="dateFormat[0]"
+                            t-att-selected="format.date === dateFormat[0]" t-out="dateFormat[1]"/>
+                </select>
+            </label>
+            <label t-if="kind === 'datetime'" class="d-flex align-items-center gap-2 small mt-2">
+                <input type="checkbox" class="form-check-input m-0" name="time" t-att-checked="format.time !== false"
+                       t-on-change="(ev) => this.setFormat(element, 'time', ev.target.checked, true)"/>Show the time
+            </label>
+        </div>
     </t>
 
     <t t-name="emerald_reports.PropertyPanel.Page">

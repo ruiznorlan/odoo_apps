@@ -5,6 +5,7 @@
 
 import io
 
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 from .fonts import font_name
@@ -19,7 +20,17 @@ def render_pdf(run):
     canvas.setCreator("Emerald Reports")
     for items in run.iter_pages():
         color = None
+        readers = {}
         for item in items:
+            if item['type'] == 'image':
+                image = run.images[item['image']]
+                if image.key not in readers:
+                    readers[image.key] = ImageReader(io.BytesIO(image.content))
+                canvas.drawImage(
+                    readers[image.key], item['x'], run.page_height - item['y'] - item['height'],
+                    item['width'], item['height'], mask='auto',
+                )
+                continue
             if item['color'] != color:
                 color = item['color']
                 canvas.setFillColor(color)

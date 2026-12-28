@@ -34,6 +34,7 @@
                             <field name="model_id" readonly="id" options="{'no_create': True, 'no_open': True}"
                                    placeholder="e.g. Sales Order"/>
                             <field name="model" groups="base.group_no_one"/>
+                            <field name="show_in_print_menu"/>
                         </group>
                         <group groups="base.group_multi_company">
                             <field name="company_id" placeholder="Shared among all companies"/>

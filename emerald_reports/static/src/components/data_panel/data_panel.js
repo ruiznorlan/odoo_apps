@@ -49,11 +49,11 @@ export class DataPanel extends Component {
     }
 
     isPrintable(fieldDef) {
-        return fieldDef.type in FIELD_WIDTHS;
+        return fieldDef.type in FIELD_WIDTHS && fieldDef.type !== "binary";
     }
 
     isSortable(fieldDef) {
-        return fieldDef.type in FIELD_WIDTHS && fieldDef.store;
+        return this.isPrintable(fieldDef) && fieldDef.store;
     }
 
     // -------------------------------------------------------------------------
@@ -93,7 +93,7 @@ export class DataPanel extends Component {
 
     onClickAddGroup(ev) {
         this.chooseField(ev.currentTarget, (path) => this.addGroup(path), {
-            filter: this.isPrintable,
+            filter: (fieldDef) => this.isPrintable(fieldDef),
         });
     }
 
@@ -111,7 +111,7 @@ export class DataPanel extends Component {
 
     onClickAddOrder(ev) {
         this.chooseField(ev.currentTarget, (field) => this.addOrder(field), {
-            filter: this.isSortable,
+            filter: (fieldDef) => this.isSortable(fieldDef),
             followRelation: false,
         });
     }
