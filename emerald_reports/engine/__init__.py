@@ -11,6 +11,7 @@ from .definition import (
     default_definition,
     normalize_definition,
     subreport_elements,
+    translate_definition,
     upgrade_definition,
 )
 from .docx import render_docx

@@ -436,7 +436,8 @@ export class ReportDesign {
 
     /** Whether something else uses a name. The fields that a parameter filters do not count. */
     isNameUsed(prefix, name) {
-        const definition = JSON.parse(this.serialize());
+        // The translations only have what their texts use
+        const definition = { ...JSON.parse(this.serialize()), translations: {} };
         const key = NAMED_ITEMS[prefix];
         definition[key] = definition[key].filter((item) => item.name !== name);
         return (

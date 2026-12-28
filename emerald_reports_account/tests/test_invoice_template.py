@@ -158,6 +158,20 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
             )
         render.assert_not_called()
 
+    def test_translation_for_the_customer(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        definition = copy.deepcopy(self.report.definition)
+        definition['sections'][2]['elements'].append({
+            'id': 'label', 'type': 'text', 'text': "Invoice", 'x': 200, 'y': 0, 'width': 100, 'height': 12, 'style': {},
+        })
+        self.report.definition = {**definition, 'translations': {'fr_FR': {"Invoice": "Facture"}}}
+        invoice = self.invoices[0]
+        for lang, text in (('fr_FR', "Facture"), ('en_US', "Invoice")):
+            invoice.partner_id.lang = lang
+            content, _type = self.env['ir.actions.report']._render_qweb_pdf(self.report.invoice_action_id.report_name, invoice.ids)
+            page = PdfFileReader(io.BytesIO(content)).pages[0]
+            self.assertIn(text, page.extract_text())
+
     def test_portal(self):
         invoice = self.invoices[0]
         self.company_data['default_journal_sale'].invoice_template_pdf_report_id = self.report.invoice_action_id

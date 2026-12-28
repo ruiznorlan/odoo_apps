@@ -251,6 +251,13 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
         texts = self.texts(report.get_page())
         self.assertCountEqual([text for text in texts if text.startswith("Total") or text == "8"], ["Total City 1", "Total City 7", "Total", "8"])
 
+    def test_translations_tour(self):
+        self.env['res.lang']._activate_lang('fr_FR')
+        # The second one has nothing to translate
+        report = self.create_report(detail=(20, [self.element('a', text="Name: {name}"), self.element('b', text="{city} 1")]))
+        self.open_designer(report, 'emerald_reports_translations')
+        self.assertEqual(report.definition['translations'], {'fr_FR': {"Name: {name}": "Nom : {name}"}})
+
     def test_labels_tour(self):
         report = self.create_report()
         self.open_designer(report, 'emerald_reports_labels')

@@ -22,7 +22,7 @@
                 <t t-if="this.state.tab === 'design'">
                     <FieldExplorer design="this.design" reportId="this.reportId" resModel="this.report.model or ''" columns="this.columns" onAdd="(item) => this.addItem(item)"/>
                     <div class="d-flex flex-column flex-grow-1 overflow-hidden">
-                        <DesignToolbar design="this.design" onOpenAssistant="() => this.openAssistant()"/>
+                        <DesignToolbar design="this.design" onOpenAssistant="() => this.openAssistant()" onTranslate="() => this.openTranslations()"/>
                         <div t-if="this.isEmpty" class="o_emerald_reports_welcome d-flex align-items-center gap-3 px-3 py-2 border-bottom">
                             <span class="flex-grow-1">Drag the fields to the sections, or answer a few questions to have a first design.</span>
                             <button class="btn btn-sm btn-primary text-nowrap" t-on-click="() => this.openAssistant()">Start with the assistant</button>

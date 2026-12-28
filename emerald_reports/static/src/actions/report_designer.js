@@ -15,6 +15,7 @@ import { DesignToolbar } from "../components/design_toolbar/design_toolbar";
 import { FieldExplorer } from "../components/field_explorer/field_explorer";
 import { PropertyPanel } from "../components/property_panel/property_panel";
 import { ReportPreview } from "../components/report_preview/report_preview";
+import { TranslationDialog } from "../components/translation_dialog/translation_dialog";
 import { useResizeHandle } from "../core/draggable";
 import { isEmptyDesign } from "../core/report_assistant";
 import { getOtherFields, isField, ReportDesign } from "../core/report_design";
@@ -147,6 +148,10 @@ export class ReportDesigner extends Component {
 
     openAssistant() {
         this.dialog.add(AssistantDialog, { design: this.design, resModel: this.report.model || "", columns: this.columns });
+    }
+
+    openTranslations() {
+        this.dialog.add(TranslationDialog, { design: this.design });
     }
 
     // -------------------------------------------------------------------------

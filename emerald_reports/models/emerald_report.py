@@ -7,6 +7,7 @@ from functools import partial
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command, Domain
+from odoo.tools.misc import get_lang
 
 from odoo.addons.emerald_reports.engine import (
     ELEMENT_CONDITIONS,
@@ -37,6 +38,7 @@ from odoo.addons.emerald_reports.engine import (
     render_xlsx_data,
     resolve_path,
     subreport_elements,
+    translate_definition,
 )
 
 DEFAULT_MAX_RECORDS = 50000
@@ -368,10 +370,11 @@ class EmeraldReport(models.Model):
         }
 
     def _read_definition(self, definition=None):
-        """ Return the stored definition or, for those who could save it, the given one. """
+        """ Return the stored definition or, for those who could save it, the given one, in the language of the user. """
         self.ensure_one()
         self.check_access('read' if definition is None else 'write')
-        return normalize_definition(self.env, self.sudo().definition if definition is None else definition)
+        definition = normalize_definition(self.env, self.sudo().definition if definition is None else definition)
+        return translate_definition(definition, get_lang(self.env).code)
 
     @api.readonly
     def get_parameters(self, values=None, definition=None):
@@ -553,6 +556,7 @@ class EmeraldReport(models.Model):
         max_records = self.env['ir.config_parameter'].sudo().get_int(
             'emerald_reports.max_records', DEFAULT_MAX_RECORDS,
         )
+        definition = translate_definition(definition, get_lang(self.env).code)
         parameters = ParameterSet(self.env, definition, parameters)
         source = self._make_sql_source(max_records, record_ids, parameters) if report_sudo.source_type == 'sql' else None
         return ReportRun(

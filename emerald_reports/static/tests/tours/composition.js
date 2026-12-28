@@ -34,6 +34,23 @@ registry.category("web_tour.tours").add("emerald_reports_assistant", {
     ],
 });
 
+registry.category("web_tour.tours").add("emerald_reports_translations", {
+    steps: () => [
+        { trigger: ".o_emerald_reports_toolbar [name=translate]", run: "click" },
+        { trigger: "[name=translation_lang]", run: "select fr_FR" },
+        { trigger: ".o_emerald_reports_translations textarea[lang=fr-FR]:first", run: "edit Nom : {email}" },
+        { trigger: ".o_emerald_reports_translation_save", run: "click" },
+        { trigger: ".modal [role=alert]:contains({email})" },
+        { trigger: ".o_emerald_reports_translations textarea:first", run: "edit Nom : {name}" },
+        { trigger: ".o_emerald_reports_translation_save", run: "click" },
+        { trigger: "body:not(:has(.modal))" },
+        { trigger: ".o_emerald_reports_save", run: "click" },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+        { trigger: ".o_emerald_reports_toolbar [name=translate]", run: "click" },
+        { trigger: ".o_emerald_reports_translations textarea:first:value(Nom : {name})" },
+    ],
+});
+
 registry.category("web_tour.tours").add("emerald_reports_labels", {
     steps: () => [
         { trigger: ".o_emerald_reports_toolbar [name=assistant]", run: "click" },

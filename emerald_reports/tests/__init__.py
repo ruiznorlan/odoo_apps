@@ -20,4 +20,5 @@ from . import (
     test_subreports,
     test_text_layout,
     test_transfer,
+    test_translations,
 )

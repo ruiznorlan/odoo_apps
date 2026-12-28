@@ -36,6 +36,7 @@
                     t-att-aria-pressed="this.design.movesColumns() ? 'true' : 'false'" t-on-click="() => this.design.movesColumns.set(!this.design.movesColumns())">
                 <t t-call="emerald_reports.DesignToolbar.Icon" rects="this.columnIcon"/></button>
             <button class="btn btn-sm btn-secondary text-nowrap" name="assistant" t-on-click="() => this.props.onOpenAssistant()">Assistant</button>
+            <button class="btn btn-sm btn-secondary text-nowrap" name="translate" t-on-click="() => this.props.onTranslate()">Translate</button>
             <select class="form-select form-select-sm w-auto" name="report_style" aria-label="Style of the report" t-on-change="this.onStyleChange">
                 <option value="" selected="selected">Style...</option>
                 <option t-foreach="this.styles" t-as="style" t-key="style[0]" t-att-value="style[0]" t-out="style[1].label"/>

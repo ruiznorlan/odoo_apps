@@ -10,6 +10,7 @@ section. The definition comes from the browser, so it is never trusted:
 
 import ast
 import contextlib
+import copy
 import re
 from datetime import date
 from functools import partial
@@ -70,6 +71,7 @@ MAX_TABLE_VALUES = 3
 MAX_LABEL_LENGTH = 200
 MAX_LINKS = 5
 MAX_ALERTS = 10
+MAX_LANGUAGES = 100
 MAX_COLUMNS = 10  # of the detail
 MIN_COLUMN_WIDTH = 20
 
@@ -98,6 +100,7 @@ NAME_RES = {
 }
 PREFIXES = tuple(NAME_RES)
 RECORD_TARGET = ':record_id'  # of the query of a subreport
+LANGUAGE_RE = re.compile(r'[a-z]{2,3}(_[A-Za-z0-9@]{1,20}){0,2}', re.ASCII)
 MODEL_NAME_RE = re.compile(r'[a-z0-9_]+(\.[a-z0-9_]+)*', re.ASCII)
 
 
@@ -303,6 +306,43 @@ def default_definition():
     }
 
 
+def iter_texts(definition):
+    """ Yield ``(container, key, max_length)`` of each text of a normalized definition that can be translated. """
+    for parameter in definition['parameters']:
+        yield parameter, 'label', MAX_PARAMETER_TEXT
+        for option in parameter['options']:
+            yield option, 'label', MAX_PARAMETER_TEXT
+    for alert in definition['alerts']:
+        yield alert, 'name', MAX_PARAMETER_TEXT
+        yield alert, 'message', MAX_PARAMETER_TEXT
+    for section in definition['sections']:
+        for element in section['elements']:
+            match element['type']:
+                case 'text' | 'subreport':
+                    yield element, 'text', MAX_TEXT_LENGTH
+                case 'chart':
+                    yield element, 'title', MAX_LABEL_LENGTH
+                case 'crosstab':
+                    for item in [*element['rows'], *element['values']]:
+                        yield item, 'label', MAX_LABEL_LENGTH
+
+
+def translate_definition(definition, lang):
+    """ Return a normalized definition with its texts in a language, if it has their translations.
+
+    Without the ones of the country of the language, those of another country are used.
+    """
+    translations = definition['translations']
+    if lang not in translations:
+        lang = next((code for code in translations if code.split('_')[0] == lang.split('_')[0]), None)
+    if not (texts := translations.get(lang)):
+        return definition
+    definition = copy.deepcopy(definition)
+    for item, key, _max_length in iter_texts(definition):
+        item[key] = texts.get(item[key], item[key])
+    return definition
+
+
 def normalize_definition(env, definition):
     """ Return a clean copy of ``definition``.
 
@@ -340,7 +380,7 @@ class _Normalizer:
             for section in sections if section['type'] == 'detail' for element in section['elements'] if isinstance(element, dict)
         ):
             raise ValidationError(self.env._("A detail with several columns cannot contain subreports."))
-        return {
+        result = {
             'version': DEFINITION_VERSION,
             'page': page,
             'parameters': parameters,
@@ -351,6 +391,32 @@ class _Normalizer:
             'alerts': self._alerts(definition.get('alerts', [])),
             'sections': [self._section(section) for section in sections],
         }
+        result['translations'] = self._translations(definition.get('translations', {}), result)
+        return result
+
+    def _translations(self, translations, definition):
+        """ Return ``{language: {text: translation}}``, only of the texts that the report has. """
+        if len(self._expect(translations, dict)) > MAX_LANGUAGES:
+            self._fail()
+        max_lengths = {}
+        for item, key, max_length in iter_texts(definition):
+            max_lengths[item[key]] = min(max_length, max_lengths.get(item[key], max_length))
+        result = {}
+        for lang, texts in sorted(translations.items()):
+            self._match(lang, LANGUAGE_RE)
+            clean = {}
+            for text, translation in self._expect(texts, dict).items():
+                if text not in max_lengths or not self._expect(translation, str).strip():
+                    continue
+                if len(translation) > max_lengths[text]:
+                    raise ValidationError(self.env._("The translation of “%s” is too long.", text))
+                # The ones of the original are already checked
+                if not set(parse_references(translation)) <= set(parse_references(text)):
+                    raise ValidationError(self.env._("The translation of “%s” uses a field that the original text does not have.", text))
+                clean[text] = translation
+            if clean:
+                result[lang] = clean
+        return result
 
     def _fail(self):
         raise ValidationError(self.env._("The report definition is not valid."))

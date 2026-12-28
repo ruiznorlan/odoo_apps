@@ -12,6 +12,7 @@ export class DesignToolbar extends Component {
     props = useProps({
         design: t.object(),
         onOpenAssistant: t.function(),
+        onTranslate: t.function(),
     });
 
     styles = Object.entries(REPORT_STYLES);

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.TranslationDialog">
+        <Dialog title.translate="Translate" size="'lg'">
+            <p class="text-muted small">The report is shown in the language of each person, and the invoices in the one of their customer. What has no translation is shown as it is.</p>
+            <label class="d-block small text-muted mb-3">Language
+                <select class="form-select" name="translation_lang" t-on-change="(ev) => this.state.lang = ev.target.value">
+                    <option t-foreach="this.languages" t-as="language" t-key="language[0]" t-att-value="language[0]" t-att-selected="language[0] === this.state.lang"
+                            t-out="language[1] + ' (' + this.getCount(language[0]) + '/' + this.texts.length + ')'"/>
+                </select>
+            </label>
+            <p t-if="!this.texts.length" class="text-muted">The report has no texts yet.</p>
+            <table t-else="" class="o_emerald_reports_translations table table-sm align-middle">
+                <thead><tr><th class="w-50" scope="col">Text of the report</th><th scope="col">Translation</th></tr></thead>
+                <tbody t-key="this.state.lang">
+                    <tr t-foreach="this.texts" t-as="text" t-key="text">
+                        <td class="text-break o_emerald_reports_original" t-out="text"/>
+                        <td><textarea class="form-control" t-att-rows="text.split('\n').length" t-att-lang="this.state.lang.replace('_', '-')" t-att-aria-label="text"
+                                      t-att-value="this.getTranslation(text)" t-on-input="(ev) => this.onInput(text, ev)"/></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div t-if="this.state.error" class="text-danger mt-2" role="alert" t-out="this.state.error"/>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_translation_save btn btn-primary" t-on-click="() => this.onClickSave()">Apply</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
