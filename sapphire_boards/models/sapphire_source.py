@@ -10,7 +10,7 @@ from markupsafe import Markup
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.orm.models import READ_GROUP_DISPLAY_FORMAT
-from odoo.tools import format_date
+from odoo.tools import babel_locale_parse, date_utils, format_date, get_lang
 
 from .sapphire_piece import (
     DATE_GRANULARITIES,
@@ -465,7 +465,7 @@ class SapphireSource(models.Model):
         value = row[name]
         if granularity:
             day = self._get_day(value)
-            return fields.Date.start_of(day, granularity).isoformat() if day else False
+            return self.env['sapphire.piece']._get_start_of(day, granularity).isoformat() if day else False
         return False if value in (None, '') else value
 
     def _split(self, rows, groupby):
@@ -476,6 +476,10 @@ class SapphireSource(models.Model):
 
     def _format_key(self, groupby, key):
         name, _separator, granularity = groupby.partition(':')
+        if granularity == 'week' and key:
+            # As Odoo does: the first week of the year is not the same in every language
+            year, week = date_utils.weeknumber(babel_locale_parse(get_lang(self.env).code), fields.Date.to_date(key))
+            return f'W{week} {year:04}'
         if granularity and key:
             return format_date(self.env, key, date_format=READ_GROUP_DISPLAY_FORMAT[granularity])
         if self._get_column(name).column_type == 'boolean':

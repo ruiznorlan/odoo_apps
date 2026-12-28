@@ -76,14 +76,18 @@ class SapphirePieceFilter(models.AbstractModel):
         unit = name.removeprefix('last_')
         if unit not in STEPS:
             raise ValidationError(self.env._("The period is not valid."))
-        if unit == 'week':
-            first_day = int(get_lang(self.env).week_start) - 1
-            start = today - timedelta(days=(today.weekday() - first_day) % 7)
-        else:
-            start = fields.Date.start_of(today, unit)
+        start = self._get_start_of(today, unit)
         if is_last:
             start -= STEPS[unit]
         return start, start + STEPS[unit], STEPS[unit]
+
+    @api.model
+    def _get_start_of(self, day, granularity):
+        """ Return the first day of the part of the calendar where a day is. That of the week depends on the language. """
+        if granularity == 'week':
+            first_day = int(get_lang(self.env).week_start) - 1
+            return day - timedelta(days=(day.weekday() - first_day) % 7)
+        return fields.Date.start_of(day, granularity)
 
     @api.model
     def _get_date_path(self, Model, spec):

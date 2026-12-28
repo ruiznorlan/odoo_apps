@@ -192,6 +192,18 @@ class TestSourcesPieces(SourcePiecesCommon):
         data = self.assert_same('year', piece_type='bar', groupby='create_date:month', sort='group')
         self.assertEqual([row['value'] for row in data['rows']], [1, 0, 1, 1, 3])
 
+    def test_weeks_start_as_in_the_language(self):
+        # The last week of the year belongs to the next one in some languages
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_partner SET create_date = '2025-12-29 12:00:00' WHERE id = %s", [self.partners[0].id])
+        self.env.invalidate_all()
+        self.rows = self.rows.replace('datetime.date(2026, 1, 10)', 'datetime.date(2025, 12, 29)')
+        for week_start in ('1', '7'):
+            with self.subTest(week_start):
+                self.env['res.lang']._lang_get('en_US').week_start = week_start
+                for period in ('quarter', 'all'):
+                    self.assert_same(period, groupby='create_date:week', sort='group', piece_type='line')
+
     def test_shares(self):
         for measure in ('__count', 'color:sum'):
             with self.subTest(measure=measure):
