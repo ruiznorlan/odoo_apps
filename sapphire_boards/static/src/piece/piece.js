@@ -3,17 +3,25 @@
 
 import { Component, onWillUnmount, proxy, signal, t, useEffect, useOnChange, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { KeepLast } from "@web/core/utils/concurrency";
+import { useService } from "@web/core/utils/hooks";
+import { saveImage } from "../core/files";
 import { PieceContent } from "./piece_content";
+import { pieceTypes } from "./piece_types";
 
 export class Piece extends Component {
     static template = "sapphire_boards.Piece";
-    static components = { PieceContent };
+    static components = { Dropdown, DropdownItem, PieceContent };
 
     props = useProps({
         piece: t.object(),
         colors: t.object(),
         isEditing: t.boolean(),
+        // Also if nobody has seen it yet, to print the whole board
+        mustLoad: t.boolean().optional(false),
+        canExport: t.boolean().optional(false),
         // The period and the filters of the board, as text to know when they change
         query: t.string(),
         filterLabels: t.array(),
@@ -23,6 +31,7 @@ export class Piece extends Component {
         loadData: t.function(),
         onSelect: t.function(),
         onOpenRecords: t.function(),
+        onExportExcel: t.function(),
         onModify: t.function(),
         onRemove: t.function(),
     });
@@ -31,6 +40,7 @@ export class Piece extends Component {
 
     setup() {
         this.keepLast = new KeepLast();
+        this.notification = useService("notification");
         // The pieces that nobody sees yet do not ask for their data
         this.observer = new IntersectionObserver(
             (entries) => {
@@ -48,7 +58,7 @@ export class Piece extends Component {
             }
         });
         useOnChange(
-            () => [this.state.isVisible, this.props.piece, this.props.query, this.props.version],
+            () => [this.state.isVisible || this.props.mustLoad, this.props.piece, this.props.query, this.props.version],
             (isVisible) => isVisible && this.load()
         );
         onWillUnmount(() => this.observer.disconnect());
@@ -85,6 +95,23 @@ export class Piece extends Component {
     hasRecords() {
         // Neither the tasks nor the sources have records behind
         return this.state.data?.status === "ok" && Boolean(this.state.data.domain);
+    }
+
+    /** Neither the tasks nor what could not be read. */
+    canSave() {
+        const { data } = this.state;
+        return data?.status === "ok" && pieceTypes.get(this.props.piece.piece_type).source !== "own" && (!data.rows || data.rows.length > 0);
+    }
+
+    isChart() {
+        return !pieceTypes.get(this.props.piece.piece_type).component;
+    }
+
+    async saveImage() {
+        const el = this.rootRef().querySelector(".o_sapphire_chart_canvas");
+        if (!(await saveImage(el, this.props.piece.name, this.props.colors))) {
+            this.notification.add(_t("There is no chart to save."), { type: "warning" });
+        }
     }
 
     select(row) {

@@ -38,6 +38,12 @@
                     <option t-foreach="this.props.candidates" t-as="candidate" t-key="candidate_index" t-att-value="candidate_index" t-out="candidate.label"/>
                 </select>
                 <label class="o_sapphire_filter">
+                    <span>Opens with</span>
+                    <select class="o_sapphire_input o_sapphire_board_period" t-on-change="(ev) => this.props.onChangeBoardPeriod(ev.target.value)">
+                        <option t-foreach="this.boardPeriods" t-as="id" t-key="id" t-att-value="id" t-att-selected="id === this.props.boardPeriod" t-out="this.periods[id]"/>
+                    </select>
+                </label>
+                <label class="o_sapphire_filter">
                     <span>Update</span>
                     <select class="o_sapphire_input o_sapphire_refresh" t-on-change="(ev) => this.selectRefresh(ev)">
                         <option t-foreach="this.refreshOptions()" t-as="option" t-key="option.value" t-att-value="option.value" t-att-selected="option.value === this.props.refreshMinutes" t-out="option.label"/>

@@ -52,10 +52,21 @@ MAX_GOAL = 1e15
 OWN_TYPES = ('task',)
 # The fields that place a group on a map, and that map
 MAPS = {'res.country': 'world', 'res.country.state': 'cr'}
+
+
+def is_storable(text):
+    """ Return whether PostgreSQL can store a text: neither a NUL nor half a character. """
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        return False
+    return '\0' not in text
+
+
 OPTIONS = {
     'color': lambda value: type(value) is int and 0 <= value <= 4,
     'labels': lambda value: isinstance(value, bool),
-    'unit': lambda value: isinstance(value, str) and len(value) <= 20,
+    'unit': lambda value: isinstance(value, str) and len(value) <= 20 and is_storable(value),
     'shape': lambda value: value in ('bar', 'gauge'),
 }
 
@@ -126,10 +137,14 @@ class SapphirePiece(models.Model):
     @api.constrains('options')
     def _check_options(self):
         for options in self.mapped('options'):
-            if options and not (
-                isinstance(options, dict) and all(name in OPTIONS and OPTIONS[name](value) for name, value in options.items())
-            ):
-                raise ValidationError(self.env._("The options of the piece are not valid."))
+            self._check_option_values(options)
+
+    @api.model
+    def _check_option_values(self, options):
+        if options and not (
+            isinstance(options, dict) and all(name in OPTIONS and OPTIONS[name](value) for name, value in options.items())
+        ):
+            raise ValidationError(self.env._("The options of the piece are not valid."))
 
     @api.constrains('shares_total', 'piece_type', 'groupby')
     def _check_shares_total(self):
@@ -235,21 +250,36 @@ class SapphirePiece(models.Model):
     def get_sources(self):
         """ Return the data offered first when a piece is created, among those that the user can read. """
         return [
-            {'model': model, 'label': label}
-            for model, label in self._get_sources()
-            if model in self.env and self.env[model].has_access('read')
-        ] + [{'model': source._get_key(), 'label': source.name} for source in self.env['sapphire.source'].search([])]
+            {
+                'id': entry['id'], 'model': entry['model'], 'label': entry['label'],
+                'domain': entry.get('domain', '[]'), 'date_field': entry.get('date_field', False),
+            }
+            for entry in self._get_catalog()
+            if entry['model'] in self.env and self.env[entry['model']].has_access('read')
+        ] + [
+            {'id': source._get_key(), 'model': source._get_key(), 'label': source.name, 'domain': '[]', 'date_field': False}
+            for source in self.env['sapphire.source'].search([])
+        ]
 
     @api.model
-    def _get_sources(self):
-        """ Other modules add here the data of their application. """
-        return [('res.partner', self.env._("Contacts"))]
+    def _get_catalog(self):
+        """ Return the data that are offered with a simple name. Other modules add here those of their application.
+
+        Each one has an ``id``, a ``model`` and a ``label``. It can also have the ``domain`` that its name promises, as text,
+        its ``date_field`` if it is not the main one of the model, and the usual ``measures`` and ``groups``, that are offered
+        first: their ids with a simpler label, or ``None`` for the one of the field.
+        """
+        return [{
+            'id': 'contacts', 'model': 'res.partner', 'label': self.env._("Contacts"),
+            'groups': dict.fromkeys(('country_id', 'state_id', 'user_id', 'is_company', 'create_date:month')),
+        }]
 
     @api.model
     @api.readonly
-    def describe_model(self, model):
+    def describe_model(self, model, catalog_id=None):
         """ Return what can be measured in some data and how it can be split, the most usual first.
 
+        :param str catalog_id: which of the data of the catalog they are, if they are one of them
         Return ``False`` if the user cannot read them, or if their application was removed.
         """
         if source := self._get_source(model):
@@ -286,9 +316,47 @@ class SapphirePiece(models.Model):
 
         groups.sort(key=sort_key)
         measures[1:] = sorted(measures[1:], key=lambda measure: (measure['type'] != 'monetary', measure['label']))
+        entry = next((entry for entry in self._get_catalog() if entry['id'] == catalog_id and entry['model'] == model), {})
+        measures[1:] = self._put_first(measures[1:], entry.get('measures', {}), lambda name: None)
+        groups = self._put_first(groups, entry.get('groups', {}), lambda name: self._describe_group(Model, name))
         label = self.env['ir.model'].sudo()._get(model).name
-        dates = [{'id': group['id'].partition(':')[0], 'label': group['label']} for group in groups if group['type'] == 'date']
-        return {'label': label, 'measures': measures, 'groups': groups, 'dates': dates, 'main_date': self._get_main_date(Model)}
+        # A date is chosen by its own name, and not by “Month”
+        dates = [
+            {'id': group['id'].partition(':')[0], 'label': group.get('field_label', group['label'])}
+            for group in groups if group['type'] == 'date'
+        ]
+        return {
+            'label': label, 'measures': measures, 'groups': groups, 'dates': dates,
+            'main_date': self._get_main_date(Model),
+            # The one that a piece has to store, as it is not the main one
+            'catalog_date': entry.get('date_field', False),
+        }
+
+    def _put_first(self, items, labels, describe):
+        """ Return some measures or groups with the usual ones first, also those that only the catalog knows. """
+        by_id = {item['id']: item for item in items}
+        usual = [
+            {**item, 'label': label or item['label'], 'field_label': item['label']}
+            for name, label in labels.items() if (item := by_id.get(name) or describe(name))
+        ]
+        return usual + [item for item in items if item['id'] not in labels]
+
+    def _describe_group(self, Model, groupby):
+        """ Return a way to split the data by a field of their links, or ``None`` if the user cannot read it. """
+        try:
+            self._check_groupby(Model, groupby)
+        except ValidationError:
+            return None
+        path, _separator, granularity = groupby.partition(':')
+        for name in path.split('.'):
+            field = Model._fields[name]
+            if not Model.has_access('read') or not Model._has_field_access(field, 'read'):
+                return None
+            Model = self.env[field.comodel_name] if field.type == 'many2one' else None
+        return {
+            'id': groupby, 'label': field._description_string(self.env), 'type': 'date' if granularity else field.type,
+            'relation': field.type == 'many2one' and field.comodel_name,
+        }
 
     # -------------------------------------------------------------------------
     # Data

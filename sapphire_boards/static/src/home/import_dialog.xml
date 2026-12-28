@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sapphire_boards.ReviewSourcesDialog">
+        <Dialog title.translate="Read this before importing">
+            <p>This board brings its own SQL or Python. It will run with your access rights when you open the board, so import it only if you understand it or trust who wrote it.</p>
+            <details t-foreach="this.props.sources" t-as="source" t-key="source_index" open="" class="mb-3">
+                <summary><strong t-out="source.name"/> (<t t-if="source.source_type === 'sql'">SQL</t><t t-else="">Python</t>)</summary>
+                <pre class="border rounded p-2 mt-2 text-wrap" t-out="source.text"/>
+            </details>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary o_sapphire_accept_sources" t-on-click="() => this.accept()">Import the board</button>
+                <button type="button" class="btn btn-secondary" t-on-click="() => this.props.close()">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="sapphire_boards.NotesDialog">
+        <Dialog title="this.props.title" size="'md'">
+            <ul class="mb-0">
+                <li t-foreach="this.props.notes" t-as="note" t-key="note_index" t-out="note"/>
+            </ul>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="() => this.props.close()">Understood</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

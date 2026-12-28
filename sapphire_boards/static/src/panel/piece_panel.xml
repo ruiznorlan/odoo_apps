@@ -19,8 +19,8 @@
             <fieldset class="o_sapphire_step_model">
                 <legend>1. Which data?</legend>
                 <div class="o_sapphire_options">
-                    <button t-foreach="this.props.sources" t-as="source" t-key="source.model" type="button" class="o_sapphire_option" t-att-data-value="source.model"
-                            t-att-aria-pressed="source.model === spec.model ? 'true' : 'false'" t-on-click="() => this.selectModel(source.model)" t-out="source.label"/>
+                    <button t-foreach="this.props.sources" t-as="source" t-key="source.id" type="button" class="o_sapphire_option" t-att-data-value="source.id"
+                            t-att-aria-pressed="source.id === this.state.sourceId ? 'true' : 'false'" t-on-click="() => this.selectSource(source)" t-out="source.label"/>
                     <button type="button" class="o_sapphire_option o_sapphire_other_model" t-att-aria-pressed="this.isOtherModel() ? 'true' : 'false'"
                             t-on-click="() => { this.state.isChoosingModel = !this.state.isChoosingModel; }">
                         <t t-if="this.isOtherModel() and description" t-out="description.label"/><t t-else="">Other data...</t>
@@ -122,8 +122,9 @@
                     </label>
                     <label t-if="description.dates.length">Date of the period
                         <select class="o_sapphire_input" name="date_field" t-on-change="(ev) => { spec.date_field = ev.target.value || false; }">
-                            <option value="" t-att-selected="!spec.date_field"><t t-out="this.mainDateLabel()"/> (suggested)</option>
-                            <option t-foreach="description.dates" t-as="date" t-key="date.id" t-att-value="date.id" t-att-selected="date.id === spec.date_field" t-out="date.label"/>
+                            <option t-foreach="this.dateChoices()" t-as="date" t-key="date_index" t-att-value="date.id" t-att-selected="date.id === (spec.date_field || '')">
+                                <t t-out="date.label"/><t t-if="date.isSuggested"> (suggested)</t>
+                            </option>
                             <option value="none" t-att-selected="spec.date_field === 'none'">None: always all of them</option>
                         </select>
                     </label>

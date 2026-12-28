@@ -96,6 +96,15 @@
         <section class="o_sapphire_piece" t-ref="this.rootRef" t-att-class="{ o_sapphire_loading: this.state.isLoading }" t-att-aria-label="this.props.piece.name" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
             <header class="o_sapphire_piece_header">
                 <h2 t-out="this.props.piece.name" t-att-title="this.props.piece.name"/>
+                <Dropdown t-if="!this.props.isEditing and this.canSave() and (this.props.canExport or this.isChart())" position="'bottom-end'">
+                    <button type="button" class="o_sapphire_icon o_sapphire_save_as" title="Save as" aria-label="Save as">
+                        <i class="oi" data-icon="download" role="img" aria-hidden="true"/>
+                    </button>
+                    <t t-set-slot="content">
+                        <DropdownItem t-if="this.props.canExport" class="'o_sapphire_save_excel'" onSelected="() => this.props.onExportExcel(this.props.piece)">Excel</DropdownItem>
+                        <DropdownItem t-if="this.isChart()" class="'o_sapphire_save_image'" onSelected="() => this.saveImage()">Image</DropdownItem>
+                    </t>
+                </Dropdown>
                 <button t-if="!this.props.isEditing and this.hasRecords()" type="button" class="o_sapphire_icon o_sapphire_records" title="View records" aria-label="View records" t-on-click="() => this.props.onOpenRecords(this.props.piece, this.state.data)">
                     <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
                 </button>
