@@ -73,6 +73,16 @@ class TestSourcesPython(TransactionCase):
                 source.sudo().reader_ids += user
                 self.assertEqual(source.with_user(user)._run()[1], [[expected]])
 
+    def test_user_without_other_rights(self):
+        """ The user of the environment would give access to everything that is reached from it. """
+        source = self.source(
+            "user = env['res.users'].browse(user_id)\n"
+            "result = [{'login': user.login, 'crons': len(env['ir.cron'].browse(1).mapped('cron_name'))}]",
+        )
+        self.assertEqual(self.read(source, user=self.reader), {'status': 'no_access'})
+        source.code = "result = [{'login': env['res.users'].browse(user_id).login, 'company': env.company.name}]"
+        self.assertEqual(source.with_user(self.reader)._run()[1], [['sapphire_reader', self.reader.company_id.name]])
+
     def test_refused_when_saved(self):
         source = self.source("result = []")
         for code in (
@@ -85,6 +95,9 @@ class TestSourcesPython(TransactionCase):
             "env['res.partner']._cr",
             "record = env['res.partner']\nrecord._name",
             "().__class__",
+            "result = [{'a': env.user.login}]",
+            "result = [{'a': '{0.env.cr}'.format(env['res.partner'])}]",
+            "result = [{'a': '{p.env.cr}'.format_map({'p': env['res.partner']})}]",
         ):
             with self.subTest(code=code):
                 with self.assertRaises(UserError):

@@ -21,10 +21,12 @@ from .values import convert
 
 _logger = logging.getLogger(__name__)
 
-# What the code can use of the environment. Not to call it: env(su=True)
-ENV_ATTRIBUTES = {'company', 'companies', 'context', 'lang', 'ref', 'tz', 'uid', 'user'}
+# What the code can use of the environment. Not to call it: env(su=True). Nor its user, that has all the
+# access rights, and gives them to everything that is reached from it
+ENV_ATTRIBUTES = {'company', 'companies', 'context', 'lang', 'ref', 'tz', 'uid'}
+# The formats of the texts can read any attribute: '{0.env.cr}'.format(record)
 FORBIDDEN_ATTRIBUTES = {
-    'cr', 'env', 'pool', 'registry', 'sudo', 'transaction', 'with_env', 'with_user',
+    'cr', 'env', 'format', 'format_map', 'pool', 'registry', 'sudo', 'transaction', 'with_env', 'with_user',
 }
 
 
