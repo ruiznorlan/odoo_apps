@@ -158,7 +158,7 @@ class SapphirePiece(models.Model):
         except DataError:
             # Such as a text compared with a number, that only the database notices
             return {'status': 'invalid', 'message': self.env._("The filter has a value that is not valid.")}
-        except (UserError, ValueError) as error:
+        except (UserError, ValueError, OverflowError) as error:
             # A field that was removed, or a filter that is no longer valid: the rest of the board goes on
             return {'status': 'invalid', 'message': str(error)}
 
@@ -174,6 +174,9 @@ class SapphirePiece(models.Model):
 
         groupby = spec['groupby']
         limit = min(spec['limit'] or DEFAULT_LIMIT, MAX_LIMIT)
+        if ':' in groupby:
+            # Some write it for "never", and Odoo cannot calculate the end of that year
+            domain &= ~Domain(groupby.partition(':')[0], '>=', '9999-01-01')
         if spec['sort'] == 'group' and ':' in groupby:
             groups, truncated = self._read_periods(Model, domain, groupby, aggregate, limit)
         else:
@@ -207,13 +210,13 @@ class SapphirePiece(models.Model):
         groups = Model.formatted_read_group(domain, [groupby], [aggregate], order=f'{groupby} DESC', limit=limit + 2)[::-1]
         undated = [group for group in groups if not group[groupby]]
         periods = [group for group in groups if group[groupby]]
-        months = FILLED_GRANULARITIES.get(groupby.partition(':')[2])
-        if months and periods:
-            # Not read as dates: the years before 1000 come without their zeros
-            first, last = (
-                int(year) * 12 + int(month)
-                for year, month in (str(group[groupby][0]).split('-')[:2] for group in (periods[0], periods[-1]))
-            )
+        truncated = 'last' if len(periods) > limit else False
+        periods = periods[-limit:]
+        path, _separator, granularity = groupby.partition(':')
+        months = FILLED_GRANULARITIES.get(granularity)
+        # Odoo does not fill the dates of a linked record
+        if months and periods and '.' not in path:
+            first, last = (self._get_month_number(group[groupby][0]) for group in (periods[0], periods[-1]))
             span = (last - first) // months + 1
             # One wrong date, centuries away, would bury the data among thousands of empty periods
             if len(periods) < span <= MAX_LIMIT:
@@ -221,7 +224,16 @@ class SapphirePiece(models.Model):
                 periods = Model.with_context(fill_temporal=True).formatted_read_group(
                     domain & Domain([start]), [groupby], [aggregate], order=groupby,
                 )
-        return periods[-limit:] + undated, 'last' if len(periods) > limit else False
+                if len(periods) > limit:
+                    truncated = 'last'
+        return periods[-limit:] + undated, truncated
+
+    @api.model
+    def _get_month_number(self, start):
+        """ Count the months until the start of a period, that can be the last day of the previous month in UTC. """
+        # Not read as a date: the years before 1000 come without their zeros
+        year, month, day = str(start).split()[0].split('-')
+        return int(year) * 12 + int(month) + (int(day) > 15)
 
     def _format_group(self, Model, groupby, value):
         """ Return the key and the label of a group: Odoo gives pairs for links and dates, and the bare value otherwise. """

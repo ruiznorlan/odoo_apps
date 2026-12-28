@@ -16,9 +16,12 @@ function addUp(rows) {
     return rows.reduce((total, row) => total + row.value, 0);
 }
 
+// Adding up decimals leaves a tiny remainder
+const TOLERANCE = 0.01;
+
 /** A slice cannot be negative, nor can the rest that is not among the rows. */
 export function canBeSliced({ rows, total }) {
-    return rows.every((row) => row.value >= 0) && total - addUp(rows) > -0.01;
+    return rows.every((row) => row.value >= 0) && total - addUp(rows) > -TOLERANCE;
 }
 
 /** The biggest groups, and the rest of the total: more slices cannot be told apart. */
@@ -90,7 +93,7 @@ function getPieOptions(data, colors) {
         value: row.value,
         itemStyle: { color: colors.series[index] },
     }));
-    if (others > 0) {
+    if (others > TOLERANCE) {
         items.push({ name: String(items.length), value: others, itemStyle: { color: colors.other } });
         labels.push(_t("Others"));
     }

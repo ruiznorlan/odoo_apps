@@ -67,6 +67,36 @@ class TestPieceData(TransactionCase):
                 data = self.preview(groupby='create_date:month', sort='group')
                 self.assertEqual([row['value'] for row in data['rows']], [1, 1, 1])
 
+    def test_a_wrong_date_that_is_not_shown_does_not_matter(self):
+        self.set_dates('0202-01-15', '2026-01-15', '2026-03-15')
+        data = self.preview(groupby='create_date:month', sort='group', limit=2)
+        self.assertEqual([row['value'] for row in data['rows']], [0, 1])
+        self.assertEqual(data['truncated'], 'last')
+
+    def test_the_year_9999_means_never(self):
+        self.set_dates('2026-01-15', '2026-02-15', '9999-12-31')
+        for period in ('day', 'month', 'quarter', 'year'):
+            for sort in ('group', 'value'):
+                with self.subTest(period=period, sort=sort):
+                    data = self.preview(groupby=f'create_date:{period}', sort=sort)
+                    self.assertEqual(sum(row['value'] for row in data['rows']), 2)
+
+    def test_empty_periods_in_any_time_zone(self):
+        self.set_dates('2026-01-15', '2026-03-15', '2026-04-15')
+        for tz in ('Europe/London', 'Asia/Tokyo', 'America/Costa_Rica', 'UTC'):
+            with self.subTest(tz):
+                Piece = self.Piece.with_context(tz=tz)
+                spec = {'model': 'res.partner', 'domain': self.domain, 'groupby': 'create_date:month', 'sort': 'group'}
+                self.assertEqual([row['value'] for row in Piece.preview_data(spec)['rows']], [1, 0, 1, 1])
+
+    def test_dates_of_a_linked_record(self):
+        self.set_dates('2026-01-15', '2026-04-15', '2026-04-15')
+        children = self.env['res.partner'].create([
+            {'name': 'Child', 'parent_id': partner.id} for partner in self.partners[:2]
+        ])
+        data = self.preview(domain=str([('id', 'in', children.ids)]), groupby='parent_id.create_date:month', sort='group')
+        self.assertEqual([row['value'] for row in data.get('rows', [])], [1, 1])
+
     def test_records_without_date_go_last(self):
         self.set_dates('2026-01-15', '2026-03-15', None)
         data = self.preview(groupby='create_date:month', sort='group', limit=2)
