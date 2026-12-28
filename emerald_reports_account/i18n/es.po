@@ -1,0 +1,90 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* emerald_reports_account
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 05:56+0000\n"
+"PO-Revision-Date: 2026-12-28 05:56+0000\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: emerald_reports_account
+#: model:ir.module.module,description:base.module_emerald_reports_account
+msgid ""
+"\n"
+"Choose a report of Emerald Reports as the invoice template of a journal or a\n"
+"customer. Odoo prints it, attaches it to the invoice and sends it by email.\n"
+"\n"
+"Developed by Norlan Ruiz with the assistance of AI (Claude Code).\n"
+msgstr ""
+"\n"
+"Elija un reporte de Emerald Reports como plantilla de factura de un diario o de un\n"
+"cliente. Odoo lo imprime, lo adjunta a la factura y lo envía por correo.\n"
+"\n"
+"Desarrollado por Norlan Ruiz con asistencia de IA (Claude Code).\n"
+
+#. module: emerald_reports_account
+#: model:ir.model.fields,help:emerald_reports_account.field_emerald_report__is_invoice_template
+msgid ""
+"Can be chosen as the invoice template of a journal or a customer. Whoever "
+"prints or sends those invoices gets this report, even without access to "
+"Emerald Reports."
+msgstr ""
+"Se puede elegir como plantilla de factura de un diario o de un cliente. "
+"Quien imprima o envíe esas facturas obtiene este reporte, incluso sin acceso"
+" a Emerald Reports."
+
+#. module: emerald_reports_account
+#: model:ir.model.fields,field_description:emerald_reports_account.field_emerald_report__display_name
+#: model:ir.model.fields,field_description:emerald_reports_account.field_ir_actions_report__display_name
+msgid "Display Name"
+msgstr "Nombre mostrado"
+
+#. module: emerald_reports_account
+#: model:ir.model,name:emerald_reports_account.model_emerald_report
+msgid "Emerald Report"
+msgstr "Reporte de Emerald"
+
+#. module: emerald_reports_account
+#: model:ir.module.module,shortdesc:base.module_emerald_reports_account
+msgid "Emerald Reports - Invoicing"
+msgstr "Emerald Reports - Facturación"
+
+#. module: emerald_reports_account
+#: model:ir.model.fields,field_description:emerald_reports_account.field_emerald_report__id
+#: model:ir.model.fields,field_description:emerald_reports_account.field_ir_actions_report__id
+msgid "ID"
+msgstr "ID"
+
+#. module: emerald_reports_account
+#: model:ir.model.fields,field_description:emerald_reports_account.field_emerald_report__invoice_action_id
+msgid "Invoice Report"
+msgstr "Reporte de factura"
+
+#. module: emerald_reports_account
+#: model:ir.model.fields,field_description:emerald_reports_account.field_emerald_report__is_invoice_template
+msgid "Invoice Template"
+msgstr "Plantilla de factura"
+
+#. module: emerald_reports_account
+#. odoo-python
+#: code:addons/emerald_reports_account/models/emerald_report.py:0
+msgid "Only the reports of journal entries can be invoice templates."
+msgstr ""
+"Solo los reportes de asientos contables pueden ser plantillas de factura."
+
+#. module: emerald_reports_account
+#: model:ir.model,name:emerald_reports_account.model_ir_actions_report
+msgid "Report Action"
+msgstr "Acción de reporte"
+
+#. module: emerald_reports_account
+#: model:ir.module.module,summary:base.module_emerald_reports_account
+msgid "Use the reports of Emerald Reports as templates of the invoices"
+msgstr "Use los reportes de Emerald Reports como plantillas de las facturas"
