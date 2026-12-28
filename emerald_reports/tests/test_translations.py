@@ -61,6 +61,17 @@ class TestTranslations(EmeraldReportsCommon):
         self.translate(es_ES={"Customer": "Cliente"}, es_CR={"Customer": "Comprador"})
         self.assertIn("Comprador", self.texts(self.get_page('es_CR')))
 
+    def test_original_language(self):
+        """ The texts are already in the language of whoever wrote them, although there are others for another country. """
+        self.report.definition = {**self.report.definition, 'lang': 'es_CR'}
+        self.translate(es_ES={"Customer": "Cliente"})
+        self.assertIn("Customer", self.texts(self.get_page('es_CR')))
+
+    def test_codes_of_the_languages(self):
+        self.translate(**{'sr@latin': {"Customer": "Kupac"}, 'sr@Cyrl': {"Customer": "Купац"}})
+        self.assertEqual(set(self.report.definition['translations']), {'sr@latin', 'sr@Cyrl'})
+        self.assertEqual(self.report.definition['lang'], 'en_US')
+
     def test_subreport(self):
         child = self.create_report(detail=(12, [self.element('t', text="Inside")]))
         child.definition = {**child.definition, 'translations': {'fr_FR': {"Inside": "Dedans"}}}

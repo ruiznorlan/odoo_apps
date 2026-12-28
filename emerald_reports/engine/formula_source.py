@@ -317,6 +317,7 @@ class FormulaContext:
         self._index = index
         self._group = group
         self._values = {}
+        self.shared = {}  # values that are compared several times
 
     def evaluate(self, formula):
         source = self._source

@@ -16,7 +16,7 @@ mixed, the result is empty. An empty text is ``''``; anything else without value
 import calendar
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import partial
 
@@ -241,10 +241,23 @@ class _Parser:
         while self.accept(','):
             items.append(self.parse_concatenation())
         self.expect(']')
-        comparisons = [self._make_comparison('=', left, item, item.position).run for item in items]
-        return self.make(
-            'boolean', partial(_combine, comparisons, True), position, left, *items,
-        )
+        subject, share = self._share(left)
+        comparisons = [self._make_comparison('=', subject, item, item.position).run for item in items]
+        return self.make('boolean', share(partial(_combine, comparisons, True)), position, left, *items)
+
+    def _share(self, node):
+        """ Calculate a value once although it is compared several times: inside of each other, they would multiply.
+
+        :return: the node to compare, and a function that wraps what compares it
+        """
+        key = object()
+
+        def share(run):
+            def calculate(context):
+                context.shared[key] = node.run(context)
+                return run(context)
+            return calculate
+        return replace(node, run=lambda context: context.shared[key]), share
 
     def _make_match(self, left, parameter, position):
         """ Compare with any of the values of a parameter, or with its range. An empty one admits everything. """
@@ -422,7 +435,8 @@ class _Parser:
         return False
 
     def _parse_select(self, position):
-        subject = self.parse_expression()
+        expression = self.parse_expression()
+        subject, share = self._share(expression)
         cases, default = [], None
         while self.accept('case'):
             values = [self.parse_concatenation()]
@@ -443,7 +457,8 @@ class _Parser:
             default = self.parse_expression()
         if default is None:
             default = self.make('null', lambda context: None, position)
-        return self._make_choice(position, cases, default, subject)
+        choice = self._make_choice(position, cases, default, expression)
+        return replace(choice, run=share(choice.run))
 
     def _make_choice(self, position, cases, default, *others):
         """ Return the value of the first condition that is met. """

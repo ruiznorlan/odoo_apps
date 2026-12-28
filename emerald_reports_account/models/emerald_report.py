@@ -2,8 +2,10 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
+from odoo.fields import Domain
 
+MANAGER_GROUP = 'account.group_account_manager'
 INVOICE_DOMAIN = [('move_type', 'in', ('out_invoice', 'out_refund', 'out_receipt'))]
 
 
@@ -28,14 +30,56 @@ class EmeraldReport(models.Model):
             if report.is_invoice_template:
                 report._check_document_subreports()
 
+    # The invoices are official documents: what they print is up to who manages the accounting
+
+    @api.model
+    def _get_locked_ids(self):
+        """ Return the templates, and the reports that they print inside, if the user cannot change them. """
+        if self.env.su or self.env.user.has_group(MANAGER_GROUP):
+            return []
+        templates = self.sudo().with_context(active_test=False).search([('is_invoice_template', '=', True)])
+        ids = set(templates.ids)
+        for template in templates:
+            ids.update(template._get_subreports().ids)
+        return sorted(ids)
+
+    @api.model
+    def _access_domain(self, operation):
+        # Also applied to the images of the reports
+        domain = super()._access_domain(operation)
+        if operation in ('write', 'unlink') and (locked_ids := self._get_locked_ids()):
+            domain &= Domain('id', 'not in', locked_ids)
+        return domain
+
+    def _make_access_error_message(self, operation, domain):
+        locked = self.browse(self._get_locked_ids()) & self if operation in ('write', 'unlink') else self.browse()
+        if locked and not domain.is_false():
+            return locked._make_template_error()
+        return super()._make_access_error_message(operation, domain)
+
+    def _make_template_error(self):
+        return AccessError(self.env._(
+            "“%s” is used to print the invoices. Only the administrators of the accounting can change it.",
+            self[:1].sudo().name,
+        ))
+
+    def _check_new_templates(self):
+        templates = self.filtered('is_invoice_template')
+        if templates and templates._get_locked_ids():
+            raise templates._make_template_error()
+
     @api.model_create_multi
     def create(self, vals_list):
         reports = super().create(vals_list)
         reports.filtered('is_invoice_template')._update_invoice_actions()
+        # Also when it comes from a default value
+        reports._check_new_templates()
         return reports
 
     def write(self, vals):
+        others = self.filtered(lambda report: not report.is_invoice_template)
         result = super().write(vals)
+        others._check_new_templates()
         if not vals.keys().isdisjoint(('is_invoice_template', 'name', 'active', 'company_id')):
             self._update_invoice_actions()
         return result

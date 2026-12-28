@@ -53,7 +53,7 @@ La vista previa compone solo la página pedida. El PDF lee los registros en lote
 ### Subreportes, alertas y columnas
 
 - `engine/subreport.py` (`Subreport`) ejecuta un reporte para los registros de otro. Con vínculos por campo hace una sola búsqueda con todos los valores y `ReportRun.restrict(ids)` reparte los registros. Con parámetros o `:record_id`, una ejecución por valor distinto (`MAX_EXECUTIONS`).
-- `models/emerald_report.py` lo abre con `_open_subreport`, que comprueba el acceso. En `_render_document` no se comprueba, porque quien decidió imprimirlo es otra persona, y además puede ejecutarse como superusuario, en el portal. Por eso ahí el subreporte **nunca sale del documento**: `_get_document_target` exige un vínculo con él y la búsqueda se limita a ese registro, tenga el vínculo el valor que tenga.
+- `models/emerald_report.py` lo abre con `_open_subreport`, que comprueba el acceso. En `_render_document` no se comprueba, porque quien decidió imprimirlo es otra persona. Por eso ahí el subreporte **nunca sale del documento**: `_get_document_target` exige un vínculo con él y la búsqueda se limita a ese registro, tenga el vínculo el valor que tenga.
 - `ReportRun.add_execution` suma los registros y el tiempo de todas las ejecuciones, porque están en memoria a la vez. El tiempo de las fórmulas también es común (`FormulaSource.clock`).
 - Cada `Block` de la paginación sabe a qué ejecución pertenece (`run`) y desplaza sus objetos con `left`. Las salidas no distinguen un subreporte.
 - `get_alerts()` evalúa las condiciones de todos los registros. Solo se llama al abrir el visor y en los envíos con alertas.
@@ -132,7 +132,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `crosstab` lleva `rows` (uno o dos), `column`, `values` (hasta tres), `row_totals`, `column_totals`, `label_width`, `column_width` y `header_background`. `chart` y `crosstab` solo se admiten en las secciones de reporte y de grupo.
 - `subreport` lleva `report_id`, `links` (`target`, un campo, `?parametro` o `:record_id` del subreporte, y `value`, un campo o fórmula del principal), `on_demand` y `text`. No se admite en las secciones de página.
 - `alerts` es una lista con `name`, `condition` y `message`. `page.columns` y `page.column_gap` reparten el detalle a lo ancho.
-- `translations` es `{idioma: {texto original: traducción}}`. `iter_texts` indica qué textos se traducen, y `translate_definition` los sustituye antes de componer. Al guardar se descartan las de textos que ya no existen.
+- `translations` es `{idioma: {texto original: traducción}}`. `iter_texts` indica qué textos se traducen, y `translate_definition` los sustituye antes de componer. Al guardar se descartan las de textos que ya no existen. `lang` guarda el idioma en que se escribió: para él no se busca la traducción de otro país.
 - `format` guarda solo las opciones distintas de `DEFAULT_FORMAT`, en `engine/formats.py`.
 - El orden de `elements` es el de dibujo: el último queda delante.
 - `format`: `letter`, `legal`, `a4` o `a5`.
@@ -154,7 +154,9 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - Los valores de los parámetros se comprueban en el servidor: tipo, lista de valores, filtro y permisos. La lista que ofrece el navegador es solo una ayuda.
 - Los errores de PostgreSQL se registran en el log y no se encadenan (`from None`): Odoo envía la traza al navegador, y mostraría la consulta.
 - `emerald.report.sql.table` concede `SELECT` columna por columna. Excluye los campos con `groups`, los de nombre sospechoso (`token`, `password`...) los modelos de `FORBIDDEN_MODELS` y las vistas, que leen con los permisos de su dueño. `_register_hook` repite los permisos cuando se actualizan módulos.
-- `_render_document(record_id)` imprime un documento sin comprobar el acceso al reporte, pero sí al documento. Lo usa `emerald_reports_account` para las plantillas de factura.
+- `_render_document(record_id, reader=None)` imprime un documento sin comprobar el acceso al reporte, pero sí al documento. Lo usa `emerald_reports_account` para las plantillas de factura. Quien lo llame como superusuario, o por otra persona, debe indicar en `reader` con qué usuario se leen los datos: si no, quien diseñó el reporte imprimiría lo que lee quien lo abre.
+- `emerald_reports_account` usa como `reader` a `user_template`, archivado y sin contraseña, con el grupo de facturación y solo la empresa de la factura. Además, `_access_domain` impide cambiar las plantillas, sus subreportes, columnas e imágenes a quien no administra la contabilidad.
+- Topes contra el abuso: `MAX_FILLED_LENGTH` limita un texto con sus campos ya sustituidos, y `context.shared` evita calcular varias veces lo que comparan `Select` e `in`.
 - Límites: `emerald_reports.max_records` y `emerald_reports.sql_timeout` (30 segundos), en los parámetros del sistema.
 - Los tests de SQL se omiten si el usuario de solo lectura no está configurado.
 - Los diseñadores pueden leer `ir.model` para elegir el modelo de datos.

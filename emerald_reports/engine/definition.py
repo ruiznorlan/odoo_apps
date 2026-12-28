@@ -16,6 +16,7 @@ from datetime import date
 from functools import partial
 
 from odoo.exceptions import ValidationError
+from odoo.tools.misc import get_lang
 
 from .formats import DATE_FORMATS, DEFAULT_FORMAT, MAX_DECIMALS, NEGATIVE_FORMATS
 from .formulas import MAX_FORMULA_LENGTH
@@ -100,7 +101,7 @@ NAME_RES = {
 }
 PREFIXES = tuple(NAME_RES)
 RECORD_TARGET = ':record_id'  # of the query of a subreport
-LANGUAGE_RE = re.compile(r'[a-z]{2,3}(_[A-Za-z0-9@]{1,20}){0,2}', re.ASCII)
+LANGUAGE_RE = re.compile(r'[a-z]{2,3}(_[A-Za-z0-9]{1,20}){0,2}(@[A-Za-z]{1,20})?', re.ASCII)
 MODEL_NAME_RE = re.compile(r'[a-z0-9_]+(\.[a-z0-9_]+)*', re.ASCII)
 
 
@@ -327,14 +328,23 @@ def iter_texts(definition):
                         yield item, 'label', MAX_LABEL_LENGTH
 
 
+def get_language(code):
+    """ Return the language of a code as ``es_CR`` or ``sr@latin``, without its country. """
+    return re.split(r'[_@]', code)[0]
+
+
 def translate_definition(definition, lang):
     """ Return a normalized definition with its texts in a language, if it has their translations.
 
-    Without the ones of the country of the language, those of another country are used.
+    Without the ones of the country of the language, those of another country are used,
+    unless the report itself is written in that language.
     """
     translations = definition['translations']
     if lang not in translations:
-        lang = next((code for code in translations if code.split('_')[0] == lang.split('_')[0]), None)
+        language = get_language(lang)
+        lang = None if language == get_language(definition['lang']) else next(
+            (code for code in translations if get_language(code) == language), None,
+        )
     if not (texts := translations.get(lang)):
         return definition
     definition = copy.deepcopy(definition)
@@ -391,6 +401,8 @@ class _Normalizer:
             'alerts': self._alerts(definition.get('alerts', [])),
             'sections': [self._section(section) for section in sections],
         }
+        # The one in which its texts are written
+        result['lang'] = self._match(definition.get('lang') or get_lang(self.env).code, LANGUAGE_RE)
         result['translations'] = self._translations(definition.get('translations', {}), result)
         return result
 

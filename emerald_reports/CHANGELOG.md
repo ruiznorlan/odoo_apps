@@ -15,6 +15,8 @@ Reportes en varios idiomas y diseño con el teclado.
 ### Corregido
 
 - El botón para añadir un parámetro quedaba fuera de la vista.
+- Un `Select` o un `in` dentro de otro multiplicaba el tiempo de cálculo. Lo comparado se calcula ahora una sola vez.
+- Un texto con muchos campos o fórmulas largas podía agotar la memoria. Se corta a los 20.000 caracteres.
 
 ## [1.8.0] - 2026-12-28
 

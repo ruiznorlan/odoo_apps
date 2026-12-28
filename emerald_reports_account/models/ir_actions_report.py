@@ -30,13 +30,17 @@ class IrActionsReport(models.Model):
         if is_proforma or not is_allowed:
             # The template of Odoo tells that it is not the official invoice
             return super()._pre_render_qweb_pdf(STANDARD_TEMPLATE, res_ids=res_ids, data=data)
+        reader = self.env.ref('emerald_reports_account.user_template').sudo()
         streams = {}
         for invoice in invoices:
             # With the logo and the currency of the company of the invoice, in the language of the customer
-            report = report_sudo.sudo(self.env.su).with_company(invoice.company_id).with_context(
-                lang=invoice.partner_id.lang or self.env.lang,
+            report = report_sudo.sudo(self.env.su).with_context(
+                allowed_company_ids=invoice.company_id.ids, lang=invoice.partner_id.lang or self.env.lang,
+                tz=self.env.context.get('tz') or self.env.user.tz,
             )
-            streams[invoice.id] = {'stream': io.BytesIO(report._render_document(invoice.id)), 'attachment': None}
+            # Never as superuser, as in the portal, nor with what the sender can read
+            content = report._render_document(invoice.id, reader=reader)
+            streams[invoice.id] = {'stream': io.BytesIO(content), 'attachment': None}
         return streams, 'pdf'
 
     def _render_qweb_html(self, report_ref, docids, data=None):

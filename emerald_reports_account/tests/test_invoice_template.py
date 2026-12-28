@@ -7,9 +7,11 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from odoo import SUPERUSER_ID
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command
 from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tools import BinaryBytes, mute_logger
 from odoo.tools.pdf import PdfFileReader
 
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
@@ -39,6 +41,9 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
         } for _index in range(2)])
         cls.invoices.action_post()
         cls.designer = new_test_user(cls.env, 'emerald_designer', groups='emerald_reports.emerald_reports_group_designer')
+        cls.manager = new_test_user(
+            cls.env, 'emerald_manager', groups='emerald_reports.emerald_reports_group_designer,account.group_account_manager',
+        )
 
     def test_choose_template(self):
         action = self.report.invoice_action_id
@@ -65,11 +70,11 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
         rendered = []
         original = type(self.report)._render_document
 
-        def _render_document(report, record_id):
+        def _render_document(report, record_id, reader=None):
             self.assertFalse(report.env.su)
             self.assertEqual(report.env.user, self.env.user)
             rendered.append(record_id)
-            return original(report, record_id)
+            return original(report, record_id, reader=reader)
         with patch.object(type(self.report), '_render_document', _render_document):
             self.env['account.move.send']._generate_and_send_invoices(self.invoices, sending_methods=['manual'])
         self.assertEqual(rendered, self.invoices.ids)
@@ -214,8 +219,7 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
     def set_subreport(self, element):
         definition = copy.deepcopy(self.report.definition)
         definition['sections'][2].update(height=30, elements=[definition['sections'][2]['elements'][0], element])
-        designer = self.designer
-        self.report.with_user(designer).definition = definition
+        self.report.with_user(self.manager).definition = definition
 
     def test_subreports_only_of_the_invoice(self):
         """ The templates are printed as superuser: their subreports never leave the invoice. """
@@ -249,6 +253,123 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
         invoice.sudo().reversed_entry_id = other
         self.assertIn('<', PdfFileReader(io.BytesIO(self.report._render_pdf([invoice.id]))).pages[0].extract_text())
         self.assertNotIn('<', PdfFileReader(io.BytesIO(self.report._render_document(invoice.id))).pages[0].extract_text())
+
+    def print_everywhere(self):
+        """ Return what the customer gets in the portal, and what the automatic sending attaches. """
+        invoice = self.invoices[0]
+        journal = self.company_data['default_journal_sale'].sudo()
+        journal.invoice_template_pdf_report_id = False
+        if not invoice.invoice_pdf_report_id:
+            self.env['account.move.send']._generate_and_send_invoices(invoice, sending_methods=['manual'])
+        journal.invoice_template_pdf_report_id = self.report.invoice_action_id
+        self.authenticate(None, None)
+        # It is printed again, with the template that is chosen now
+        yield self.url_open(f'/my/invoices/{invoice.id}?access_token={invoice._portal_ensure_token()}&report_type=pdf').content
+        # The scheduled action that sends them
+        actions = self.env['ir.actions.report'].with_user(SUPERUSER_ID)
+        try:
+            streams, _type = actions._pre_render_qweb_pdf(self.report.sudo().invoice_action_id.report_name, invoice.ids)
+        except (AccessError, UserError):
+            yield b''
+        else:
+            yield streams[invoice.id]['stream'].getvalue()
+
+    def test_only_what_an_accountant_reads(self):
+        """ The portal prints as superuser: the template must not reveal more than what the invoicing users read. """
+        employee_user = new_test_user(self.env, 'emerald_seller', groups='base.group_user')
+        self.invoices[0].sudo().invoice_user_id = employee_user
+        employee_user.sudo().totp_secret = 'JBSWY3DPEHPK3PXP'
+        self.partner_a.sudo().signup_type = 'JBSWY'
+        hidden_company = self.env['res.company'].sudo().create({'name': "Hidden company"})
+        hidden = self.env['res.partner'].sudo().create({'name': "Hidden partner", 'company_id': hidden_company.id})
+        parameter = self.env['ir.config_parameter'].sudo().search([], limit=1)
+        definition = copy.deepcopy(self.report.definition)
+        [element] = definition['sections'][2]['elements']
+        text = {**element, 'type': 'text', 'field': None}
+        lines, subreport = self.make_report('account.move.line', [('move_id', 'id')])
+        lines_definition = copy.deepcopy(lines.definition)
+        lines_definition['sections'][2]['elements'][0]['text'] = "<{move_id.invoice_user_id.totp_secret}>"
+        lines.definition = lines_definition
+
+        def make(elements=(element,), **values):
+            result = {**copy.deepcopy(definition), **values}
+            result['sections'][2].update(height=40, elements=list(elements))
+            return result
+
+        def record_parameter(model, record, domain='[]'):
+            return [{'name': 'p', 'type': 'record', 'model': model, 'default': record.id, 'domain': domain}]
+        for name, malicious in {
+            'field': make([{**text, 'text': "<{invoice_user_id.totp_secret}>"}]),
+            'formula': make([{**text, 'text': "<{@f}>"}], formulas=[{'name': 'f', 'text': '{partner_id.signup_type}'}]),
+            'filter': make(data={'domain': "[('partner_id.signup_type', '=like', 'JBS%')]", 'order': []}),
+            'parameter': make([{**text, 'text': "<{?p}>"}], parameters=record_parameter('res.partner', hidden)),
+            'parameter filter': make(parameters=record_parameter('ir.config_parameter', parameter, "[('key', '!=', False)]")),
+            'subreport': make([element, subreport]),
+        }.items():
+            self.report.with_user(self.manager).sudo(name != 'subreport').definition = malicious
+            for number, content in enumerate(self.print_everywhere()):
+                with self.subTest(name=name, number=number), mute_logger('odoo.http'):
+                    printed = ''
+                    if content.startswith(b'%PDF'):
+                        printed = PdfFileReader(io.BytesIO(content)).pages[0].extract_text()
+                    self.assertNotIn('JBSWY', printed)
+                    self.assertNotIn("Hidden", printed)
+                    if 'filter' in name:
+                        # Not even whether the condition is met
+                        self.assertFalse(printed)
+
+    def test_user_of_the_templates(self):
+        user = self.env.ref('emerald_reports_account.user_template').sudo()
+        self.assertFalse(user.active or user.password)
+        definition = copy.deepcopy(self.report.definition)
+        definition['sections'][2]['elements'].append({
+            'id': 'user', 'type': 'special', 'special': 'user_name', 'x': 200, 'y': 0, 'width': 200, 'height': 12, 'style': {},
+        })
+        self.report.definition = definition
+        # In another company, that was created later
+        other = self.setup_other_company()
+        invoice = self.env['account.move'].with_company(other['company']).create({
+            'move_type': 'out_invoice', 'partner_id': self.partner_a.id, 'invoice_date': '2026-01-01',
+            'invoice_line_ids': [Command.create({'name': "Service", 'price_unit': 10})],
+        })
+        invoice.action_post()
+        content, _type = self.env['ir.actions.report']._render_qweb_pdf(self.report.invoice_action_id.report_name, invoice.ids)
+        text = PdfFileReader(io.BytesIO(content)).pages[0].extract_text()
+        self.assertIn(invoice.name, text)
+        # Who prints it is still the person
+        self.assertIn(self.env.user.name, text)
+
+    def test_only_the_managers_change_the_templates(self):
+        lines, element = self.make_report('account.move.line', [('move_id', 'id')])
+        self.set_subreport(element)
+        image = self.env['ir.attachment'].sudo().create({'name': "logo", 'raw': BinaryBytes(b'x'), 'res_model': 'emerald.report', 'res_id': self.report.id})
+        definition = default_definition()
+        for user, allowed in ((self.designer, False), (self.manager, True)):
+            template, line_report = self.report.sudo(False).with_user(user), lines.sudo(False).with_user(user)
+            for name, change in {
+                'template': lambda template=template: template.write({'description': "Changed"}),
+                'subreport': lambda line_report=line_report: line_report.write({'definition': line_report.definition}),
+                'image': lambda user=user: image.sudo(False).with_user(user).write({'raw': BinaryBytes(b'y')}),
+                'new': lambda template=template: template.create({
+                    'name': "New", 'model_id': self.report.model_id.id, 'definition': definition, 'is_invoice_template': True,
+                }),
+                'default': lambda template=template: template.with_context(default_is_invoice_template=True).create({
+                    'name': "New", 'model_id': self.report.model_id.id, 'definition': definition,
+                }),
+                'mark': lambda template=template: template.create({
+                    'name': "New", 'model_id': self.report.model_id.id, 'definition': definition,
+                }).write({'is_invoice_template': True}),
+            }.items():
+                with self.subTest(user=user.login, name=name):
+                    if allowed:
+                        change()
+                    else:
+                        with self.assertRaises(AccessError):
+                            change()
+            self.assertEqual(template.has_access('write'), allowed)
+        # The other reports are still up to the designers
+        other = self.report.sudo(False).with_user(self.designer).copy({'is_invoice_template': False})
+        other.name = "Mine"
 
     def test_template_of_a_company(self):
         action = self.report.invoice_action_id

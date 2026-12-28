@@ -10,6 +10,17 @@ Se instala automáticamente con Emerald Reports y Facturación. Licencia AGPL-3.
 
 Desarrollado por Norlan Ruiz con ayuda de inteligencia artificial (Claude Code).
 
+## Quién puede cambiar una plantilla
+
+- Marcar un reporte como plantilla de factura, y cambiarlo después, requiere el permiso **Administrador** de Contabilidad o Facturación. Lo mismo vale para sus subreportes e imágenes. Los demás reportes no cambian.
+- Quien diseña sin ese permiso puede duplicar la plantilla, preparar los cambios en la copia y pedir que se la marquen.
+
+## Qué datos puede imprimir
+
+Las plantillas leen los datos con el usuario técnico «Emerald Reports: invoice templates», que el módulo crea archivado y sin contraseña. Tiene los permisos de una persona de facturación. Así la factura sale igual para todos: quien la envía, el portal y los envíos automáticos.
+
+Si una plantilla usa un campo que facturación no puede leer, como los datos privados de un empleado, la factura no se imprime y Odoo muestra el error de acceso. Para permitir más datos, un administrador puede añadir grupos a ese usuario. Hágalo con cuidado: lo que él lea puede acabar en una factura.
+
 ## Qué recibe el cliente
 
 - El PDF sale en el idioma del cliente, con el logo de la empresa de la factura.

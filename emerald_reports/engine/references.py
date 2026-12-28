@@ -9,6 +9,7 @@ parameters: ``{?name}``, and running totals: ``{#name}``.
 
 import re
 
+MAX_FILLED_LENGTH = 20000  # characters, as the texts of the formulas
 REFERENCE_RE = re.compile(r'\{\{|\}\}|\{(:?)([A-Za-z_]\w*(?:\.\w+)*|[@#][A-Za-z]\w*|\?[A-Za-z]\w*(?:\.(?:from|to))?)\}', re.ASCII)
 
 
@@ -35,7 +36,16 @@ def parse_references(text):
 
 
 def fill_text(text, get_value):
-    """ Return the text with its fields replaced by ``get_value(is special, name)``. """
+    """ Return the text with its fields replaced by ``get_value(is special, name)``, up to ``MAX_FILLED_LENGTH``. """
+    length = 0
+
     def replace(match):
-        return get_value(bool(match[1]), match[2]) if match[2] else match[0][0]
-    return REFERENCE_RE.sub(replace, text)
+        nonlocal length
+        if not match[2]:
+            return match[0][0]
+        if length >= MAX_FILLED_LENGTH:
+            return ''
+        value = get_value(bool(match[1]), match[2])
+        length += len(value)
+        return value
+    return REFERENCE_RE.sub(replace, text)[:MAX_FILLED_LENGTH]

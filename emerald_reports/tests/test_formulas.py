@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from datetime import date, datetime
+from time import perf_counter
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -10,6 +11,7 @@ from odoo.tests import tagged
 from .common import EmeraldReportsCommon
 from odoo.addons.emerald_reports.engine import DEFINITION_VERSION, normalize_definition
 from odoo.addons.emerald_reports.engine.formulas import FormulaError, parse_formula
+from odoo.addons.emerald_reports.engine.references import fill_text
 
 TYPES = {
     'integer': 'integer', 'float': 'float', 'empty': 'float', 'amount': 'monetary', 'dollars': 'monetary',
@@ -24,12 +26,15 @@ class Context:
 
     def __init__(self, env):
         self.env = env
+        self.shared = {}
+        self.reads = 0
         self.values = {
             'integer': 7, 'float': 2.5, 'empty': None, 'amount': (100.0, 1), 'dollars': (5.0, 2), 'name': "José",
             'blank': '', 'day': date(2026, 2, 28), 'moment': datetime(2026, 3, 1, 2), 'state': "Draft", 'active': True,
         }
 
     def get_value(self, name):
+        self.reads += 1
         return self.values[name]
 
     def get_code(self, name):
@@ -127,6 +132,17 @@ class TestFormulaLanguage(EmeraldReportsCommon):
                 self.evaluate(text)
             with self.subTest(formula=text):
                 self.assertEqual(error.exception.position, position)
+
+    def test_compared_once(self):
+        """ What is compared with several values is calculated once: otherwise it would multiply at each level. """
+        select = lists = '{integer}'
+        for _level in range(10):
+            select = f'(Select {select} Case 1: 2 Case 2, 3: 4 Default: 5)'
+            lists = f'If({lists} in [1, 2, 3, 4], 1, 2)'
+        for text in (select, lists):
+            context = Context(self.env)
+            parse_formula(self.env, text, get_type).node.run(context)
+            self.assertEqual(context.reads, 1)
 
     def test_abuse(self):
         for text in (
@@ -303,6 +319,17 @@ class TestFormulaReport(EmeraldReportsCommon):
         self.assertEqual(self.texts(report.get_page()), ["3", "2"])
         with patch('odoo.addons.emerald_reports.engine.formula_source.MAX_SECONDS', 0), self.assertRaisesRegex(UserError, "too long"):
             report.get_page()
+
+    def test_text_with_many_long_values(self):
+        report = self.create_report()
+        report.definition = {
+            **self.definition(detail=(20, [self.element('t', text="{@f}" * 1000)])),
+            'formulas': [{'name': 'f', 'text': 'Replicate("ab", 10000)'}],
+        }
+        self.assertEqual(len(fill_text("{@f}" * 1000, lambda _is_special, _name: "ab" * 10000)), 20000)
+        start = perf_counter()
+        report.get_page(record_ids=self.env.user.partner_id.ids)
+        self.assertLess(perf_counter() - start, 5)
 
     def test_check_formula(self):
         report = self.create({'double': '{color} * 2', 'bad': '{color} * 2'}, detail=(12, [self.field('@double')])).with_user(self.designer)

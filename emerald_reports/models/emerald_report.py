@@ -504,20 +504,24 @@ class EmeraldReport(models.Model):
             return render_pdf(self._iter_sql_runs(record_ids, parameters))
         return render_pdf([self._prepare_run(record_ids=record_ids, parameters=parameters)])
 
-    def _render_document(self, record_id):
+    def _render_document(self, record_id, reader=None):
         """ Return the PDF of one document, for whoever can read it.
 
         The access to the report is not checked: the caller has decided to print with it,
         as when it is the template of the invoices.
+
+        :param reader: user whose access is applied to the data, the current one by default. Whoever wrote the
+            report could otherwise print what only the one who opens it can read
         """
         self.ensure_one()
         self._check_documents([record_id])
-        run = self._prepare_run(record_ids=[record_id], check_report=False)
+        report = self.with_user(reader) if reader else self
+        run = report._prepare_run(record_ids=[record_id], check_report=False, user_name=self.env.user.name)
         if not run.record_count:
             # Otherwise the customer would get a blank page
             raise UserError(self.env._(
                 "“%(report)s” has nothing to print for %(document)s. Review the filter or the query of the report.",
-                report=run.name, document=self.env[run.model_name].browse(record_id).display_name,
+                report=run.name, document=self.env[self.sudo().model].browse(record_id).display_name,
             ))
         return render_pdf([run])
 
@@ -541,14 +545,14 @@ class EmeraldReport(models.Model):
             raise UserError(self.env._("Some of the documents to print no longer exist."))
         documents.check_access('read')
 
-    def _prepare_run(self, definition=None, record_ids=None, check_report=True, parameters=None):
+    def _prepare_run(self, definition=None, record_ids=None, check_report=True, parameters=None, user_name=None):
         if check_report:
             self.check_access('read')
         definition = normalize_definition(self.env, self.sudo().definition if definition is None else definition)
         open_subreport = self._open_subreport if check_report else partial(
             self._open_subreport, document=self.env[self.sudo().model].browse(record_ids),
         )
-        return self._make_run(definition, record_ids, check_report, parameters, open_subreport=open_subreport)
+        return self._make_run(definition, record_ids, check_report, parameters, open_subreport=open_subreport, user_name=user_name)
 
     def _make_run(self, definition, record_ids, check_report, parameters, **options):
         # Only for the report itself: its data are read as the user

@@ -3,7 +3,7 @@
 
 {
     'name': "Emerald Reports - Invoicing",
-    'version': '1.1.0',
+    'version': '1.2.0',
     'category': 'Productivity',
     'summary': "Use the reports of Emerald Reports as templates of the invoices",
     'description': """
@@ -17,6 +17,7 @@ Developed by Norlan Ruiz with the assistance of AI (Claude Code).
     'license': 'AGPL-3',
     'depends': ['emerald_reports', 'account'],
     'data': [
+        'data/res_users_data.xml',
         'views/emerald_report_views.xml',
     ],
     'uninstall_hook': 'uninstall_hook',

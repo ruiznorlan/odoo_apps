@@ -30,7 +30,8 @@ export class TranslationDialog extends Component {
             const codes = this.languages.map(([code]) => code);
             // The ones of an imported report could be missing here
             this.languages.push(...Object.keys(translations).filter((code) => !codes.includes(code)).map((code) => [code, code]));
-            const current = user.lang.replace("-", "_");
+            // The one in which it is written, or will be when it is saved
+            const current = definition.lang || user.lang.replace("-", "_");
             this.state.lang =
                 Object.keys(translations)[0] || codes.find((code) => code !== current) || codes[0];
         });

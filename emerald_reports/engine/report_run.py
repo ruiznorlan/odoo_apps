@@ -117,11 +117,12 @@ class ReportRun:
     :param list link_paths: more fields to read
     :param ReportRun parent: report that prints this one, which has no pages of its own then
     :param open_subreport: see :class:`Subreport`
+    :param str user_name: who prints it, when it is not the user of ``env``
     :param image_owner: report as superuser, to print its own uploaded images whoever the user is
     """
 
     def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_owner=None, parameters=None,
-                 domain=None, link_paths=(), parent=None, open_subreport=None):
+                 domain=None, link_paths=(), parent=None, open_subreport=None, user_name=None):
         self.env = env
         self.image_owner = image_owner
         self.name = name
@@ -149,6 +150,8 @@ class ReportRun:
         source.check_definition(definition)
         self.is_query = not isinstance(source, DataSource)
         self.source = FormulaSource(source, self.formulas, name, self.parameters)
+        if user_name or parent:
+            self.source.specials['user_name'] = user_name or parent.source.specials['user_name']
         # With its record, group and totals
         self._conditions = self.formulas.conditions
 
