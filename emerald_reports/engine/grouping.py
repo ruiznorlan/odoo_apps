@@ -34,6 +34,7 @@ class Group:
     summaries: dict = field(default_factory=dict)
     position: int = -1  # among the groups of its records, that can be several of the same level
     depth: int = 0  # how many groups of the same level contain it
+    key: object = None  # value that its records share, once grouped by interval
 
 
 class Grouping:
@@ -41,9 +42,10 @@ class Grouping:
 
     :param list specs: ``(field, operation)`` to summarize, also the ones that sort the groups
     :param list running_totals: the ones of the definition that have to be calculated
+    :param tuple values: fields and the values of each record, if they have already been read
     """
 
-    def __init__(self, source, groups, specs, ids, running_totals=()):
+    def __init__(self, source, groups, specs, ids, running_totals=(), values=None):
         self.source = source
         self.groups = groups
         self.first_week_day = int(get_lang(source.env).week_start) - 1  # 0 is Monday
@@ -51,7 +53,10 @@ class Grouping:
             *(group['field'] for group in groups), *(path for path, _operation in specs),
             *(path for total in running_totals for path in get_running_paths(total)),
         ]))
-        rows = self._read(ids, paths) if paths else []
+        if values:
+            paths, rows = values
+        else:
+            rows = read_values(source, ids, paths, {group['field'] for group in groups}) if paths else []
         self._columns = {path: position for position, path in enumerate(paths)}
         self._rows = rows
 
@@ -76,22 +81,6 @@ class Grouping:
         # They are no longer needed
         del self._rows, self._keys
 
-    def _read(self, ids, paths):
-        """ Return the values of each record. The long texts are cut, as all of them are kept in memory. """
-        texts = [
-            (position, MAX_KEY_LENGTH if any(group['field'] == path for group in self.groups) else 1)
-            for position, path in enumerate(paths) if self.source.get_type(path) in ('char', 'text')
-        ]
-        rows = []
-        for row in self.source.iter_values(ids, paths):
-            if texts:
-                row = list(row)  # noqa: PLW2901
-                for position, length in texts:
-                    # To count them, it is enough to know that there is one
-                    row[position] = (row[position] or '')[:length]
-            rows.append(row)
-        return rows
-
     def _build_groups(self, positions, keys):
         self.all_groups = [self.root]
         current = []
@@ -111,9 +100,9 @@ class Grouping:
                 current = current[:same]
                 for level, identity in identities[same:]:
                     current.append(Group(
-                        level, self._names.get((level, identity)) or self._make_name(self.groups[level], keys[level][position]),
+                        level, self._names.get((level, identity)) or self.make_name(self.groups[level], keys[level][position][2]),
                         index, position=len(current),
-                        depth=current[-1].depth + 1 if current and current[-1].level == level else 0,
+                        depth=current[-1].depth + 1 if current and current[-1].level == level else 0, key=identity,
                     ))
                 self.all_groups.extend(current[same:])
                 previous = identities
@@ -174,7 +163,7 @@ class Grouping:
         amounts = {}
         currencies = set()
         for identity in identities:
-            values = self._calculate(path, operation, [self._rows[position][column] for position in buckets[identity]])
+            values = self.calculate(path, operation, [self._rows[position][column] for position in buckets[identity]])
             if self.source.get_type(path) == 'monetary' and operation != 'count':
                 # Zero is the same in all of them
                 values = [value for value in values if value[0]] or values[:1]
@@ -250,8 +239,7 @@ class Grouping:
             case _:
                 return value, (_text_key(self.source.format(group['field'], value)), value), value
 
-    def _make_name(self, group, key):
-        value = key[2]
+    def make_name(self, group, value):
         env = self.source.env
         if value is None:
             return env._("None")
@@ -279,10 +267,10 @@ class Grouping:
         for path, operation in specs:
             column = [row[self._columns[path]] for row in rows]
             for group in self.all_groups:
-                group.summaries[path, operation] = self._calculate(path, operation, column[group.start:group.end])
+                group.summaries[path, operation] = self.calculate(path, operation, column[group.start:group.end])
 
     def _accumulate(self, total, rows):
-        """ Return the values of a running total at each record: one per currency, as in :meth:`_calculate`. """
+        """ Return the values of a running total at each record: one per currency, as in :meth:`calculate`. """
         path, operation = total['field'], total['operation']
         field_type = self.source.get_type(path)
         column = self._columns[path]
@@ -325,7 +313,7 @@ class Grouping:
             for currency, (accumulated, count) in sorted(states.items()) if currency or accumulated or len(states) == 1
         ]
 
-    def _calculate(self, path, operation, values):
+    def calculate(self, path, operation, values):
         """ Return the values to print: amounts in different currencies are never added up. """
         field_type = self.source.get_type(path)
         if operation == 'count':
@@ -350,6 +338,26 @@ class Grouping:
             (_aggregate(operation, amounts), currency)
             for currency, amounts in sorted(by_currency.items())
         ]
+
+
+def read_values(source, ids, paths, group_paths):
+    """ Return the values of each record. The long texts are cut, as all of them are kept in memory.
+
+    :param group_paths: the ones that tell the groups apart
+    """
+    texts = [
+        (position, MAX_KEY_LENGTH if path in group_paths else 1)
+        for position, path in enumerate(paths) if source.get_type(path) in ('char', 'text')
+    ]
+    rows = []
+    for row in source.iter_values(ids, paths):
+        if texts:
+            row = list(row)  # noqa: PLW2901
+            for position, length in texts:
+                # To count them, it is enough to know that there is one
+                row[position] = (row[position] or '')[:length]
+        rows.append(row)
+    return rows
 
 
 def _is_empty(value, field_type):

@@ -44,8 +44,9 @@ class Grid:
             element for section in run.definition['sections']
             # A formula can show what is hidden
             if section['type'] != 'page_footer' and (not section['hidden'] or 'hidden' in section.get('conditions', {}))
-            for element in section['elements'] if element['type'] in ('text', 'field', 'summary', 'special')
+            for element in section['elements'] if element['type'] in ('text', 'field', 'summary', 'special', 'barcode')
         ]
+        elements += run.get_table_cells()
         self.starts = []
         for x in sorted(element['x'] for element in elements):
             if not self.starts or x - self.starts[-1] > TOLERANCE:
@@ -118,7 +119,7 @@ class Table:
     def _get_elements(self):
         elements = [
             element for element in self.run.sections['detail', None]['elements']
-            if element['type'] == 'field' or (element['type'] == 'text' and parse_references(element['text']))
+            if element['type'] == 'field' or (element['type'] in ('text', 'barcode') and parse_references(element['text']))
         ]
         return sorted(elements, key=lambda element: (element['x'], element['y']))
 

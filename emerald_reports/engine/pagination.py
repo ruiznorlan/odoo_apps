@@ -22,6 +22,13 @@ class Block:
     record: int  # index of the record that it shows
     group: object = None  # Group that it summarizes
     is_repeated: bool = False
+    needed: float = 0  # room for it and for what goes with it
+    headers: tuple = ()  # blocks to print again above it when it begins a page
+
+
+def section_kind(section):
+    """ Return the type of a section, or the one of which it is a part. """
+    return section.get('part_of', section['type'])
 
 
 @dataclass(slots=True)
@@ -63,7 +70,7 @@ class Paginator:
         page = self.pages[-1]
         if page.blocks and (
             section.get('new_page_before')
-            or (self._break_pending and section['type'] != 'report_footer')
+            or (self._break_pending and section_kind(section) != 'report_footer')
             or needed > self.free + EPSILON
         ):
             self._new_page(block)
@@ -75,7 +82,7 @@ class Paginator:
     def _new_page(self, block):
         self.pages.append(PagePlan(len(self.pages) + 1))
         self.free = self.body
-        for header in self.get_repeated_headers(block):
+        for header in [*self.get_repeated_headers(block), *block.headers]:
             if header.height + block.height <= self.free + EPSILON:
                 # With its original record, that determined its height
                 self._append(replace(header, is_repeated=True))
@@ -87,7 +94,8 @@ class Paginator:
                 positions = len(self._last_headers) and max(self._last_headers) + 1
             case 'group_header':
                 positions = block.group.position
-            case 'group_footer':
+            case 'group_footer' | 'table':
+                # None in the sections of the report
                 positions = block.group.position + 1
             case _:
                 return []

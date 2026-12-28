@@ -9,6 +9,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 from .fonts import font_name
+from .vector import iter_path
 
 
 def render_pdf(runs):
@@ -39,6 +40,10 @@ def _draw_run(canvas, run):
                     item['width'], item['height'], mask='auto',
                 )
                 continue
+            if item['type'] == 'path':
+                _draw_path(canvas, item, run.page_height)
+                # The state of the canvas is restored after each path
+                continue
             if item['color'] != color:
                 color = item['color']
                 canvas.setFillColor(color)
@@ -52,3 +57,23 @@ def _draw_run(canvas, run):
                 canvas.setFont(font_name(item['bold'], item['italic']), item['font_size'])
                 canvas.drawString(item['x'], run.page_height - item['y'], item['text'])
         canvas.showPage()
+
+
+def _draw_path(canvas, item, page_height):
+    path = canvas.beginPath()
+    for (start, *points), is_closed in iter_path(item['path']):
+        path.moveTo(start[0], page_height - start[1])
+        for x, y in points:
+            path.lineTo(x, page_height - y)
+        if is_closed:
+            path.close()
+    canvas.saveState()
+    if width := item.get('stroke_width'):
+        canvas.setStrokeColor(item['color'])
+        canvas.setLineWidth(width)
+        canvas.setLineJoin(1)
+        canvas.setLineCap(1)
+    else:
+        canvas.setFillColor(item['color'])
+    canvas.drawPath(path, stroke=1 if width else 0, fill=0 if width else 1)
+    canvas.restoreState()

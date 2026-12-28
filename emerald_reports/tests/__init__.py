@@ -13,6 +13,7 @@ from . import (
     test_objects,
     test_pagination,
     test_parameters,
+    test_pivot,
     test_print_menu,
     test_report_run,
     test_sql,

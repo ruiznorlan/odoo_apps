@@ -14,7 +14,7 @@ from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 
 from .datasource import RECORDS_PER_BATCH, Source
-from .definition import summary_specs
+from .definition import pivot_paths, summary_specs
 from .formulas import FIELD_TYPES, FormulaError, parse_formula
 from .parameters import get_field_type
 from .references import is_field
@@ -225,7 +225,7 @@ class FormulaSet:
         """ Check what is calculated before the totals, and the groups of these. """
         for path in [
             *(group['field'] for group in definition['groups']), *(path for path, _operation in specs),
-            *(total['field'] for total in definition['running_totals']),
+            *(total['field'] for total in definition['running_totals']), *pivot_paths(definition),
         ]:
             if self.uses_totals(path):
                 raise ValidationError(self.env._("“%s” uses totals: it cannot be grouped nor summarized.", path))

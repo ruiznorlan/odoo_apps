@@ -9,6 +9,8 @@ top left corner of the paper:
 * ``{'type': 'text', 'x', 'y', 'width', 'text', 'font_size', 'bold', 'italic', 'color'}``,
   where ``y`` is the baseline;
 * ``{'type': 'rect', 'x', 'y', 'width', 'height', 'color'}``;
+* ``{'type': 'path', 'path', 'color'}``, straight lines as in SVG, filled unless they have
+  a ``stroke_width``;
 * ``{'type': 'image', 'x', 'y', 'width', 'height', 'image'}``, the key of one of
   the images of the run.
 
@@ -25,6 +27,9 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tools.misc import format_time
 
+from .barcode import LABELS, BarcodeError, draw_barcode, get_text_baseline
+from .chart import ChartError, draw_chart, draw_message, make_chart_data
+from .crosstab import chart_as_crosstab, make_crosstab
 from .datasource import DataSource, resolve_path
 from .definition import (
     COLOR_RE,
@@ -32,24 +37,31 @@ from .definition import (
     field_paths,
     image_paths,
     page_size,
+    pivot_elements,
+    pivot_groups,
+    pivot_paths,
+    pivot_specs,
     summary_specs,
 )
+from .fonts import font_name, text_width
 from .formats import NEGATIVE_COLOR, format_day
 from .formula_source import FormulaContext, FormulaSet, FormulaSource
-from .grouping import Grouping, get_running_paths
+from .grouping import Grouping, get_running_paths, read_values
 from .images import make_image
-from .pagination import EPSILON, Block, Paginator
+from .pagination import EPSILON, Block, Paginator, section_kind
 from .parameters import ParameterSet
+from .pivot import Pivot
 from .references import fill_text, is_field, parse_references
 from .text_layout import get_growth, get_padding, layout_text
+from .vector import move_items
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
 INDENT = 12  # points, of the names of a hierarchical group
-SHAPES = ('line', 'box', 'image')
+SHAPES = ('line', 'box', 'image', 'chart')
 # Without meaning outside of a page
 PAGE_SPECIALS = {'page_number', 'page_count', 'page_n_of_m'}
-LINKED_SECTIONS = ('detail', *GROUP_SECTIONS, 'report_header', 'report_footer')
+LINKED_SECTIONS = ('detail', 'table', *GROUP_SECTIONS, 'report_header', 'report_footer')
 UNKNOWN = '000'  # page numbers during the pagination, to measure the texts that contain them
 # That a condition can return, besides the ones as #0F5C66
 COLORS = {
@@ -66,6 +78,7 @@ class PlacedElement:
     shift: float  # how much it moves down because of the ones above
     height: float
     lines: list = field(default_factory=list)
+    value: str = ''  # of a bar code
 
 
 @dataclass(slots=True)
@@ -119,7 +132,7 @@ class ReportRun:
         running_totals = self.formulas.get_running_totals(self.paths)
         source = source or DataSource(env, model_name, self.formulas.get_fields(
             [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs),
-             *(path for total in running_totals for path in get_running_paths(total))],
+             *(path for total in running_totals for path in get_running_paths(total)), *pivot_paths(definition)],
         ), self.image_paths)
         source.check_definition(definition)
         self.source = FormulaSource(source, self.formulas, name, self.parameters)
@@ -147,6 +160,9 @@ class ReportRun:
             - self._fixed_height('page_header') - self._fixed_height('page_footer')
         )
         self._text_layouts = {}
+        self._pivot_values = None
+        self._charts = {}
+        self._chart_tables = {}
         self.has_links = False
         self._group_numbers = {id(group): number for number, group in enumerate(self.grouping.all_groups)}
         self.images = {}  # the ones of the last composed pages, by key
@@ -170,7 +186,7 @@ class ReportRun:
         pages = {}
         for page in self.pages:
             for block in page.blocks:
-                if not block.is_repeated and block.section['type'] not in ('report_header', 'report_footer') and self.record_count:
+                if not block.is_repeated and section_kind(block.section) not in ('report_header', 'report_footer') and self.record_count:
                     for group in self.grouping.groups_by_record[block.record]:
                         pages.setdefault(id(group), page.number)
         for group in self.grouping.all_groups[1:]:
@@ -224,7 +240,8 @@ class ReportRun:
         """
         blocks = [block for page in self.pages for block in page.blocks if not block.is_repeated]
         page_header = self.sections['page_header', None]
-        position = 1 if blocks and blocks[0].section['type'] == 'report_header' else 0
+        blocks = [item for block in blocks for item in (block, *self._get_chart_tables(block))]
+        position = sum(section_kind(block.section) == 'report_header' for block in blocks)
         if not page_header['hidden'] and page_header['height']:
             blocks.insert(position, Block(page_header, page_header['height'], 0, self.grouping.root))
         for start in range(0, len(blocks), RECORDS_PER_BATCH):
@@ -255,7 +272,7 @@ class ReportRun:
                 element, None if element['type'] in SHAPES else self.get_content(element, record, block.record, block.group),
             ))
         level = 0
-        if section['type'] in GROUP_SECTIONS:
+        if section_kind(section) in GROUP_SECTIONS:
             level = block.group.position
         elif section['type'] == 'detail' and self.record_count:
             level = len(self.grouping.groups_by_record[block.record])
@@ -321,7 +338,7 @@ class ReportRun:
             """ Return the possible heights, the best one first. """
             block = blocks[index]
             if block.section['type'] != 'group_header':
-                return [block.height]
+                return [max(block.height, block.needed)]
             last = last_blocks[id(block.group)]
             options = [block.height + option for option in get_options(index + 1)] if index < last else [block.height]
             if self.groups[block.group.level]['keep_together']:
@@ -329,7 +346,7 @@ class ReportRun:
             return options
 
         if blocks[index].section['type'] != 'group_header':
-            return 0
+            return blocks[index].needed
         options = get_options(index)
         if index and blocks[index - 1].section['type'] == 'group_header':
             # The outer header has already made room for this one. Moving it would leave that one alone
@@ -340,7 +357,7 @@ class ReportRun:
         """ Return the index of the last block of each group, by ``id``. """
         result = {}
         for index, block in enumerate(blocks):
-            section_type = block.section['type']
+            section_type = section_kind(block.section)
             if section_type in ('report_header', 'report_footer'):
                 continue
             groups = self.grouping.groups_by_record[block.record]
@@ -358,11 +375,11 @@ class ReportRun:
         # Sections whose height, or whether they are printed, depends on their content
         flexible = {
             key for key, section in self.sections.items()
-            if section.get('suppress_blank')
+            if section.get('suppress_blank') or any(element['type'] == 'crosstab' for element in section['elements'])
             or (key[0] not in ('page_header', 'page_footer') and any(map(can_grow, section['elements'])))
         }
         reads_records = any(
-            element['type'] == 'field' or (element['type'] == 'text' and parse_references(element['text']))
+            element['type'] == 'field' or (element['type'] in ('text', 'barcode') and parse_references(element['text']))
             or element.get('conditions')
             for key in flexible for element in self.sections[key]['elements']
         ) or any('conditions' in section for section in self.sections.values())
@@ -379,12 +396,15 @@ class ReportRun:
                 section = self._apply_section_conditions(section, records[index - first:index - first + 1], index, group)
             if section['hidden'] or not section['height']:
                 return
+            record = records[index - first:index - first + 1]
+            if any(element['type'] == 'crosstab' for element in section['elements']):
+                blocks.extend(self._split_section(section, record, index, group))
+                return
             height = section['height']
             if (section_type, group_id) in flexible:
-                record = records[index - first:index - first + 1]
                 layout, height = self._layout_section(section, record, index, group)
                 if section['suppress_blank'] and not any(
-                    placed.lines or self._has_image(placed.element, record) for placed in layout
+                    placed.lines or placed.value or self._has_drawing(placed.element, record) for placed in layout
                 ):
                     return
             blocks.append(Block(section, height, index, group))
@@ -411,6 +431,151 @@ class ReportRun:
             add('group_footer', self.groups[group.level]['id'], last, group)
         add('report_footer', None, last, root)
         return blocks
+
+    # -------------------------------------------------------------------------
+    # Charts and cross-tabs
+    # -------------------------------------------------------------------------
+
+    def _get_pivot_values(self, group):
+        """ Return the fields of the charts and the cross-tabs, and their values in the records of a group. """
+        if self._pivot_values is None:
+            paths = pivot_paths(self.definition)
+            group_paths = {
+                item['field'] for element in pivot_elements(self.definition)
+                for rows, column in [pivot_groups(element)] for item in (*rows, column) if item
+            }
+            self._pivot_values = paths, read_values(self.source, self.ids, paths, group_paths)
+        paths, rows = self._pivot_values
+        return paths, rows[group.start:group.end]
+
+    def _split_section(self, section, record, index, group):
+        """ Return the blocks of a section with cross-tabs: each one of their rows can go on another page.
+
+        A table takes the whole width: the elements beside it are printed above.
+        """
+        tables = sorted((element for element in section['elements'] if element['type'] == 'crosstab'), key=lambda element: element['y'])
+        others = [element for element in section['elements'] if element['type'] != 'crosstab']
+        blocks = []
+        offset = 0
+
+        def add_part(elements, height):
+            part = {
+                # Only the first one is the header that can be repeated
+                **section, 'type': 'table' if blocks else section['type'], 'part_of': section['type'],
+                'elements': [{**element, 'y': max(round(element['y'] - offset, 2), 0)} for element in elements],
+            }
+            part['height'] = round(max([height, *(element['y'] + element['height'] for element in part['elements'])]), 2)
+            if not part['height']:
+                return
+            layout, total = self._layout_section(part, record, index, group)
+            if part['suppress_blank'] and not any(
+                placed.lines or placed.value or self._has_drawing(placed.element, record) for placed in layout
+            ):
+                return
+            blocks.append(Block(part, total, index, group))
+
+        for table in tables:
+            end = table['y'] + table['height']
+            above = [element for element in others if element['y'] < end - 0.01]
+            others = [element for element in others if element['y'] >= end - 0.01]
+            add_part(above, table['y'] - offset)
+            offset = end
+            if 'conditions' in table:
+                table = self._apply_conditions(table, record, index, group)  # noqa: PLW2901
+            if table and group.end > group.start:
+                blocks.extend(self._make_table_blocks(section, table, index, group))
+        add_part(others, section['height'] - offset)
+        for position, block in enumerate(blocks):
+            block.section['new_page_before'] = section.get('new_page_before', False) and position == 0
+            block.section['new_page_after'] = section.get('new_page_after', False) and position == len(blocks) - 1
+        return blocks
+
+    def _make_table_blocks(self, section, table, index, group, is_chart=False):
+        blocks = []
+        for part in make_crosstab(self.source, table, self._get_pivot_values(group), self.content_width):
+            headers = ()
+            for row in (*part.headers, *part.rows):
+                is_header = len(headers) < len(part.headers)
+                block = Block({
+                    'type': 'table', 'part_of': section['type'], 'height': row.height, 'elements': row.elements, 'hidden': False,
+                    'background': section['background'], 'is_chart': is_chart,
+                    **({'group': section['group']} if 'group' in section else {}),
+                }, row.height, index, group, headers=() if is_header else headers)
+                blocks.append(block)
+                if is_header:
+                    headers += (block,)
+            if headers:
+                # The first ones are not left alone at the end of a page
+                headers[0].needed = sum(header.height for header in headers) + (part.rows[0].height if part.rows else 0)
+                if not headers[0].section['elements']:
+                    # The space between two parts is not repeated
+                    for block in blocks:
+                        if block.headers == headers:
+                            block.headers = headers[1:]
+        return blocks
+
+    def _get_chart_tables(self, block):
+        """ Return the blocks with the data of the charts of a section, for the files without the drawing. """
+        if id(block) in self._chart_tables:
+            return self._chart_tables[id(block)]
+        result = self._chart_tables[id(block)] = []
+        for element in block.section['elements']:
+            if element['type'] != 'chart' or block.is_repeated or block.group.end == block.group.start:
+                continue
+            category = element['category']
+            table = chart_as_crosstab(
+                element, element['title'] or self._get_label(category['field']), self._get_label(element['value']['field']),
+            )
+            if Pivot.find_currencies(self.source, pivot_specs(element), self._get_pivot_values(block.group)) > 1:
+                # The table can have them, but not be sorted by them
+                table['rows'][0].update(sort=None, limit=None)
+            result += self._make_table_blocks(block.section, table, block.record, block.group, is_chart=True)
+        return result
+
+    def get_table_cells(self):
+        """ Return the cells of the cross-tabs and of the data of the charts, one per position. """
+        blocks = [block for page in self.pages for block in page.blocks if not block.is_repeated]
+        cells = [
+            element for block in blocks for item in (block, *self._get_chart_tables(block)) if item.section['type'] == 'table'
+            for element in item.section['elements'] if element['type'] == 'cell'
+        ]
+        return list({(element['x'], element['width']): element for element in cells}.values())
+
+    def _get_label(self, path):
+        if not is_field(path) or self.model_name not in self.env:
+            return path.lstrip('@').replace('_', ' ').capitalize()
+        return resolve_path(self.env[self.model_name], path)[-1]._description_string(self.env)
+
+    def _draw_chart(self, element, group):
+        """ Return the items of a chart, from the corner of its box. """
+        key = element['id'], id(group)
+        if key not in self._charts:
+            size = element['width'], element['height']
+            try:
+                data = make_chart_data(self.source, element, self._get_pivot_values(group))
+                self._charts[key] = draw_chart(self.env, element, data, *size)
+            except ChartError as error:
+                self._charts[key] = draw_message(str(error), element, *size)
+        return self._charts[key]
+
+    def _draw_barcode(self, placed):
+        """ Return the items of a bar code, from the corner of its box. A wrong value does not stop the report. """
+        element, style = placed.element, placed.element['style']
+        size = style['font_size'] if element['show_text'] and element['symbology'] != 'qr' else 0
+        try:
+            items, value = draw_barcode(element['symbology'], placed.value, element['width'], element['height'], style['color'], size)
+        except BarcodeError:
+            return draw_message(self.env._(
+                "“%(value)s” is not valid as %(code)s, or does not fit.", value=placed.value[:40], code=LABELS[element['symbology']],
+            ), element, element['width'], element['height'])
+        if size:
+            width = text_width(value, font_name(style['bold'], style['italic']), size)
+            items.append({
+                'type': 'text', 'x': max((element['width'] - width) / 2, 0), 'y': get_text_baseline(element['height'], size),
+                'width': round(width, 2), 'text': value, 'font_size': size, 'bold': style['bold'], 'italic': style['italic'],
+                'color': style['color'],
+            })
+        return items
 
     # -------------------------------------------------------------------------
     # Composition
@@ -441,7 +606,7 @@ class ReportRun:
         root = self.grouping.root
         # The page header shows the first record of the page and the footer the last one
         body = [
-            block for block in page.blocks if block.section['type'] != 'report_header' and not block.is_repeated
+            block for block in page.blocks if section_kind(block.section) != 'report_header' and not block.is_repeated
         ] or page.blocks
         first = body[0].record if body and page.number > 1 else 0
         last = body[-1].record if body else 0
@@ -464,7 +629,7 @@ class ReportRun:
             top += height
 
         blocks = list(page.blocks)
-        if blocks and blocks[0].section['type'] == 'report_header':
+        while page.number == 1 and blocks and section_kind(blocks[0].section) == 'report_header':
             header = blocks.pop(0)
             add(header.section, header.height, header.record, header.group)
         page_header = self.sections['page_header', None]
@@ -485,7 +650,7 @@ class ReportRun:
         """
         result = {}
         growths = []  # (bottom of the element in the design, displacement of what is below it)
-        indent = min(group.depth * INDENT, self.content_width / 2) if section['type'] in GROUP_SECTIONS else 0
+        indent = min(group.depth * INDENT, self.content_width / 2) if section_kind(section) in GROUP_SECTIONS and section['type'] != 'table' else 0
         for element in sorted(section['elements'], key=lambda element: element['y']):
             if indent and _prints_group_name(element):
                 # Only the name, so that the amounts stay in their column
@@ -498,7 +663,9 @@ class ReportRun:
                     continue
             lines = self._layout_element(section, element, record, index, group, page, shift)
             growth = get_growth(lines, element) if can_grow(element) else 0
-            result[element['id']] = PlacedElement(element, shift, element['height'] + growth, lines)
+            placed = result[element['id']] = PlacedElement(element, shift, element['height'] + growth, lines)
+            if element['type'] == 'barcode':
+                placed.value = self.get_content(element, record, index, group, page).texts[0].strip()
             if shift or growth:
                 growths.append((element['y'] + element['height'], shift + growth))
         for placed in result.values():
@@ -567,7 +734,7 @@ class ReportRun:
         return result
 
     def _layout_element(self, section, element, record, index, group, page, shift):
-        if element['type'] in SHAPES:
+        if element['type'] in (*SHAPES, 'barcode'):
             return []
         max_height = 0
         if can_grow(element):
@@ -598,7 +765,9 @@ class ReportRun:
         """
         source = self.source
         match element['type']:
-            case 'text':
+            case 'cell':
+                return Content(**element['content'])
+            case 'text' | 'barcode':
                 def get_value(is_special, name):
                     if is_special:
                         return self._get_special(name, record, index, group, page)[0]
@@ -670,7 +839,9 @@ class ReportRun:
                 return self._specials[name], True
         return self._specials[name], False
 
-    def _has_image(self, element, record):
+    def _has_drawing(self, element, record):
+        if element['type'] == 'chart':
+            return self.record_count > 0
         if element['type'] != 'image':
             return False
         return element['source'] != 'field' or bool(record and self.source.read(record, element['field']))
@@ -737,6 +908,12 @@ class ReportRun:
                 add_rect(x, y + placed.height - border, width, border, color)
                 add_rect(x, y + border, border, placed.height - 2 * border, color)
                 add_rect(x + width - border, y + border, border, placed.height - 2 * border, color)
+            drawing = ()
+            if element['type'] == 'chart':
+                drawing = self._draw_chart(element, group)
+            elif element['type'] == 'barcode' and placed.value:
+                drawing = self._draw_barcode(placed)
+            items.extend(move_items(drawing, x, y))
             link = self._get_link(element, index, group) if section['type'] in LINKED_SECTIONS else None
             for line in placed.lines:
                 color = line.get('color', style['color'])
@@ -782,7 +959,7 @@ def _get_background(section, index):
 
 
 def _depends_on_page(element):
-    return element.get('special') in PAGE_SPECIALS or (element['type'] == 'text' and any(
+    return element.get('special') in PAGE_SPECIALS or (element['type'] in ('text', 'barcode') and any(
         is_special and name in PAGE_SPECIALS for is_special, name in parse_references(element['text'])
     ))
 

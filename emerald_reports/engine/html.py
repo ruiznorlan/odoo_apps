@@ -50,6 +50,13 @@ def _draw(item):
     match item['type']:
         case 'rect':
             return f'<rect x="{item["x"]}" y="{item["y"]}" width="{item["width"]}" height="{item["height"]}" fill="{item["color"]}"/>\n'
+        case 'path' if width := item.get('stroke_width'):
+            return (
+                f'<path d="{item["path"]}" fill="none" stroke="{item["color"]}" stroke-width="{width}" '
+                'stroke-linejoin="round" stroke-linecap="round"/>\n'
+            )
+        case 'path':
+            return f'<path d="{item["path"]}" fill="{item["color"]}"/>\n'
         case 'image':
             return f'<use href="#image_{item["image"]}" x="{item["x"]}" y="{item["y"]}" width="{item["width"]}" height="{item["height"]}"/>\n'
     look = (' font-weight="700"' if item['bold'] else '') + (' font-style="italic"' if item['italic'] else '')

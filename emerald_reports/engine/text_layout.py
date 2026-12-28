@@ -70,6 +70,12 @@ def get_growth(lines, element):
     return round(max(0, bottom - element['height']), 2)
 
 
+def fit_text(text, font, size, width):
+    """ Return a text of one line, cut if it is wider than ``width``. """
+    text = ' '.join(text.split())
+    return text if text_width(text, font, size) <= width else _fit(text, font, size, width, ELLIPSIS)
+
+
 def _wrap(text, font, size, width, max_lines):
     lines = []
     for paragraph in text.splitlines():

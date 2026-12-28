@@ -62,6 +62,8 @@
                      t-att-data-page="this.state.page.number">
                     <t t-foreach="this.state.page.items" t-as="item" t-key="item_index">
                         <rect t-if="item.type === 'rect'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height" t-att-fill="item.color"/>
+                        <path t-elif="item.type === 'path'" t-att-d="item.path" t-att-fill="item.stroke_width ? 'none' : item.color" t-att-stroke="item.stroke_width ? item.color : null"
+                              t-att-stroke-width="item.stroke_width" stroke-linejoin="round" stroke-linecap="round"/>
                         <image t-elif="item.type === 'image'" t-att-x="item.x" t-att-y="item.y" t-att-width="item.width" t-att-height="item.height"
                                preserveAspectRatio="none" t-att-href="this.state.page.images[item.image]"/>
                         <text t-elif="item.link" class="o_emerald_reports_link" role="link" tabindex="0" t-on-click="() => this.openLink(item.link)" t-on-keydown="(ev) => ev.key === 'Enter' and this.openLink(item.link)"

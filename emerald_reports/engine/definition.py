@@ -30,7 +30,12 @@ PAGE_FORMATS = {
 }
 ORIENTATIONS = ('portrait', 'landscape')
 MARGINS = ('margin_top', 'margin_right', 'margin_bottom', 'margin_left')
-ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line', 'box', 'image')
+ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line', 'box', 'image', 'barcode', 'chart', 'crosstab')
+# They summarize the records of their section on their own
+PIVOT_TYPES = ('chart', 'crosstab')
+BARCODE_SYMBOLOGIES = ('qr', 'code128', 'code39', 'ean13', 'ean8', 'upca', 'itf')
+CHART_KINDS = ('bar', 'horizontal_bar', 'line', 'area', 'pie')
+CHART_COLOR = '#257DE0'
 IMAGE_SOURCES = ('file', 'field', 'company_logo')
 GROUP_SECTIONS = ('group_header', 'group_footer')
 SUMMARY_SECTIONS = (*GROUP_SECTIONS, 'report_header', 'report_footer')
@@ -58,6 +63,9 @@ MAX_PARAMETER_TEXT = 1000
 MAX_RULES = 30
 MAX_RUNNING_TOTALS = 30
 MAX_GROUPS_SHOWN = 10000
+MAX_TABLE_ROWS = 2  # fields in the rows of a cross-tab
+MAX_TABLE_VALUES = 3
+MAX_LABEL_LENGTH = 200
 
 PARAMETER_TYPES = ('text', 'number', 'date', 'boolean', 'record')
 RULE_OPERATORS = ('=', '!=', '<', '<=', '>', '>=', 'ilike', 'child_of')
@@ -113,8 +121,41 @@ def field_paths(definition):
         for element in section['elements']:
             if element['type'] == 'field':
                 paths.append(element['field'])
-            elif element['type'] == 'text':
+            elif element['type'] in ('text', 'barcode'):
                 paths.extend(name for is_special, name in parse_references(element['text']) if not is_special)
+    return list(dict.fromkeys(paths))
+
+
+def pivot_elements(definition):
+    """ Return the charts and the cross-tabs. """
+    return [
+        element for section in definition['sections'] for element in section['elements'] if element['type'] in PIVOT_TYPES
+    ]
+
+
+def pivot_groups(element):
+    """ Return what a chart or a cross-tab groups by: the rows and the column, that can be ``None``.
+
+    They are as the groups of a report, for :class:`Grouping`.
+    """
+    rows, column = ([element['category']], element['series']) if element['type'] == 'chart' else (element['rows'], element['column'])
+    options = {'sort': None, 'limit': None, 'others': False, 'hierarchical': False}
+    return [{**options, **row} for row in rows], {**options, **column} if column else None
+
+
+def pivot_specs(element):
+    """ Return the ``(field path, operation)`` of the values of a chart or a cross-tab. """
+    values = [element['value']] if element['type'] == 'chart' else element['values']
+    return list(dict.fromkeys((value['field'], value['operation']) for value in values))
+
+
+def pivot_paths(definition):
+    """ Return the distinct fields of the charts and the cross-tabs. """
+    paths = []
+    for element in pivot_elements(definition):
+        rows, column = pivot_groups(element)
+        paths += [group['field'] for group in (*rows, *([column] if column else []))]
+        paths += [path for path, _operation in pivot_specs(element)]
     return list(dict.fromkeys(paths))
 
 
@@ -587,7 +628,7 @@ class _Normalizer:
         }
         if conditions := self._conditions(element.get('conditions', {}), ELEMENT_CONDITIONS):
             result['conditions'] = conditions
-        if element_type == 'text':
+        if element_type in ('text', 'barcode'):
             text = self._expect(element.get('text'), str)
             if len(text) > MAX_TEXT_LENGTH:
                 raise ValidationError(self.env._("A text cannot have more than %s characters.", MAX_TEXT_LENGTH))
@@ -619,11 +660,86 @@ class _Normalizer:
                 if attachment_id is not None and (type(attachment_id) is not int or not 0 < attachment_id < 2**31):
                     self._fail()
                 result['attachment_id'] = attachment_id
+        elif element_type in PIVOT_TYPES:
+            if section_type not in SUMMARY_SECTIONS:
+                raise ValidationError(self.env._(
+                    "Charts and cross-tabs can only be placed in the headers and footers of the groups and of the report.",
+                ))
+            result.update(self._chart(element) if element_type == 'chart' else self._crosstab(element))
+        if element_type == 'barcode':
+            result['symbology'] = self._choice(element.get('symbology', 'code128'), BARCODE_SYMBOLOGIES)
+            result['show_text'] = self._expect(element.get('show_text', True), bool)
         if element_type in ('field', 'summary') or result.get('special') == 'print_date':
             result['format'] = self._format(element.get('format', {}))
         if element_type in ('text', 'field', 'summary') and section_type not in ('page_header', 'page_footer'):
             result['can_grow'] = self._expect(element.get('can_grow', False), bool)
         return result
+
+    def _dimension(self, dimension):
+        """ Return what a chart or a cross-tab groups by. """
+        return {
+            'field': self._path(self._expect(dimension, dict).get('field'), '@'),
+            'interval': self._choice(dimension['interval'], INTERVALS) if dimension.get('interval') else None,
+            'direction': self._choice(dimension.get('direction', 'asc'), DIRECTIONS),
+        }
+
+    def _title(self, value):
+        if len(self._expect(value, str)) > MAX_LABEL_LENGTH:
+            raise ValidationError(self.env._("A title cannot have more than %s characters.", MAX_LABEL_LENGTH))
+        return value.strip()
+
+    def _chart(self, element):
+        value = self._expect(element.get('value'), dict)
+        kind = self._choice(element.get('kind', 'bar'), CHART_KINDS)
+        category = self._dimension(element.get('category'))
+        return {
+            'kind': kind,
+            'category': {
+                **category,
+                # By the value, instead of the name
+                'sort': {
+                    'field': self._path(value.get('field'), '@'),
+                    'operation': self._choice(value.get('operation'), OPERATIONS),
+                } if element['category'].get('sort') else None,
+                'limit': self._limit(element['category'].get('limit')),
+                'others': self._expect(element['category'].get('others', False), bool),
+            },
+            'series': self._dimension(element['series']) if element.get('series') and kind != 'pie' else None,
+            'value': {
+                'field': self._path(value.get('field'), '@'),
+                'operation': self._choice(value.get('operation'), OPERATIONS),
+            },
+            'title': self._title(element.get('title', '')),
+            'stacked': self._expect(element.get('stacked', False), bool),
+            'legend': self._expect(element.get('legend', True), bool),
+            'show_values': self._expect(element.get('show_values', False), bool),
+            # The one of the only series
+            'chart_color': self._match(element.get('chart_color', CHART_COLOR), COLOR_RE).upper(),
+            'format': self._format(element.get('format', {})),
+        }
+
+    def _crosstab(self, element):
+        rows, values = self._expect(element.get('rows'), list), self._expect(element.get('values'), list)
+        if not 0 < len(rows) <= MAX_TABLE_ROWS or not 0 < len(values) <= MAX_TABLE_VALUES:
+            self._fail()
+        return {
+            'rows': [{**self._dimension(row), 'label': self._title(row.get('label', ''))} for row in rows],
+            'column': self._dimension(element['column']) if element.get('column') else None,
+            'values': [{
+                'field': self._path(self._expect(value, dict).get('field'), '@'),
+                'operation': self._choice(value.get('operation'), OPERATIONS),
+                'label': self._title(value.get('label', '')),
+                'format': self._format(value.get('format', {})),
+            } for value in values],
+            'row_totals': self._expect(element.get('row_totals', True), bool),
+            'column_totals': self._expect(element.get('column_totals', True), bool),
+            # Automatic by default
+            **{
+                name: None if element.get(name) is None else self._number(element[name], minimum=10)
+                for name in ('label_width', 'column_width')
+            },
+            'header_background': self._color(element.get('header_background')),
+        }
 
     def _percent_of(self, value, operation, group_id):
         """ Return what is the 100 % of a summary: ``report``, or the id of a group that contains its own. """

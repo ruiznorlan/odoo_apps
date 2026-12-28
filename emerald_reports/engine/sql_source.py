@@ -11,7 +11,7 @@ from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 
 from .datasource import Source, check_attachments, check_formulas, check_operations
-from .definition import field_paths, image_paths, summary_specs
+from .definition import field_paths, image_paths, pivot_paths, summary_specs
 from .parameters import check_parameters
 from .references import is_field
 from .sql_query import run_query
@@ -121,6 +121,7 @@ def check_columns(env, definition, types):
         raise ValidationError(env._("The images of a query cannot be printed."))
     names = [
         *field_paths(definition),
+        *pivot_paths(definition),
         *(path for path, _operation in summary_specs(definition)),
         *(group['field'] for group in definition['groups']),
         *(item['field'] for item in definition['data']['order']),

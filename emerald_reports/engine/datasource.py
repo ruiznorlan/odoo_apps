@@ -20,6 +20,10 @@ from .definition import (
     field_paths,
     image_paths,
     parse_domain,
+    pivot_elements,
+    pivot_groups,
+    pivot_paths,
+    pivot_specs,
     summary_specs,
 )
 from .formats import format_day, format_moment, format_number
@@ -315,7 +319,7 @@ def check_formulas(env, definition, get_type):
     """ Check the formulas and that the printed fields exist. Return the :class:`FormulaSet`. """
     from .formula_source import FormulaSet  # noqa: PLC0415 it needs the classes of this file
     formulas = FormulaSet(env, definition, get_type)
-    for path in field_paths(definition):
+    for path in [*field_paths(definition), *pivot_paths(definition)]:
         formulas.get_type(path)
     formulas.check_groups(definition, summary_specs(definition))
     return formulas
@@ -323,7 +327,9 @@ def check_formulas(env, definition, get_type):
 
 def check_operations(env, definition, get_type):
     """ Check that each summary and group suits the type of its field. """
+    pivots = pivot_elements(definition)
     for path, operation in [
+        *(spec for element in pivots for spec in pivot_specs(element)),
         *summary_specs(definition), *((total['field'], total['operation']) for total in definition['running_totals']),
     ]:
         field_type = get_type(path)
@@ -332,7 +338,11 @@ def check_operations(env, definition, get_type):
             or (operation in ('minimum', 'maximum') and field_type not in NUMERIC_TYPES | DATE_TYPES)
         ):
             raise ValidationError(env._("The field “%s” cannot be summarized with that operation.", path))
-    for group in definition['groups']:
+    for element in pivots:
+        if element['type'] == 'chart' and element['value']['operation'] != 'count' and get_type(element['value']['field']) not in NUMERIC_TYPES:
+            raise ValidationError(env._("A chart cannot draw the field “%s”: it is not a number.", element['value']['field']))
+    pivot_dimensions = [group for element in pivots for rows, column in [pivot_groups(element)] for group in (*rows, column) if group]
+    for group in [*definition['groups'], *pivot_dimensions]:
         field_type = get_type(group['field'])
         if group['interval'] and field_type not in DATE_TYPES:
             raise ValidationError(env._("Only dates can be grouped by interval."))
