@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Chart">
         <div t-if="this.hasFailed()" class="o_sapphire_message">The map could not be loaded.</div>
-        <div t-else="" class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect }" t-att-aria-label="this.props.label">
+        <div class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect, 'd-none': this.hasFailed() }" t-att-aria-label="this.props.label">
             <div class="o_sapphire_chart_canvas" t-ref="this.rootRef" t-attf-style="min-height: {{ this.minHeight() }}px"/>
         </div>
         <div t-if="this.note()" class="o_sapphire_note" t-out="this.note()"/>
@@ -32,9 +32,9 @@
             <div t-if="this.props.options.shape !== 'gauge'" class="o_sapphire_goal_bar" aria-hidden="true">
                 <div t-attf-style="width: {{ this.filled() }}%; background: {{ this.color() }}"/>
             </div>
-            <div class="o_sapphire_note" t-att-title="this.formatValue(data.goal)">
+            <div class="o_sapphire_note" t-att-title="this.formatGoal()">
                 <b t-if="this.percentage() >= 100" class="o_sapphire_goal_reached">✓ Goal reached:</b>
-                <b> <t t-out="this.percentage()"/> %</b> of <t t-out="this.formatValue(data.goal, { short: true })"/>
+                <b> <t t-out="this.percentage()"/> %</b> of <t t-out="this.formatGoal({ short: true })"/>
             </div>
         </div>
     </t>

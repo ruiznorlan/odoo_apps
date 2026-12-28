@@ -83,6 +83,7 @@ export class PiecePanel extends Component {
         this.state.isChoosingModel = false;
         if (model !== this.state.spec.model) {
             Object.assign(this.state.spec, EMPTY_SPEC);
+            this.setOption("unit", undefined);
             await this.describe(model);
         }
     }
@@ -91,7 +92,7 @@ export class PiecePanel extends Component {
     selectOwn(type) {
         this.state.isChoosingModel = false;
         this.state.description = null;
-        Object.assign(this.state.spec, EMPTY_SPEC, { piece_type: type, compare: false });
+        Object.assign(this.state.spec, EMPTY_SPEC, { piece_type: type, compare: false, options: {} });
         this.updateTitle();
     }
 

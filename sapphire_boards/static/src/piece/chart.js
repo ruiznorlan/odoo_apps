@@ -1,7 +1,7 @@
 // Copyright 2026 Norlan Ruiz
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import { Component, onWillUnmount, signal, t, useEffect, useProps } from "@odoo/owl";
+import { Component, onWillUnmount, signal, t, useEffect, useOnChange, useProps } from "@odoo/owl";
 import { getBaseOptions } from "./charts/common";
 import { pieceTypes } from "./piece_types";
 
@@ -44,9 +44,12 @@ export class Chart extends Component {
     /** @returns {boolean} if the chart can be drawn */
     isReady() {
         this.loads();
+        if (this.hasFailed()) {
+            return false;
+        }
         const loading = this.definition().load?.(this.props.data);
-        if (!loading || this.hasFailed()) {
-            return !loading;
+        if (!loading) {
+            return true;
         }
         loading.then(
             () => this.loads.set(this.loads() + 1),
@@ -71,6 +74,11 @@ export class Chart extends Component {
 
     setup() {
         this.chart = null;
+        // With new data, it is tried again
+        useOnChange(
+            () => [this.props.data],
+            () => this.hasFailed.set(false)
+        );
         this.observer = new ResizeObserver(() => this.chart?.resize());
         useEffect(() => {
             const el = this.rootRef();

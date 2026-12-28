@@ -129,11 +129,11 @@ function getTextColor(background) {
 }
 
 /**
- * The groups of one of the two sides of some pairs: the biggest ones, or all of them by date.
+ * The groups of one of the two sides of some pairs: the biggest ones, or the last ones by date.
  *
  * @param {"" | "2"} side
  */
-export function getSide(data, side, limit) {
+export function getSide(data, side, limit, dateLimit = limit) {
     const groups = new Map();
     for (const row of data.rows) {
         const key = row[`key${side}`];
@@ -144,7 +144,8 @@ export function getSide(data, side, limit) {
     const all = [...groups.values()];
     if (data[`is_date${side}`]) {
         // Without a date, at the end
-        return { groups: all.sort((a, b) => (!a.key) - !b.key || (a.key < b.key ? -1 : 1)), isWhole: true };
+        all.sort((a, b) => !a.key - !b.key || (a.key < b.key ? -1 : 1));
+        return { groups: all.slice(-dateLimit), isWhole: all.length <= dateLimit };
     }
     all.sort((a, b) => b.value - a.value);
     return { groups: all.slice(0, limit), isWhole: all.length <= limit };

@@ -7,6 +7,7 @@ import { pieceTypes } from "../piece_types";
 import { getCategoryAxis, getOpacity, getScale, getSide, getTooltip, getValueColor, hideIfWider } from "./common";
 
 const MAX_GROUPS = 15;
+const MAX_DATES = 60;
 const CELL_HEIGHT = 24;
 
 pieceTypes.add(
@@ -18,11 +19,11 @@ pieceTypes.add(
         needs: "groupby2",
         hasLimit: false,
         options: ["color", "labels", "unit"],
-        getMinHeight: (data) => getSide(data, "2", MAX_GROUPS).groups.length * CELL_HEIGHT + 60,
+        getMinHeight: (data) => getSide(data, "2", MAX_GROUPS, MAX_DATES).groups.length * CELL_HEIGHT + 60,
         getOptions(data, context) {
             const { colors, hasLabels, selected } = context;
-            const columns = getSide(data, "", MAX_GROUPS).groups;
-            const lines = getSide(data, "2", MAX_GROUPS).groups;
+            const columns = getSide(data, "", MAX_GROUPS, MAX_DATES).groups;
+            const lines = getSide(data, "2", MAX_GROUPS, MAX_DATES).groups;
             const places = [columns, lines].map((groups) => new Map(groups.map(({ key }, index) => [key, index])));
             const rows = data.rows.filter((row) => places[0].has(row.key) && places[1].has(row.key2));
             const scale = getScale(rows, data, context);
@@ -61,7 +62,7 @@ pieceTypes.add(
             };
         },
         getNote(data) {
-            const isWhole = !data.truncated && ["", "2"].every((side) => getSide(data, side, MAX_GROUPS).isWhole);
+            const isWhole = !data.truncated && ["", "2"].every((side) => getSide(data, side, MAX_GROUPS, MAX_DATES).isWhole);
             return isWhole ? "" : _t("Only the biggest groups are shown.");
         },
     },

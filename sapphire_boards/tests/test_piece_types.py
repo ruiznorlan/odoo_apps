@@ -260,3 +260,69 @@ class TestPieceTypes(TransactionCase):
             {piece.name: piece.piece_type for piece in board.piece_ids},
             {'pie': 'donut', 'bar': 'bar'},
         )
+
+    # -------------------------------------------------------------------------
+    # Limits
+    # -------------------------------------------------------------------------
+
+    def test_goal_of_data_without_period(self):
+        data = self.read('month', piece_type='goal', goal=100, goal_per='month', date_field='none')
+        self.assertIsNone(data['goal'])
+        self.assertFalse(data['follows_period'])
+        self.assertEqual(self.read('month', piece_type='goal', goal=100, date_field='none')['goal'], 100)
+
+    def test_wrong_goals(self):
+        for values in ({'goal': float('nan')}, {'goal': float('inf')}, {'goal': 1e308}, {'goal': 1, 'goal_per': 'week'}):
+            with self.subTest(values):
+                self.assertEqual(self.read('year', piece_type='goal', **values)['status'], 'invalid')
+        board = self.env['sapphire.board'].create({'name': 'Goals'})
+        with self.assertRaises(ValidationError):
+            self.env['sapphire.piece'].create({
+                'name': 'Goal', 'board_id': board.id, 'model': 'res.partner', 'piece_type': 'goal', 'goal': float('nan'),
+            })
+
+    def test_rows_need_a_group(self):
+        for piece_type in ROW_TYPES:
+            with self.subTest(piece_type):
+                self.assertEqual(self.read(piece_type=piece_type, measure2='__count')['status'], 'invalid')
+
+    def test_places_of_the_contact_sorted_by_name(self):
+        countries = [self.env.ref(f'base.{code}') for code in ('ch', 'cr', 'de')]
+        users = self.env['res.users'].create([
+            {'name': country.name, 'login': f'sapphire_{country.code}', 'country_id': country.id} for country in countries
+        ])
+        spec = {'model': 'res.users', 'domain': str([('id', 'in', users.ids)]), 'groupby': 'partner_id.country_id', 'sort': 'group'}
+        data = self.read(piece_type='table', **spec)
+        self.assertEqual([row['label'] for row in data['rows']], ['Costa Rica', 'Germany', 'Switzerland'])
+        data = self.read(piece_type='table', limit=2, **spec)
+        self.assertEqual([row['label'] for row in data['rows']], ['Costa Rica', 'Germany'])
+        self.assertTrue(data['truncated'])
+
+    def test_too_many_pairs(self):
+        # 30 groups of 20: each of those that are shown has all its pairs
+        domain = self.new_contacts([
+            {'name': 'Pair', 'function': f'Function {row:02}', 'website': f'http://{column}.example.com', 'color': row + 1}
+            for row in range(30) for column in range(20)
+        ])
+        data = self.read(piece_type='heatmap', domain=domain, groupby='function', groupby2='website', measure='color:sum')
+        self.assertTrue(data['truncated'])
+        self.assertEqual(len(data['rows']), 15 * 15)
+        self.assertEqual({row['label'] for row in data['rows']}, {f'Function {row:02}' for row in range(15, 30)})
+
+    def test_wrong_date_in_a_pair(self):
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_partner SET create_date = '0202-05-05' WHERE id = %s", [self.partners[0].id])
+        self.env.invalidate_all()
+        for groupby, groupby2 in (('create_date:month', 'function'), ('function', 'create_date:month')):
+            with self.subTest(groupby):
+                self.assert_rows_open_their_records(self.read(piece_type='heatmap', groupby=groupby, groupby2=groupby2)['rows'])
+
+    def test_click_on_two_dates(self):
+        query = {'period': {'id': 'all'}, 'filters': [
+            {'model': 'res.partner', 'groupby': 'create_date:month', 'values': ['2026-10-01 06:00:00']},
+            {'model': 'res.partner', 'groupby': 'write_date:month', 'values': ['2026-12-01 06:00:00']},
+        ]}
+        data = self.Piece.preview_data({'model': 'res.users'}, query)
+        self.assertEqual(data['ignored'], [1])
+        # In the same data each one filters its own date
+        self.assertEqual(self.Piece.preview_data(self.spec, query)['ignored'], [])

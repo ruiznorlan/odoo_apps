@@ -108,3 +108,10 @@ class TestTasks(TransactionCase):
         board = self.as_user(self.board, self.owner)
         self.assertEqual([piece['piece_type'] for piece in board.get_board()['pieces']], ['task'])
         self.assertEqual(board.get_filter_candidates(), [])
+
+    def test_copy_a_list_that_shows_something_else(self):
+        self.piece.write({'piece_type': 'kpi', 'model': 'res.partner'})
+        copy = self.board.copy()
+        self.assertFalse(copy.piece_ids.task_ids)
+        # They are still there if it is a list again
+        self.assertEqual(self.piece.task_ids, self.task)

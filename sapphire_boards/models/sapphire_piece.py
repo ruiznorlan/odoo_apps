@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import ast
+import math
 from datetime import date, datetime
 
 from psycopg2 import DataError
@@ -36,6 +37,11 @@ LINE_TYPES = ('line', 'area')
 # The groups are shares of a total
 SHARE_TYPES = ('pie', 'donut', 'funnel')
 PAIR_TYPES = ('heatmap', 'sankey')
+# The groups of each side, if there are too many pairs to read them all
+MAX_SIDE = 15
+MAX_SIDE_DATES = 60
+TOTAL_TYPES = ('kpi', 'goal')
+MAX_GOAL = 1e15
 # They have contents of their own instead of data of Odoo
 OWN_TYPES = ('task',)
 # The fields that place a group on a map, and that map
@@ -99,7 +105,7 @@ class SapphirePiece(models.Model):
         "The piece is outside of the board.",
     )
 
-    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit', 'date_field', 'piece_type', 'groupby2', 'measure2')
+    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit', 'date_field', 'piece_type', 'groupby2', 'measure2', 'goal', 'goal_per')
     def _check_spec(self):
         for piece in self:
             if piece.piece_type not in OWN_TYPES:
@@ -118,6 +124,14 @@ class SapphirePiece(models.Model):
             # The access of the origin is checked before and the one of the destination would not be
             self.env['sapphire.board'].browse(vals['board_id']).check_access('write')
         return super().write(vals)
+
+    def copy_data(self, default=None):
+        vals_list = super().copy_data(default)
+        for vals in vals_list:
+            if vals.get('piece_type') != 'task':
+                # Those of a list that now shows something else are kept, in case it is a list again
+                vals.pop('task_ids', None)
+        return vals_list
 
     # -------------------------------------------------------------------------
     # Client
@@ -261,7 +275,8 @@ class SapphirePiece(models.Model):
             [total] = Model.formatted_read_group(domain, [], [aggregate])
             result['total'] = total[aggregate] or 0
             if spec['piece_type'] == 'goal':
-                result['goal'] = self._get_period_goal(spec, start, stop)
+                result['goal'] = self._get_period_goal(spec, *((start, stop) if date_path else (None, None)))
+                result['follows_period'] = bool(date_path)
             if can_compare:
                 elapsed = self._get_elapsed_range(start, stop)
                 previous = self._shift_range(*elapsed, step)
@@ -320,7 +335,13 @@ class SapphirePiece(models.Model):
                 'value': f'{aggregate} DESC, {groupby}',
                 'value_asc': f'{aggregate} ASC, {groupby}',
             }.get(spec['sort'], groupby)
-            groups = Model.formatted_read_group(domain, [groupby], [aggregate], order=order, limit=limit + 1)
+            is_far = order == groupby and '.' in groupby
+            groups = Model.formatted_read_group(
+                domain, [groupby], [aggregate], order=order, limit=(MAX_LIMIT if is_far else limit) + 1,
+            )
+            if is_far:
+                # Odoo sorts by name the links of the data, but not those of their links
+                groups.sort(key=lambda group: (not group[groupby], self._format_group(Model, groupby, group[groupby])['label']))
             groups, truncated = groups[:limit], 'first' if len(groups) > limit else False
         result['truncated'] = truncated
         result['rows'] = [{
@@ -340,26 +361,56 @@ class SapphirePiece(models.Model):
         return result
 
     def _read_pairs(self, Model, domain, groupby, groupby2, aggregate):
-        """ Return the data split by two fields: only the biggest pairs, as nobody reads thousands of them. """
-        groups = Model.formatted_read_group(
-            domain, [groupby, groupby2], [aggregate], order=f'{aggregate} DESC, {groupby}, {groupby2}', limit=MAX_LIMIT + 1,
-        )
+        """ Return the data split by two fields. If there are too many pairs, all those of the biggest groups. """
+        order = f'{aggregate} DESC, {groupby}, {groupby2}'
+        groups = Model.formatted_read_group(domain, [groupby, groupby2], [aggregate], order=order, limit=MAX_LIMIT + 1)
+        is_truncated = len(groups) > MAX_LIMIT
+        if is_truncated:
+            # Not the biggest pairs: the rest of the pairs of a group would look like if they had no data
+            for side in (groupby, groupby2):
+                domain &= self._get_side_domain(Model, domain, side, aggregate)
+            groups = Model.formatted_read_group(domain, [groupby, groupby2], [aggregate], order=order)
         rows = []
-        for group in groups[:MAX_LIMIT]:
-            pair = self._format_group(Model, groupby2, group[groupby2])
+        for group in groups:
+            first, second = (self._format_group(Model, side, group[side]) for side in (groupby, groupby2))
+            pair_domain = group['__extra_domain']
+            if 'domain' in first or 'domain' in second:
+                pair_domain = list(
+                    self._get_group_domain(Model, groupby, first['key']) & self._get_group_domain(Model, groupby2, second['key']),
+                )
             rows.append({
-                **self._format_group(Model, groupby, group[groupby]),
-                'key2': pair['key'],
-                'label2': pair['label'],
+                'key': first['key'],
+                'label': first['label'],
+                'key2': second['key'],
+                'label2': second['label'],
                 'value': group[aggregate] or 0,
-                'domain': group['__extra_domain'],
+                'domain': pair_domain,
             })
         return {
             'rows': rows,
-            'truncated': 'first' if len(groups) > MAX_LIMIT else False,
+            'truncated': 'first' if is_truncated else False,
             'group_label2': self._get_group_label(Model, groupby2),
             'is_date2': ':' in groupby2,
         }
+
+    def _get_side_domain(self, Model, domain, groupby, aggregate):
+        """ Return the domain of the biggest groups of a field, or of the last ones if it is a date. """
+        is_date = ':' in groupby
+        groups = Model.formatted_read_group(
+            domain, [groupby], [aggregate],
+            order=f'{groupby} DESC' if is_date else f'{aggregate} DESC, {groupby}',
+            limit=MAX_SIDE_DATES if is_date else MAX_SIDE,
+        )
+        return Domain.OR(
+            self._get_group_domain(Model, groupby, self._format_group(Model, groupby, group[groupby])['key']) for group in groups
+        )
+
+    def _get_group_domain(self, Model, groupby, key):
+        """ Return the domain of a group from its key. """
+        path, _separator, granularity = groupby.partition(':')
+        if granularity and key:
+            return self._get_range_domain(Model, path, *self._get_group_range(self._get_field(Model, path), granularity, key))
+        return Domain(path, '=', key)
 
     def _read_points(self, Model, domain, groupby, aggregate, spec, limit):
         """ Return two measures of each group. """
@@ -488,7 +539,7 @@ class SapphirePiece(models.Model):
             raise ValidationError(self.env._("The data “%s” is not available.", model_name))
         limit = spec['limit']
         texts = [value for name, value in spec.items() if name not in ('model', 'limit', 'goal')]
-        if not isinstance(limit, int) or limit < 0 or not isinstance(spec['goal'], (int, float)) or not all(text is False or isinstance(text, str) for text in texts):
+        if not isinstance(limit, int) or limit < 0 or not self._is_valid_goal(spec) or not all(text is False or isinstance(text, str) for text in texts):
             raise ValidationError(self.env._("The piece has a value that is not valid."))
         self._get_aggregate(Model, spec['measure'])
         if spec['groupby']:
@@ -503,18 +554,23 @@ class SapphirePiece(models.Model):
             self._check_groupby(Model, spec['groupby2'])
         elif piece_type == 'goal' and spec['groupby']:
             raise ValidationError(self.env._("A goal is only for a total."))
+        elif piece_type not in TOTAL_TYPES and not spec['groupby']:
+            raise ValidationError(self.env._("Choose how to split the data."))
         elif piece_type == 'scatter':
-            if not spec['groupby']:
-                raise ValidationError(self.env._("Choose how to split the data."))
             self._get_aggregate(Model, spec['measure2'])
         elif piece_type == 'map' and (
-            not spec['groupby'] or ':' in spec['groupby']
+            ':' in spec['groupby']
             or getattr(self._get_field(Model, spec['groupby']), 'comodel_name', None) not in MAPS
         ):
             raise ValidationError(self.env._("A map needs the data split by country or by province."))
-        if spec['goal_per'] and spec['goal_per'] not in STEPS:
-            raise ValidationError(self.env._("The piece has a value that is not valid."))
         return Model
+
+    def _is_valid_goal(self, spec):
+        goal = spec['goal']
+        return (
+            isinstance(goal, (int, float)) and math.isfinite(goal) and abs(goal) <= MAX_GOAL
+            and (not spec['goal_per'] or spec['goal_per'] in dict(self._fields['goal_per'].selection))
+        )
 
     def _get_aggregate(self, Model, measure):
         """ Return the aggregate for the ORM and the type of its value. """

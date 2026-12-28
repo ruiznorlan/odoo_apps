@@ -152,9 +152,14 @@ class SapphirePieceFilter(models.AbstractModel):
         date_path = self._get_date_path(Model, spec)
         start, stop, step = period
         shortest = None
+        dates = {}
         for index, board_filter in enumerate(filters or []):
             filter_domain = self._get_filter_domain(Model, spec, board_filter)
             days = filter_domain is not None and date_path and self._get_filter_days(Model, spec, board_filter, date_path)
+            path, _separator, granularity = board_filter['groupby'].partition(':')
+            if granularity and board_filter['model'] != Model._name and dates.setdefault(board_filter['model'], path) != path:
+                # Two dates of other data, such as those of an invoice and of its payment, cannot be the only one of these
+                filter_domain = None
             if filter_domain is None:
                 ignored.append(index)
             elif days:

@@ -16,6 +16,13 @@ export class Goal extends Component {
         return formatValue(value, this.props.data, options);
     }
 
+    /** The part of a goal for some days can have decimals, also if what is measured has not. */
+    formatGoal(options) {
+        const { data } = this.props;
+        const type = data.type === "integer" && !Number.isInteger(data.goal) ? "float" : data.type;
+        return formatValue(data.goal, { ...data, type }, options);
+    }
+
     /** Below 100 until it is reached, however close it is. */
     percentage() {
         const { total, goal } = this.props.data;
@@ -42,7 +49,10 @@ pieceTypes.add(
         source: "total",
         needs: "goal",
         options: ["shape", "color", "unit"],
-        getProblem({ goal }) {
+        getProblem({ goal, follows_period }) {
+            if (goal === null && !follows_period) {
+                return _t("The goal depends on the period, and these data do not follow it.");
+            }
             if (goal === null) {
                 return _t("Choose a period to see the goal.");
             }

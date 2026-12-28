@@ -28,7 +28,7 @@ pieceTypes.add(
         getProblem: (data) =>
             hasNegatives(data.rows) && _t("Some values are negative, and this chart cannot show them. Choose bars or a table."),
         getOptions(data, { colors, color, selected }) {
-            const { sides, rows } = getLinks(data);
+            const { sides, rows, isWhole } = getLinks(data);
             // The same group can be on both sides: each one has its own name
             const labels = {};
             const nodes = sides.flatMap(({ groups }, side) =>
@@ -69,7 +69,8 @@ pieceTypes.add(
                                 getTooltip(
                                     dataType === "edge"
                                         ? `${item.row.label} → ${item.row.label2}: ${formatValue(value, data)}`
-                                        : `${labels[name]}: ${formatValue(value, data)}`
+                                        : // The sum of what is drawn is not the total of the group
+                                          isWhole ? `${labels[name]}: ${formatValue(value, data)}` : labels[name]
                                 ),
                         },
                     },
