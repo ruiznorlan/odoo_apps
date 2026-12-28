@@ -101,7 +101,7 @@ También `Average`, `Count`, `Minimum` y `Maximum`. El segundo campo debe ser un
 
 ## Reglas que conviene conocer
 
-- **Vacíos.** Una operación con un valor vacío queda vacía, igual que una división entre cero. Use `Coalesce({campo}, 0)` para tratarlo como cero. Al unir con `&`, un vacío no añade nada.
+- **Vacíos.** Una operación con un valor vacío queda vacía, igual que una división entre cero. Use `Coalesce({campo}, 0)` para tratarlo como cero. Al unir con `&`, un vacío no añade nada. Una comparación con un vacío tampoco es verdadera ni falsa: `Not` la deja vacía, y una condición vacía no se cumple.
 - **Monedas.** Un importe conserva su moneda al sumarlo o multiplicarlo. Si se suman o comparan importes de monedas distintas, el resultado queda vacío: nunca se convierten. Un total con varias monedas también queda vacío dentro de una fórmula.
 - **Listas de opciones y relaciones.** Se comparan por el texto que se ve, que cambia con el idioma. Para una comparación fija use `Code({state}) = "sale"`.
 - **Fechas con hora.** Usan la zona horaria del usuario.

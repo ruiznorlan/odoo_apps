@@ -200,10 +200,7 @@ class _Parser:
     def _make_logic(self, position, left, right, is_and):
         self.check(left, 'boolean')
         self.check(right, 'boolean')
-        first, second = left.run, right.run
-        if is_and:
-            return self.make('boolean', lambda context: bool(first(context)) and bool(second(context)), position, left, right)
-        return self.make('boolean', lambda context: bool(first(context)) or bool(second(context)), position, left, right)
+        return self.make('boolean', partial(_combine, [left.run, right.run], not is_and), position, left, right)
 
     def parse_not(self):
         position, count = self.position, 0
@@ -240,7 +237,7 @@ class _Parser:
         self.expect(']')
         comparisons = [self._make_comparison('=', left, item, item.position).run for item in items]
         return self.make(
-            'boolean', lambda context: any(compare(context) for compare in comparisons), position, left, *items,
+            'boolean', partial(_combine, comparisons, True), position, left, *items,
         )
 
     def _make_comparison(self, operator, left, right, position):
@@ -345,7 +342,7 @@ class _Parser:
         kind, value, position = self.next()
         match kind, value:
             case 'number', _:
-                number = float(value) if '.' in value else int(value)
+                number = math.inf if len(value) > 50 else float(value) if '.' in value else int(value)
                 if number > 1e15:
                     raise FormulaError(self.env._("This number is too large."), position)
                 return self.make('number', lambda context: number, position)
@@ -530,6 +527,21 @@ def _limit(text):
     return text[:MAX_TEXT_LENGTH]
 
 
+def _combine(runs, decisive, context):
+    """ Return whether one of the conditions is true or, if ``decisive`` is false, whether all of them are.
+
+    Without a value, a condition could be either: the result is also empty unless the others decide it.
+    """
+    result = not decisive
+    for run in runs:
+        value = run(context)
+        if value is decisive:
+            return decisive
+        if value is None:
+            result = None
+    return result
+
+
 def _finite(number):
     if isinstance(number, complex) or (isinstance(number, float) and not math.isfinite(number)):
         return None
@@ -665,6 +677,11 @@ def _convert(node, node_type):
             value = node.run(context)
             return None if value is None else (value, False)
         return convert
+    if node_type == 'datetime':
+        def convert(context):
+            value = node.run(context)
+            return context.from_day(value) if isinstance(value, date) and not isinstance(value, datetime) else value
+        return convert
     return node.run
 
 
@@ -760,8 +777,6 @@ def _build_extreme(choose):
                 return None
             if node_type == 'money' and len({currency for _amount, currency in values if currency}) > 1:
                 return None
-            if node_type == 'datetime':
-                values = [value if isinstance(value, datetime) else datetime(value.year, value.month, value.day) for value in values]
             return choose(values)
         return parser.make(node_type, run, position, *arguments)
     return build
@@ -887,7 +902,9 @@ def _build_in_words(parser, arguments, position):
         if abs(amount) >= 1e15:
             return ''
         if currency_id:
-            return context.env['res.currency'].browse(currency_id).amount_to_text(amount)
+            currency = context.env['res.currency'].browse(currency_id).exists()
+            if currency:
+                return currency.amount_to_text(amount)
         try:
             return num2words(amount, lang=get_lang(context.env).iso_code)
         except NotImplementedError:
@@ -901,7 +918,7 @@ def _build_currency(parser, arguments, position):
 
     def get(context):
         value = run(context)
-        return context.env['res.currency'].browse(value[1]).name if value and value[1] else ''
+        return context.env['res.currency'].browse(value[1]).exists().name or '' if value and value[1] else ''
     return parser.make('text', get, position, *arguments)
 
 
@@ -913,6 +930,14 @@ def _build_amount(parser, arguments, position):
         value = run(context)
         return None if value is None else _as_money(value)[0]
     return parser.make('number', get, position, *arguments)
+
+
+def _replace(text, old, new):
+    if not old:
+        return text
+    growth = len(new) - len(old)
+    # The rest would be cut anyway
+    return text.replace(old, new, max(MAX_TEXT_LENGTH - len(text), 0) // growth + 1 if growth > 0 else -1)
 
 
 def _to_number(text):
@@ -936,10 +961,7 @@ FUNCTIONS = {
     'left': (2, 2, _simple('text', lambda text, length: text[:max(int(length), 0)], 'text', 'number')),
     'right': (2, 2, _simple('text', lambda text, length: text[max(len(text) - max(int(length), 0), 0):], 'text', 'number')),
     'mid': (2, 3, _simple('text', _middle, 'text', 'number', 'number')),
-    'replace': (3, 3, _simple(
-        'text', lambda text, old, new: _limit(text)[:MAX_TEXT_LENGTH // max(len(new), 1) or 1].replace(old, new)
-        if len(text) * max(len(new), 1) > 10**7 else (text.replace(old, new) if old else text), 'text', 'text', 'text',
-    )),
+    'replace': (3, 3, _simple('text', _replace, 'text', 'text', 'text')),
     'contains': (2, 2, _simple('boolean', lambda text, part: part.casefold() in text.casefold(), 'text', 'text')),
     'startswith': (2, 2, _simple('boolean', lambda text, part: text.casefold().startswith(part.casefold()), 'text', 'text')),
     'endswith': (2, 2, _simple('boolean', lambda text, part: text.casefold().endswith(part.casefold()), 'text', 'text')),

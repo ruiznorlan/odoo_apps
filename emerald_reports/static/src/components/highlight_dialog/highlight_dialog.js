@@ -130,7 +130,7 @@ export class HighlightDialog extends Component {
         }
         if (rules.some(({ bold }) => bold)) {
             conditions.bold = rules
-                .map(({ condition, bold }) => `If ${condition} Then ${bold}`)
+                .map(({ condition, bold }) => `If ${condition} Then ${bold ? "true" : "Null"}`)
                 .join("\nElse ");
         }
         this.props.onSave(conditions);

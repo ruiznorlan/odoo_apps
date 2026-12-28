@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 06:14+0000\n"
-"PO-Revision-Date: 2026-12-28 06:14+0000\n"
+"POT-Creation-Date: 2026-12-28 06:23+0000\n"
+"PO-Revision-Date: 2026-12-28 06:23+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -1913,13 +1913,27 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
-msgid "The formula “%s” depends on itself, or on too many others."
+msgid "The formula “%s” depends on itself."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/formula_source.py:0
+msgid "The formula “%s” depends on too many others, one after another."
 msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid "The formulas of this report have too many levels."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/formula_source.py:0
+msgid ""
+"The formulas of this report take too long to calculate. Simplify them or "
+"filter the records."
 msgstr ""
 
 #. module: emerald_reports
@@ -2154,6 +2168,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid "There are too many objects on each page. Make the sections taller."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/formula_source.py:0
+msgid ""
+"There are two groups by “%s”: a formula cannot know which total to use."
 msgstr ""
 
 #. module: emerald_reports

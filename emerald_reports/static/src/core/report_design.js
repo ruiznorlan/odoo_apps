@@ -309,6 +309,12 @@ export class ReportDesign {
         const { definition } = this.state;
         const pattern = new RegExp(`\\{\\s*@${previousName}\\s*\\}`, "g");
         const replace = (text) => text.replace(pattern, `{@${name}}`);
+        const updateElement = (element) => {
+            update(element);
+            if (element.type === "text") {
+                element.text = replace(element.text);
+            }
+        };
         const update = (item) => {
             if (item.field === `@${previousName}`) {
                 item.field = `@${name}`;
@@ -326,19 +332,24 @@ export class ReportDesign {
         definition.groups.forEach(update);
         for (const section of definition.sections) {
             update(section);
-            for (const element of section.elements) {
-                update(element);
-                if (element.type === "text") {
-                    element.text = replace(element.text);
-                }
-            }
+            section.elements.forEach(updateElement);
         }
+        this.clipboard = this.clipboard.map((copied) => {
+            const element = JSON.parse(copied.element);
+            updateElement(element);
+            return { ...copied, element: JSON.stringify(element) };
+        });
     }
 
     isFormulaUsed(name) {
         const { formulas, groups, sections } = this.state.definition;
         const others = formulas.filter((formula) => formula.name !== name);
         const content = JSON.stringify([others, groups, sections]);
+        return this.usesFormula(content, name);
+    }
+
+    /** Whether a part of the definition, as JSON, uses a formula. */
+    usesFormula(content, name) {
         return (
             content.includes(`"field":"@${name}"`) ||
             new RegExp(`\\{\\s*@${name}\\s*\\}`).test(content)
@@ -348,6 +359,8 @@ export class ReportDesign {
     removeFormula(name) {
         const { definition } = this.state;
         definition.formulas = definition.formulas.filter((formula) => formula.name !== name);
+        // A copied object could still use it
+        this.clipboard = this.clipboard.filter(({ element }) => !this.usesFormula(element, name));
     }
 
     /** Set the formula of a property of an object or a section, or remove it without `text`. */
@@ -885,6 +898,8 @@ export class ReportDesign {
                 style: { ...element.style, bold: true },
             };
             delete summary.can_grow;
+            // They depend on each record
+            delete summary.conditions;
             this.setOperation(summary, operation);
             section.elements.push(summary);
             this.fitSection(section);

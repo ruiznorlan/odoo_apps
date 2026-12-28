@@ -19,6 +19,8 @@ from odoo.tools.misc import babel_locale_parse, format_date, get_lang
 
 from .datasource import DATE_TYPES, NUMERIC_TYPES
 
+MAX_KEY_LENGTH = 500  # characters that tell two groups apart
+
 
 @dataclass(slots=True)
 class Group:
@@ -38,7 +40,7 @@ class Grouping:
         self.groups = groups
         self.first_week_day = int(get_lang(source.env).week_start) - 1  # 0 is Monday
         paths = list(dict.fromkeys([group['field'] for group in groups] + [path for path, _operation in specs]))
-        rows = list(source.iter_values(ids, paths)) if paths else []
+        rows = self._read(ids, paths) if paths else []
         columns = {path: position for position, path in enumerate(paths)}
 
         # Sort by the last group first: the sort is stable, so the records of
@@ -61,6 +63,22 @@ class Grouping:
         self.groups_by_record = []
         self._build_groups(positions, keys)
         self._summarize(specs, columns, [rows[position] for position in positions] if rows else [])
+
+    def _read(self, ids, paths):
+        """ Return the values of each record. The long texts are cut, as all of them are kept in memory. """
+        texts = [
+            (position, MAX_KEY_LENGTH if any(group['field'] == path for group in self.groups) else 1)
+            for position, path in enumerate(paths) if self.source.get_type(path) in ('char', 'text')
+        ]
+        rows = []
+        for row in self.source.iter_values(ids, paths):
+            if texts:
+                row = list(row)  # noqa: PLW2901
+                for position, length in texts:
+                    # To count them, it is enough to know that there is one
+                    row[position] = (row[position] or '')[:length]
+            rows.append(row)
+        return rows
 
     def _build_groups(self, positions, keys):
         self.all_groups = [self.root]
@@ -150,6 +168,9 @@ class Grouping:
         if field_type != 'monetary':
             values = [value for value in values if value is not None and value is not False]
             result = _aggregate(operation, values)
+            if not values and field_type == 'float' and not path.startswith('@'):
+                # With the decimals of its column
+                result = 0.0 if operation == 'sum' else None
             return [] if result is None else [result]
         by_currency = {}
         for value in values:

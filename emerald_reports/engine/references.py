@@ -15,6 +15,11 @@ def escape_text(text):
     return text.replace('{', '{{').replace('}', '}}')
 
 
+def escape_formulas(text):
+    """ Return a text written before the formulas, when ``{@name}`` was printed as it is. """
+    return re.sub(r'\{\{|\}\}|\{@[A-Za-z]\w*\}', lambda match: match[0] if len(match[0]) == 2 else f'{{{match[0]}}}', text)
+
+
 def parse_references(text):
     """ Return the ``(is special, name)`` of the fields of a text. """
     return [(bool(match[1]), match[2]) for match in REFERENCE_RE.finditer(text) if match[2]]

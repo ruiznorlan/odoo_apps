@@ -6,7 +6,8 @@
 A formula is one more field, called ``@name``, for the rest of the engine.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime, time
+from time import perf_counter
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
@@ -16,6 +17,7 @@ from .definition import summary_specs
 from .formulas import FIELD_TYPES, FormulaError, parse_formula
 
 MAX_NESTING = 20
+MAX_SECONDS = 120  # calculating the formulas of one execution
 SPECIAL_TYPES = {
     'record_number': 'number', 'record_count': 'number', 'group_name': 'text',
     'report_name': 'text', 'company_name': 'text', 'user_name': 'text',
@@ -41,6 +43,7 @@ class FormulaSet:
         self._texts = {formula['name']: formula['text'] for formula in definition['formulas']}
         self._formulas = {}
         self._parsing = []
+        self._levels = {}  # how many formulas each one goes through
         self.conditions = {}
         if is_lazy:
             return
@@ -113,13 +116,20 @@ class FormulaSet:
         if name not in self._texts:
             raise ValidationError(self.env._("There is no formula called “%s”.", name))
         if name not in self._formulas:
-            if name in self._parsing or len(self._parsing) >= MAX_NESTING:
-                raise ValidationError(self.env._("The formula “%s” depends on itself, or on too many others.", name))
-            self._parsing.append(name)
-            try:
-                self._formulas[name] = self.parse(self._texts[name], self.env._("Formula “%s”", name))
-            finally:
-                self._parsing.pop()
+            if name in self._parsing:
+                raise ValidationError(self.env._("The formula “%s” depends on itself.", name))
+            level = len(self._parsing) + 1
+            if level <= MAX_NESTING:
+                self._parsing.append(name)
+                try:
+                    formula = self.parse(self._texts[name], self.env._("Formula “%s”", name))
+                finally:
+                    self._parsing.pop()
+                level = 1 + max((self._levels[path[1:]] for path in formula.references if path.startswith('@')), default=0)
+            if level > MAX_NESTING:
+                raise ValidationError(self.env._("The formula “%s” depends on too many others, one after another.", name))
+            self._levels[name] = level
+            self._formulas[name] = formula
         return self._formulas[name]
 
     def get_type(self, path):
@@ -174,11 +184,13 @@ class FormulaSet:
 
     def check_group_totals(self, definition, formulas):
         """ Check that the groups of the totals exist. """
-        group_fields = {group['field'] for group in definition['groups']}
+        group_fields = [group['field'] for group in definition['groups']]
         for formula in formulas:
             for _operation, _path, group_path in formula.totals:
                 if group_path and group_path not in group_fields:
                     raise ValidationError(self.env._("A total by “%s” needs a group by that field.", group_path))
+                if group_fields.count(group_path) > 1:
+                    raise ValidationError(self.env._("There are two groups by “%s”: a formula cannot know which total to use.", group_path))
 
 
 class FormulaSource(Source):
@@ -190,6 +202,8 @@ class FormulaSource(Source):
         self.formulas = formulas
         self.today = fields.Date.context_today(self.env.user)
         self.now = fields.Datetime.now()
+        self.seconds = 0  # already spent on the formulas
+        self.is_evaluating = False
         self.specials = {
             'report_name': report_name, 'company_name': self.env.company.name, 'user_name': self.env.user.name,
         }
@@ -241,6 +255,20 @@ class FormulaContext:
         self._values = {}
 
     def evaluate(self, formula):
+        source = self._source
+        if source.is_evaluating:
+            # As part of another one
+            return self._run_formula(formula)
+        source.is_evaluating, start = True, perf_counter()
+        try:
+            return self._run_formula(formula)
+        finally:
+            source.is_evaluating = False
+            source.seconds += perf_counter() - start
+            if source.seconds > MAX_SECONDS:
+                raise UserError(self.env._("The formulas of this report take too long to calculate. Simplify them or filter the records."))
+
+    def _run_formula(self, formula):
         try:
             return formula.node.run(self)
         except RecursionError as error:
@@ -304,6 +332,10 @@ class FormulaContext:
 
     def to_local(self, value):
         return fields.Datetime.context_timestamp(self.env.user, value) if isinstance(value, datetime) else value
+
+    def from_day(self, day):
+        """ Return the moment when a day begins for the user, in UTC. """
+        return datetime.combine(day, time.min, tzinfo=self.env.tz).astimezone(UTC).replace(tzinfo=None)
 
     def format(self, node_type, value, digits):
         options = {} if digits is None else {'decimals': digits}

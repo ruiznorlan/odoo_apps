@@ -31,7 +31,7 @@ from .grouping import Grouping
 from .images import make_image
 from .pagination import EPSILON, Block, Paginator
 from .references import fill_text, parse_references
-from .text_layout import get_growth, layout_text
+from .text_layout import get_growth, get_padding, layout_text
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
@@ -416,7 +416,8 @@ class ReportRun:
                 return layout_text(fill_text(element['text'], get_value), element, max_height=max_height)
             case 'text':
                 # Always the same: a long text is not measured again for each record
-                key = element['id'], shift, element['style']['bold'], element['style']['italic']
+                style = element['style']
+                key = element['id'], shift, style['bold'], style['italic'], get_padding(style)
                 if key not in self._text_layouts:
                     self._text_layouts[key] = layout_text(
                         fill_text(element['text'], None), element, max_height=max_height,

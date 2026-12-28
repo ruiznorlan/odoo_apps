@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 06:14+0000\n"
-"PO-Revision-Date: 2026-12-28 06:14+0000\n"
+"POT-Creation-Date: 2026-12-28 06:23+0000\n"
+"PO-Revision-Date: 2026-12-28 06:23+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1954,14 +1954,30 @@ msgstr "La fórmula es demasiado larga."
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
-msgid "The formula “%s” depends on itself, or on too many others."
-msgstr "La fórmula «%s» depende de sí misma, o de demasiadas otras."
+msgid "The formula “%s” depends on itself."
+msgstr "La fórmula «%s» depende de sí misma."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/formula_source.py:0
+msgid "The formula “%s” depends on too many others, one after another."
+msgstr "La fórmula «%s» depende de demasiadas fórmulas encadenadas."
 
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid "The formulas of this report have too many levels."
 msgstr "Las fórmulas de este reporte tienen demasiados niveles."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/formula_source.py:0
+msgid ""
+"The formulas of this report take too long to calculate. Simplify them or "
+"filter the records."
+msgstr ""
+"Las fórmulas de este reporte tardan demasiado en calcularse. Simplifíquelas "
+"o filtre los registros."
 
 #. module: emerald_reports
 #. odoo-python
@@ -2215,6 +2231,13 @@ msgstr ""
 msgid "There are too many objects on each page. Make the sections taller."
 msgstr ""
 "Hay demasiados objetos en cada página. Aumente el alto de las secciones."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/formula_source.py:0
+msgid ""
+"There are two groups by “%s”: a formula cannot know which total to use."
+msgstr "Hay dos grupos por «%s»: una fórmula no puede saber qué total usar."
 
 #. module: emerald_reports
 #. odoo-javascript

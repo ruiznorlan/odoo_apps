@@ -2,8 +2,9 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from datetime import date, datetime
+from unittest.mock import patch
 
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 
 from .common import EmeraldReportsCommon
@@ -43,13 +44,17 @@ class Context:
     def to_local(self, value):
         return value
 
+    def from_day(self, day):
+        return datetime(day.year, day.month, day.day, 6)
+
     def format(self, node_type, value, digits):
         return f'{value}' if digits is None else f'{value:.{digits}f}'
 
 
 def get_type(name):
     if name not in TYPES:
-        raise ValidationError("Unknown field")
+        msg = "Unknown field"
+        raise ValidationError(msg)
     return TYPES[name]
 
 
@@ -76,6 +81,8 @@ class TestFormulaLanguage(EmeraldReportsCommon):
     def test_empty_values(self):
         self.check({
             '1 / 0': None, '{empty} + 1': None, '{empty} > 1': None, 'If {empty} > 1 Then 1 Else 2': 2,
+            'Not ({empty} In [1])': None, 'Not ({empty} = 1 And True)': None, '{empty} = 1 Or True': True,
+            '{empty} = 1 And False': False, '{empty} In [1, {empty}]': None,
             '"a" & {empty}': 'a', 'IsNull({empty})': True, 'IsNull({blank})': True, 'Coalesce({empty}, 9)': 9,
             'If 1 > 2 Then "a"': '', '9 ^ 999999': None, 'Sqr(-1)': None,
         })
@@ -93,6 +100,8 @@ class TestFormulaLanguage(EmeraldReportsCommon):
             '{day} + 1': date(2026, 3, 1), 'Today - {day}': 303, 'DateAdd("month", 1, {day})': date(2026, 3, 28),
             'DateAdd("quarter", 1, {day})': date(2026, 5, 28), 'DateDiff("month", {day}, Today)': 10,
             'LastDay({day})': date(2026, 2, 28), 'Year({day}) * 100 + Month({day})': 202602, 'MonthName(2)': "February",
+            'Coalesce(Today, Now)': datetime(2026, 12, 28, 6), 'Greatest({day}, {moment})': datetime(2026, 3, 1, 2),
+            'If true Then {day} Else {moment}': datetime(2026, 2, 28, 6),
             'Date(2026, 1, 5) < {day}': True, 'Date(2026, 13, 5)': None, 'Date({moment})': date(2026, 3, 1),
         })
 
@@ -105,6 +114,8 @@ class TestFormulaLanguage(EmeraldReportsCommon):
             'ToText({float}, 0) & "%"': "2%", '{:record_number} * 2': 6,
         })
         self.assertEqual(len(self.evaluate('Replicate("ab", 999999999)')), 20000)
+        self.assertEqual(len(self.evaluate('Replace(Replicate("x", 20000), "x", Replicate("y", 500))')), 20000)
+        self.check({'Replace("a-b-c", "-", "")': "abc", 'Replace("aaa", "a", "bc")': "bcbcbc", 'Replace("a", "", "b")': "a"})
 
     def test_mistakes(self):
         for text, position in {
@@ -120,7 +131,7 @@ class TestFormulaLanguage(EmeraldReportsCommon):
     def test_abuse(self):
         for text in (
             '__import__("os")', '{name.__class__}', 'lambda: 1', '(' * 500 + '1' + ')' * 500, '+'.join(['1'] * 2000),
-            'not ' * 1000 + '1', '-' * 4000 + '"a"', '"a".upper()', 'env', '[1, 2]', '1' * 400, '{name}[0]', 'name = 1',
+            'not ' * 1000 + '1', '-' * 4000 + '"a"', '"a".upper()', 'env', '[1, 2]', '1' * 400, '1' * 4900, '{name}[0]', 'name = 1',
         ):
             with self.subTest(formula=text[:40]), self.assertRaises(FormulaError):
                 self.evaluate(text)
@@ -192,7 +203,9 @@ class TestFormulaReport(EmeraldReportsCommon):
     def test_wrong_formulas(self):
         for formulas, message in (
             ({'a': '{@a}'}, "depends on itself"), ({'a': '{@b}', 'b': '1 + {@a}'}, "depends on itself"),
-            ({'a': '{@other}'}, "no formula called"), ({'a': '1 +\n "b"'}, "line 2, column 2"),
+            ({'a': '{@other}'}, "no formula called"),
+            ({f'f{number}': f'1 + {{@f{number + 1}}}' for number in range(30)} | {'f30': '1'}, "too many others"),
+            ({f'f{30 - number}': f'1 + {{@f{31 - number}}}' for number in range(30)} | {'f31': '1'}, "too many others"), ({'a': '1 +\n "b"'}, "line 2, column 2"),
             ({'a': '{nothing}'}, "does not exist"), ({'a': 'Sum({color}, {city})'}, "needs a group"),
             ({'a': 'Sum({color})', 'b': 'Sum({@a})'}, "already uses totals"), ({'a b': '1'}, "not valid"),
             ({'a': '1' * 6000}, "too long"), ({'a': '{image_1920}'}, "cannot print"),
@@ -203,6 +216,10 @@ class TestFormulaReport(EmeraldReportsCommon):
             self.create({'a': 'Sum({color})'}, [{'field': '@a'}])
         with self.assertRaisesRegex(ValidationError, "uses totals"):
             self.create({'a': 'Sum({color})'}, report_footer=(12, [self.element('s', 'summary', field='@a', operation='sum')]))
+        with self.assertRaisesRegex(ValidationError, "two groups"):
+            self.create({'a': 'Count({name}, {create_date})'}, [
+                {'field': 'create_date', 'interval': 'year'}, {'field': 'create_date', 'interval': 'month'},
+            ])
         with self.assertRaisesRegex(ValidationError, "no formula called"):
             self.create({}, detail=(12, [self.field('@gone')]))
         with self.assertRaisesRegex(ValidationError, "cannot be summarized"):
@@ -257,6 +274,35 @@ class TestFormulaReport(EmeraldReportsCommon):
         definition.pop('formulas', None)
         result = normalize_definition(self.env, definition)
         self.assertEqual((result['version'], result['formulas']), (DEFINITION_VERSION, []))
+        # It was printed as it is
+        report = self.create_report(detail=(12, []))
+        report.definition = {
+            **self.definition(report_header=(12, [self.element('t', text="{{x}} {@juan} {name}")])), 'version': 3,
+            'data': {'domain': self.domain, 'order': [{'field': 'name', 'direction': 'asc'}]},
+        }
+        self.assertEqual(self.texts(report.get_page()), ["{x} {@juan} Ana"])
+
+    def test_mixed_dates(self):
+        self.env.user.tz = 'America/Costa_Rica'
+        report = self.create(
+            {'moment': 'If {color} > 1 Then Date(2030, 1, 15) Else DateAdd("year", -30, {create_date})'},
+            [{'field': '@moment', 'interval': 'month', 'direction': 'desc'}],
+            group_header=(12, [self.element('g', 'special', special='group_name')]),
+            detail=(12, [self.field('@moment', format={'date': 'iso', 'time': False})]),
+        )
+        self.assertEqual(self.texts(report.get_page())[:3], ["January 2030", "2030-01-15", "2030-01-15"])
+
+    def test_long_texts(self):
+        report = self.create(
+            {'long': 'Replicate("x", 9999)', 'none': 'If {color} > 1 Then "a"'},
+            report_footer=(12, [
+                self.element('a', 'summary', field='@long', operation='count'),
+                self.element('b', 'summary', field='@none', operation='count', x=200),
+            ]),
+        )
+        self.assertEqual(self.texts(report.get_page()), ["3", "2"])
+        with patch('odoo.addons.emerald_reports.engine.formula_source.MAX_SECONDS', 0), self.assertRaisesRegex(UserError, "too long"):
+            report.get_page()
 
     def test_check_formula(self):
         report = self.create({'double': '{color} * 2', 'bad': '{color} * 2'}, detail=(12, [self.field('@double')])).with_user(self.designer)

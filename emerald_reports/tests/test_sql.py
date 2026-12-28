@@ -471,6 +471,19 @@ class TestSqlReport(SqlCommon):
         bindings = self.env['ir.actions.actions'].with_user(self.report_user).get_bindings('res.country')
         self.assertIn("SQL Report", [action['name'] for action in bindings['report']])
 
+    def test_formulas_of_missing_columns(self):
+        report = self.create_sql_report("SELECT 1 AS a, 2.5 AS b UNION ALL SELECT 2, NULL", {'detail': (0, [])})
+        definition = self.grouped_definition([{'field': 'a'}], {
+            'detail': (12, [self.element('t', 'field', field='@total')]),
+            ('group_footer', 'g1'): (12, [self.element('s', 'summary', field='b', operation='sum')]),
+        })
+        definition['formulas'] = [{'name': 'total', 'text': '{a} + {b}'}]
+        report.definition = definition
+        self.assertEqual(self.texts(report.get_page()), ["3.50", "2.50", "0.00"])
+        report.sql_query = "SELECT 1 AS a"
+        with self.assertRaisesRegex(ValidationError, "does not return"):
+            report.get_page()
+
     def test_documents_without_access(self):
         report = self.create_document_report(group_ids=self.env.ref('base.group_user').ids).with_user(self.report_user)
         self.env['ir.access'].create({

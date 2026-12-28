@@ -74,6 +74,9 @@ class SqlSource(Source):
             yield tuple(self.read(record, path) for path in paths)
 
     def get_type(self, path):
+        if path not in self._columns:
+            # The formulas are read before check_definition
+            raise ValidationError(self.env._("The report uses the column “%s”, that the query does not return.", path))
         return self._columns[path].type
 
     def read(self, record, path):

@@ -16,7 +16,7 @@ from odoo.exceptions import ValidationError
 
 from .formats import DATE_FORMATS, DEFAULT_FORMAT, MAX_DECIMALS, NEGATIVE_FORMATS
 from .formulas import MAX_FORMULA_LENGTH
-from .references import escape_text, parse_references
+from .references import escape_formulas, escape_text, parse_references
 
 DEFINITION_VERSION = 4
 
@@ -143,18 +143,20 @@ def upgrade_definition(definition):
         # 3: the braces of a text enclose a field
         definition = {**definition, 'version': 3}
         if isinstance(definition.get('sections'), list):
-            definition['sections'] = [_escape_section(section) for section in definition['sections']]
+            definition['sections'] = [_replace_texts(section, escape_text) for section in definition['sections']]
     if isinstance(definition, dict) and definition.get('version') == 3:
-        # 4: formulas and conditions, both optional
+        # 4: formulas and conditions, both optional. {@name} becomes a reference
         definition = {**definition, 'version': 4}
+        if isinstance(definition.get('sections'), list):
+            definition['sections'] = [_replace_texts(section, escape_formulas) for section in definition['sections']]
     return definition
 
 
-def _escape_section(section):
+def _replace_texts(section, function):
     if not isinstance(section, dict) or not isinstance(section.get('elements'), list):
         return section
     return {**section, 'elements': [
-        {**element, 'text': escape_text(element['text'])}
+        {**element, 'text': function(element['text'])}
         if isinstance(element, dict) and element.get('type') == 'text' and isinstance(element.get('text'), str)
         else element
         for element in section['elements']
