@@ -6,6 +6,8 @@
 It runs with the access rights of who looks at the board, in a connection of its own that
 cannot write. ``safe_eval`` is not a complete isolation, so only a trusted group writes
 code. What it could use to get other rights, or the database without them, is refused.
+Of the records it has their fields and the methods that read. Any other method could run
+code that is not checked here, as the server actions do.
 """
 
 import ast
@@ -13,7 +15,7 @@ import logging
 
 import psycopg2
 
-from odoo import api
+from odoo import api, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import safe_eval
 
@@ -28,6 +30,28 @@ ENV_ATTRIBUTES = {'company', 'companies', 'context', 'lang', 'ref', 'tz', 'uid'}
 FORBIDDEN_ATTRIBUTES = {
     'cr', 'env', 'format', 'format_map', 'pool', 'registry', 'sudo', 'transaction', 'with_env', 'with_user',
 }
+# The methods of the records that a source can use
+READING_METHODS = {
+    'browse', 'concat', 'exists', 'fetch', 'filtered', 'filtered_domain', 'formatted_read_group', 'grouped', 'has_access',
+    'ids', 'mapped', 'read', 'search', 'search_count', 'search_fetch', 'search_read', 'sorted', 'union', 'with_company',
+    'with_context',
+}
+# The methods of some model that are also a common field, or a method of the texts, the lists, the dictionaries or the
+# dates. The ones that write fail in a connection that only reads
+HARMLESS_METHODS = {'add', 'barcode', 'copy', 'get', 'month', 'ref', 'remove', 'update', 'year'}
+
+
+def _is_refused(env, name):
+    """ Return whether an attribute must not be used, of whatever object it is.
+
+    The type of the object is not known before the code runs: any method of any model counts.
+    """
+    if name.startswith('_') or name in FORBIDDEN_ATTRIBUTES:
+        return True
+    if name in READING_METHODS or name in HARMLESS_METHODS:
+        return False
+    values = (getattr(Model, name, None) for Model in env.registry.values())
+    return any(value is not None and not isinstance(value, fields.Field) for value in values)
 
 
 def check_code(env, code):
@@ -41,11 +65,15 @@ def check_code(env, code):
         if isinstance(node, ast.Subscript) or (isinstance(node, ast.Attribute) and node.attr in ENV_ATTRIBUTES)
     }
     for node in ast.walk(tree):
-        name = None
+        names = []
         if isinstance(node, ast.Name) and node.id == 'env' and id(node) not in allowed_names:
-            name = 'env'
-        elif isinstance(node, ast.Attribute) and (node.attr in FORBIDDEN_ATTRIBUTES or node.attr.startswith('_')):
-            name = node.attr
+            names = ['env']
+        elif isinstance(node, ast.Attribute):
+            names = [node.attr]
+        elif isinstance(node, ast.MatchClass):
+            # case object(env=found)
+            names = node.kwd_attrs
+        name = next((name for name in names if name == 'env' or _is_refused(env, name)), None)
         if name:
             raise UserError(env._("Line %(line)s: “%(name)s” cannot be used in this way in a source.", line=node.lineno, name=name))
     return tree

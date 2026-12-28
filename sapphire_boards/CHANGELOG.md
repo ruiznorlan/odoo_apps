@@ -21,6 +21,7 @@ Tableros con teclado y lector de pantalla.
 
 ### Corregido
 
+- En las fuentes Python, un autor avanzado podía leer datos sin los permisos de quien mira, a través de las acciones de servidor. Ahora solo se admiten campos y métodos de lectura.
 - En las fuentes SQL sin usuario propio de PostgreSQL, un autor avanzado podía ejecutar funciones no permitidas escribiéndolas como columnas, y leer con ellas archivos, ajustes o cualquier tabla. Ese modo está apagado por defecto.
 - Los importes abreviados usan los mismos separadores que los completos.
 - La escala de colores ya no tapa el mapa.

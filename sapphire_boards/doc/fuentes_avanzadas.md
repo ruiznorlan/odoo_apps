@@ -227,6 +227,7 @@ Escriba los nombres `date_from`, `date_until` y `'filter_...'` tal cual. Así Sa
 - Usar `env.user`: en Odoo tiene todos los permisos, y mostraría datos que quien mira no puede ver.
 - Usar `format` o `format_map` en los textos. Use `f'...'` en su lugar.
 - Usar atributos que empiezan por `_`, como los métodos privados.
+- Llamar a otros métodos de los registros. Puede leer sus campos y usar `browse`, `concat`, `exists`, `fetch`, `filtered`, `filtered_domain`, `formatted_read_group`, `grouped`, `has_access`, `ids`, `mapped`, `read`, `search`, `search_count`, `search_fetch`, `search_read`, `sorted`, `union`, `with_company` y `with_context`.
 - Importar módulos o asignar atributos a un objeto.
 - Crear, cambiar o borrar datos.
 
@@ -294,7 +295,7 @@ Las consultas SQL se ejecutan en una transacción de solo lectura que siempre se
 | Filas que puede devolver una fuente | 10.000 |
 | Tiempo máximo de una consulta | 10 segundos |
 
-El tiempo se cambia con el parámetro del sistema `sapphire_boards.source_timeout`, en segundos. En Python, el límite se aplica a cada consulta a la base de datos, no a la ejecución completa del código.
+El tiempo se cambia con el parámetro del sistema `sapphire_boards.source_timeout`, en segundos. En Python, el límite se aplica a cada consulta a la base de datos, no a la ejecución completa del código: un bucle que no termina ocupa un proceso de Odoo hasta que lo detienen los límites del propio servidor (`limit_time_cpu` y `limit_time_real`, solo con `workers`).
 
 ## 8. Problemas frecuentes
 

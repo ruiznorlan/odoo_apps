@@ -105,6 +105,41 @@ class TestSourcesPython(TransactionCase):
                 with self.assertRaises(UserError):
                     source.code = code
 
+    def test_no_other_code_is_run(self):
+        """ The code of a server action has the whole environment, without the check of the sources. """
+        inner = "env(su=True)['ir.cron'].search([])"
+        model = self.env['ir.model']._get('res.partner')
+        values = {'name': 'a', 'model_id': model.id, 'state': 'code', 'code': inner}
+        for code in (
+            f"env['ir.actions.server'].new({values}).run()",
+            f"action = env['ir.actions.server'].new({values})",
+            "env['ir.actions.server'].browse(1).run()",
+            "run = env['ir.actions.server'].browse(1).run",
+            "env['ir.cron'].browse(1).method_direct_trigger()",
+            "env['ir.cron'].browse(1).ir_actions_server_id.run()",
+            "[action.run() for action in env['ir.actions.server'].search([])]",
+            "env['res.partner'].check_access('read')",
+            "match env['res.partner']:\n    case object(env=found):\n        pass",
+        ):
+            with self.subTest(code=code), self.assertRaises(UserError):
+                self.source(f"{code}\nresult = []")
+
+    def test_fields_and_reading_methods(self):
+        """ What a source needs is not refused, also if a method of some model has the same name. """
+        source = self.source(
+            f"partners = env['res.partner'].with_context(active_test=False).search([('id', 'in', {self.partners.ids})])\n"
+            "colors = {}\n"
+            "for partner in partners.filtered('color').sorted('name'):\n"
+            "    colors.setdefault(partner.color, []).append(partner.ref or partner.name.upper())\n"
+            "rows = partners.read(['name'])\n"
+            "colors.update({9: [str(len(rows)), str(partners[0].create_date.year)]})\n"
+            "groups = env['res.partner'].formatted_read_group([('id', 'in', partners.ids)], ['color'], ['__count'])\n"
+            "result = [{'color': color, 'names': ', '.join(names), 'groups': len(groups)} for color, names in colors.items()]",
+        )
+        rows = source._run()[1]
+        self.assertEqual(rows[0], [3, 'SAPPHIRE 1', 3])
+        self.assertEqual(len(rows), 4)
+
     def test_refused_when_run(self):
         for code in (
             "import os\nresult = []",
@@ -124,11 +159,13 @@ class TestSourcesPython(TransactionCase):
             f"env['res.partner'].browse({partner.id}).write({{'name': 'Sapphire written'}})",
             f"env['res.partner'].browse({partner.id}).name = 'Sapphire written'",
             f"env['res.partner'].browse({partner.id}).unlink()",
+            # These are not refused when they are saved: the connection only reads
+            f"env['res.partner'].browse({partner.id}).copy()",
+            f"env['res.partner'].browse({partner.id}).update({{'name': 'Sapphire written'}})\nenv['res.partner'].search([('name', '=', 'a')])",
         ):
             with self.subTest(code=code):
-                source = self.source(f"{code}\nresult = []")
                 with mute_logger('odoo.sql_db'), self.assertRaises(UserError):
-                    source._run()
+                    self.source(f"{code}\nresult = []")._run()
                 self.env.invalidate_all()
                 self.assertTrue(partner.exists())
                 self.assertEqual(partner.name, 'Sapphire 1')
