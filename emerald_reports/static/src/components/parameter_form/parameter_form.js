@@ -3,6 +3,7 @@
 
 import { Component, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+import { RELATIVE_DATES } from "../../core/parameters";
 import { ParameterInput } from "../parameter_input/parameter_input";
 
 /** Asks for the values of all the parameters of a report. */
@@ -14,7 +15,11 @@ export class ParameterForm extends Component {
         parameters: t.array(),
         /** Proxy that is changed here */
         values: t.object(),
+        /** Also accept dates like “start of this month”, that are not the same each time */
+        hasRelativeDates: t.boolean().optional(false),
+        onChange: t.function().optional(() => () => {}),
     });
+    relativeDates = RELATIVE_DATES;
     ends = { from: _t("From"), to: _t("To") };
 
     /** Return the records to choose from, given the value of the parameter that this one depends on. */
@@ -27,6 +32,27 @@ export class ParameterForm extends Component {
     update({ name }, value) {
         this.props.values[name] = value;
         this.clearChildren(name);
+        this.props.onChange();
+    }
+
+    getValue({ name }, end) {
+        return end ? this.props.values[name]?.[end] : this.props.values[name];
+    }
+
+    setValue(parameter, end, value) {
+        if (end) {
+            this.updateEnd(parameter, end, value);
+        } else {
+            this.update(parameter, value);
+        }
+    }
+
+    canBeRelative({ type, multiple, options }) {
+        return this.props.hasRelativeDates && type === "date" && !multiple && !options.length;
+    }
+
+    isRelative(value) {
+        return RELATIVE_DATES.some(([name]) => name === value);
     }
 
     clearChildren(name) {
@@ -38,5 +64,6 @@ export class ParameterForm extends Component {
 
     updateEnd({ name }, end, value) {
         this.props.values[name] = { ...this.props.values[name], [end]: value };
+        this.props.onChange();
     }
 }

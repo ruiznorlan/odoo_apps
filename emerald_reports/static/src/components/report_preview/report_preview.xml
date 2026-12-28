@@ -31,8 +31,8 @@
                     <option t-foreach="this.zoomLevels" t-as="zoom" t-key="zoom" t-att-value="zoom"
                             t-att-selected="zoom === this.state.zoom" t-out="zoom + ' %'"/>
                 </select>
-                <input type="search" class="o_emerald_reports_search form-control form-control-sm" placeholder="Find in the report..." aria-label="Find in the report" t-on-keydown="this.onSearchKeydown"/>
-                <span class="o_emerald_reports_search_status small text-muted text-nowrap" role="status" t-out="this.searchStatus"/>
+                <input type="search" class="o_emerald_reports_find form-control form-control-sm" placeholder="Find in the report..." aria-label="Find in the report" t-on-keydown="this.onSearchKeydown"/>
+                <span class="o_emerald_reports_find_status small text-muted text-nowrap" role="status" t-out="this.searchStatus"/>
                 <t t-if="this.state.page">
                     <span class="text-muted small ms-auto"><t t-out="this.state.page.record_count"/> records</span>
                     <Pager offset="this.state.page.number - 1" limit="1" total="this.state.page.page_count"

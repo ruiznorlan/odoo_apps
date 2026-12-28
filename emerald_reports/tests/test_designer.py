@@ -186,3 +186,17 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
         self.assertEqual(
             [text for text in self.texts(page) if text.startswith(("City", "Others", "Top"))], ["Top", "City 7", "Others"],
         )
+
+    def test_viewer_tour(self):
+        self.env['res.partner'].create([
+            {'name': f"Viewer {number:02}", 'ref': "viewer", 'color': 1, 'city': f"City {number // 30}"} for number in range(90)
+        ])
+        report = self.create_report()
+        report.definition = self.grouped_definition([{'field': 'city'}], {
+            ('group_header', 'g1'): (15, [self.element('g', 'special', special='group_name')]),
+            'detail': (30, [self.element('n', 'field', field='name')]),
+            ('group_footer', 'g1'): (15, [self.element('s', 'summary', field='color', operation='sum', x=150)]),
+        }, domain="[('ref', '=', 'viewer')]", order=[{'field': 'name', 'direction': 'asc'}])
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_viewer', 'emerald_reports_viewer', login='emerald_designer',
+        )

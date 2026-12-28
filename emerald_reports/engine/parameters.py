@@ -324,6 +324,8 @@ class ParameterSet:
             ],
             'domain': parse_domain(self.env, parameter['domain']),
             'value': self._to_json(self.values[name], parameter),
+            # A date can be relative
+            'initial': parameter['default'],
         } for name, parameter in self.parameters.items()]
 
     def _to_json(self, value, parameter=None):

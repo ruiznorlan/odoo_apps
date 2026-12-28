@@ -3,15 +3,20 @@
     <t t-name="emerald_reports.ParameterForm">
         <div t-foreach="this.props.parameters" t-as="parameter" t-key="parameter.name" class="o_emerald_reports_parameter mb-3" t-att-data-name="parameter.name">
             <div class="small fw-bold mb-1"><t t-out="parameter.label"/><span t-if="parameter.required" class="text-danger" title="Required"> *</span></div>
-            <div t-if="parameter.range" class="d-flex flex-column gap-1">
-                <div t-foreach="Object.keys(this.ends)" t-as="end" t-key="end" class="d-flex align-items-center gap-2" t-att-data-end="end">
-                    <span class="o_emerald_reports_end small text-muted" t-out="this.ends[end]"/>
-                    <ParameterInput parameter="parameter" value="this.props.values[parameter.name]?.[end]" label="parameter.label + ' - ' + this.ends[end]"
-                                    update="(value) => this.updateEnd(parameter, end, value)"/>
+            <div class="d-flex flex-column gap-1">
+                <div t-foreach="parameter.range ? ['from', 'to'] : ['']" t-as="end" t-key="end" class="d-flex align-items-center gap-2" t-att-data-end="end">
+                    <span t-if="end" class="o_emerald_reports_end small text-muted" t-out="this.ends[end]"/>
+                    <select t-if="this.canBeRelative(parameter)" class="form-select form-select-sm w-50" name="relative_date" aria-label="Relative date"
+                            t-on-change="(ev) => this.setValue(parameter, end, ev.target.value or null)">
+                        <option value="">Fixed date or none</option>
+                        <option t-foreach="this.relativeDates" t-as="item" t-key="item[0]" t-att-value="item[0]" t-att-selected="this.getValue(parameter, end) === item[0]" t-out="item[1]"/>
+                    </select>
+                    <div t-if="!this.canBeRelative(parameter) or !this.isRelative(this.getValue(parameter, end))" class="flex-grow-1 min-w-0">
+                        <ParameterInput parameter="parameter" value="this.getValue(parameter, end)" label="end ? parameter.label + ' - ' + this.ends[end] : parameter.label"
+                                        domain="this.getDomain(parameter)" update="(value) => this.setValue(parameter, end, value)"/>
+                    </div>
                 </div>
             </div>
-            <ParameterInput t-else="" parameter="parameter" value="this.props.values[parameter.name]" domain="this.getDomain(parameter)"
-                            update="(value) => this.update(parameter, value)"/>
         </div>
     </t>
 </templates>

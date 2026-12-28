@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 06:44+0000\n"
-"PO-Revision-Date: 2026-12-28 06:44+0000\n"
+"POT-Creation-Date: 2026-12-28 07:04+0000\n"
+"PO-Revision-Date: 2026-12-28 07:04+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -48,6 +48,12 @@ msgid "%(expected)s is expected here, not %(found)s."
 msgstr "Aquí se espera: %(expected)s; no %(found)s."
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "%(number)s of %(total)s"
+msgstr "%(number)s de %(total)s"
+
+#. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid "%(title)s, line %(line)s, column %(column)s: %(message)s"
@@ -64,6 +70,12 @@ msgstr "%(title)s: «%(name)s» ya usa totales."
 #: code:addons/emerald_reports/models/emerald_report.py:0
 msgid "%s (copy)"
 msgstr "%s (copia)"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/spreadsheet.py:0
+msgid "%s (currency)"
+msgstr "%s (moneda)"
 
 #. module: emerald_reports
 #. odoo-python
@@ -402,6 +414,12 @@ msgstr "Cuadro"
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "By its value"
 msgstr "Por su valor"
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "CSV, only data"
+msgstr "CSV, solo datos"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -899,6 +917,24 @@ msgstr "Fin de este año"
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Excel, only data"
+msgstr "Excel, solo datos"
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Excel, with the design"
+msgstr "Excel, con el diseño"
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "Export"
+msgstr "Exportar"
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
 msgid "Field"
 msgstr "Campo"
@@ -937,6 +973,18 @@ msgstr "Filtro del reporte"
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "Find in the report"
+msgstr "Buscar en el reporte"
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "Find in the report..."
+msgstr "Buscar en el reporte..."
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "First characters"
 msgstr "Primeros caracteres"
@@ -944,6 +992,7 @@ msgstr "Primeros caracteres"
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
+#: code:addons/emerald_reports/static/src/components/parameter_form/parameter_form.xml:0
 msgid "Fixed date or none"
 msgstr "Fecha fija o ninguna"
 
@@ -1031,6 +1080,7 @@ msgstr "Agrupar por una fórmula..."
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
 msgid "Groups"
 msgstr "Grupos"
 
@@ -1483,6 +1533,12 @@ msgstr "Ninguno"
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Not found"
+msgstr "No encontrado"
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 msgid "Nothing: show all of them"
 msgstr "Nada: mostrar todos"
@@ -1612,6 +1668,12 @@ msgstr ""
 "documento de ejemplo."
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Open the record"
+msgstr "Abrir el registro"
+
+#. module: emerald_reports
 #: model:res.groups,comment:emerald_reports.emerald_reports_group_user
 msgid ""
 "Open the reports and download them, with the data that the user can already "
@@ -1658,6 +1720,8 @@ msgstr "Página"
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/docx.py:0
+#: code:addons/emerald_reports/engine/html.py:0
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid "Page %(number)s of %(total)s"
 msgstr "Página %(number)s de %(total)s"
@@ -1827,6 +1891,7 @@ msgstr "Rehacer (Ctrl+Y)"
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
+#: code:addons/emerald_reports/static/src/components/parameter_form/parameter_form.xml:0
 msgid "Relative date"
 msgstr "Fecha relativa"
 
@@ -2036,6 +2101,12 @@ msgstr "Buscar campos"
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 msgid "Search fields..."
 msgstr "Buscar campos..."
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "See the records of this total"
+msgstr "Ver los registros de este total"
 
 #. module: emerald_reports
 #. odoo-python
@@ -2305,6 +2376,16 @@ msgstr "La condición «%s» debe dar verdadero o falso."
 #: code:addons/emerald_reports/models/emerald_report.py:0
 msgid "The data model of this report is not available."
 msgstr "El modelo de datos de este reporte no está disponible."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/rows.py:0
+msgid ""
+"The detail section has no fields to export. Use a format with the design of "
+"the report."
+msgstr ""
+"La sección de detalle no tiene campos que exportar. Use un formato con el "
+"diseño del reporte."
 
 #. module: emerald_reports
 #: model:ir.model.fields,help:emerald_reports.field_emerald_report__model_id
@@ -2705,6 +2786,12 @@ msgstr "El resto junto, como «Otros»"
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The rows of a query cannot be opened."
+msgstr "Las filas de una consulta no se pueden abrir."
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/pagination.py:0
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid ""
@@ -2852,6 +2939,14 @@ msgstr "Falta cerrar este campo."
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "This number is too large."
 msgstr "Este número es demasiado grande."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/spreadsheet.py:0
+msgid "This report has more rows than an Excel file can have. Filter it."
+msgstr ""
+"Este reporte tiene más filas de las que admite un archivo de Excel. "
+"Fíltrelo."
 
 #. module: emerald_reports
 #. odoo-python
@@ -3056,6 +3151,12 @@ msgstr "Ver reporte"
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Web page (HTML)"
+msgstr "Página web (HTML)"
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Week"
 msgstr "Semana"
@@ -3128,6 +3229,12 @@ msgstr ""
 #: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "Without its sign"
 msgstr "Sin su signo"
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Word"
+msgstr "Word"
 
 #. module: emerald_reports
 #: model:res.groups,comment:emerald_reports.emerald_reports_group_sql_designer

@@ -365,7 +365,9 @@ class EmeraldReport(models.Model):
         :param dict parameters: values of the parameters, the initial ones by default
         """
         self.ensure_one()
-        run = self._prepare_run(parameters=parameters)
+        return self._render_run(self._prepare_run(parameters=parameters), file_format)
+
+    def _render_run(self, run, file_format):
         match file_format:
             case 'pdf':
                 return render_pdf([run])
