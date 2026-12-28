@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Chart">
-        <div class="o_sapphire_chart" t-ref="this.rootRef" role="img" t-att-aria-label="this.props.label"/>
+        <div class="o_sapphire_chart" role="img" t-att-aria-label="this.props.label">
+            <div class="o_sapphire_chart_canvas" t-ref="this.rootRef" t-attf-style="min-height: {{ this.minHeight() }}px"/>
+        </div>
     </t>
 
     <t t-name="sapphire_boards.PieceContent">

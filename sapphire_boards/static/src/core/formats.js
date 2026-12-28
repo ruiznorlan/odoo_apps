@@ -1,22 +1,39 @@
 // Copyright 2026 Norlan Ruiz
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import { formatCurrency } from "@web/core/currency";
+import { formatCurrency, getCurrency } from "@web/core/currency";
+import { user } from "@web/core/user";
 import { formatFloat, formatInteger } from "@web/views/fields/formatters";
+
+// Odoo writes 1.2G for a thousand millions: here it is written as in the language of the user
+function formatShort(value) {
+    return new Intl.NumberFormat(user.lang, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+function addSymbol(text, currencyId) {
+    const currency = getCurrency(currencyId);
+    if (!currency) {
+        return text;
+    }
+    return currency.position === "after" ? `${text}\u00a0${currency.symbol}` : `${currency.symbol}\u00a0${text}`;
+}
 
 /**
  * @param {number} value
  * @param {{ type: string, currency_id?: number }} data the answer of the server for a piece
- * @param {{ short?: boolean }} [options] `short` writes 1.2M instead of 1,200,000
+ * @param {{ short?: boolean }} [options] `short` writes 1.2 M instead of 1,200,000
  */
 export function formatValue(value, data, { short = false } = {}) {
-    const humanReadable = short && Math.abs(value) >= 1000;
+    if (short && Math.abs(value) >= 1000) {
+        const text = formatShort(value);
+        return data.type === "monetary" ? addSymbol(text, data.currency_id) : text;
+    }
     if (data.type === "monetary") {
-        const digits = humanReadable ? [69, 1] : short && Number.isInteger(value) ? [69, 0] : undefined;
-        return formatCurrency(value, data.currency_id, { humanReadable, digits });
+        const digits = short && Number.isInteger(value) ? [69, 0] : undefined;
+        return formatCurrency(value, data.currency_id, { digits });
     }
     if (data.type === "integer") {
-        return formatInteger(value, { humanReadable, decimals: 1 });
+        return formatInteger(value);
     }
-    return formatFloat(value, { humanReadable, decimals: 1 });
+    return formatFloat(value);
 }

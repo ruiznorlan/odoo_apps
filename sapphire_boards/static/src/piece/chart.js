@@ -2,13 +2,17 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, onWillUnmount, signal, t, useEffect, useProps } from "@odoo/owl";
-import { getChartOptions } from "./chart_options";
+import { getChartOptions, getMinHeight } from "./chart_options";
 
 export class Chart extends Component {
     static template = "sapphire_boards.Chart";
 
     props = useProps({ type: t.string(), data: t.object(), colors: t.object(), label: t.string() });
     rootRef = signal.ref();
+
+    minHeight() {
+        return getMinHeight(this.props.type, this.props.data);
+    }
 
     setup() {
         this.chart = null;

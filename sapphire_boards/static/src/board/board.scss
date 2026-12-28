@@ -175,6 +175,11 @@
 .o_sapphire_chart {
     flex: 1;
     min-height: 0;
+    overflow: hidden auto;
+}
+
+.o_sapphire_chart_canvas {
+    height: 100%;
 }
 
 .o_sapphire_kpi {

@@ -5,7 +5,12 @@ import { _t } from "@web/core/l10n/translation";
 import { formatValue } from "../core/formats";
 
 const MAX_SLICES = 5;
-const ALL_LABELS = 12;
+const BAR_HEIGHT = 24;
+
+/** The bars keep a readable size: with many of them, the piece scrolls. */
+export function getMinHeight(type, data) {
+    return type === "bar" ? data.rows.length * BAR_HEIGHT : 0;
+}
 
 /** The biggest groups, and the sum of the rest: more slices cannot be told apart. */
 export function getSlices(rows) {
@@ -28,7 +33,7 @@ function getBarOptions(data, colors, categoryAxis, valueAxis) {
                 color: colors.muted,
                 width: 130,
                 overflow: "truncate",
-                interval: data.rows.length <= ALL_LABELS ? 0 : "auto",
+                interval: 0,
             },
         },
         xAxis: { ...valueAxis, show: false },
