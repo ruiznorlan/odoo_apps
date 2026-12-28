@@ -19,9 +19,17 @@
             <form>
                 <header>
                     <button name="action_open_designer" string="Design" type="object" class="btn-primary"
-                            groups="emerald_reports.emerald_reports_group_designer"/>
+                            invisible="source_type == 'sql'" groups="emerald_reports.emerald_reports_group_designer"/>
+                    <button name="action_open_designer" string="Design" type="object" class="btn-primary"
+                            invisible="source_type != 'sql'" groups="emerald_reports.emerald_reports_group_sql_designer"/>
+                    <button name="action_test_query" string="Test Query" type="object" invisible="source_type != 'sql'"
+                            groups="emerald_reports.emerald_reports_group_sql_designer"/>
                     <button name="action_open_viewer" string="View Report" type="object" invisible="not id"/>
                 </header>
+                <div class="alert alert-warning mb-0 text-prewrap" role="alert" invisible="not sql_warning or not id"
+                     groups="emerald_reports.emerald_reports_group_sql_designer">
+                    <field name="sql_warning"/>
+                </div>
                 <sheet>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <div class="oe_title">
@@ -31,16 +39,45 @@
                     <group>
                         <group>
                             <field name="active" invisible="1"/>
-                            <field name="model_id" readonly="id" options="{'no_create': True, 'no_open': True}"
-                                   placeholder="e.g. Sales Order"/>
-                            <field name="model" groups="base.group_no_one"/>
-                            <field name="show_in_print_menu"/>
+                            <field name="source_type" widget="radio" options="{'horizontal': true}" readonly="id"
+                                   groups="emerald_reports.emerald_reports_group_sql_designer"/>
+                            <field name="source_type" invisible="1" groups="!emerald_reports.emerald_reports_group_sql_designer"/>
+                            <label for="model_id" string="Data Model" invisible="source_type == 'sql'"/>
+                            <label for="model_id" string="Documents" invisible="source_type != 'sql'"/>
+                            <field name="model_id" nolabel="1" readonly="id and source_type == 'model'" required="source_type == 'model'"
+                                   options="{'no_create': True, 'no_open': True}" placeholder="e.g. Sales Order"/>
+                            <field name="model" invisible="1"/>
+                            <field name="sql_sample_id" widget="many2one_reference" invisible="source_type != 'sql' or not model_id"
+                                   options="{'no_create': True}"/>
+                            <field name="show_in_print_menu" invisible="source_type == 'sql' and not model_id"/>
+                            <field name="group_ids" widget="many2many_tags" invisible="source_type != 'sql'"
+                                   options="{'no_create': True}"/>
                         </group>
                         <group groups="base.group_multi_company">
                             <field name="company_id" placeholder="Shared among all companies"/>
                         </group>
                     </group>
                     <field name="description" placeholder="What the report shows and who uses it"/>
+                    <notebook invisible="source_type != 'sql'" groups="emerald_reports.emerald_reports_group_sql_designer">
+                        <page string="Query" name="query">
+                            <field name="sql_query" class="font-monospace" nolabel="1" required="source_type == 'sql'"/>
+                            <p class="text-muted mt-2">
+                                A single SELECT. It can use <code>:company_ids</code>, as in <code>company_id = ANY(:company_ids)</code>,
+                                <code>:user_id</code>, <code>:lang</code>, <code>:tz</code> and, to print documents, <code>:record_id</code>.
+                            </p>
+                        </page>
+                        <page string="Columns" name="columns">
+                            <field name="sql_column_ids">
+                                <list editable="bottom" create="0" delete="0">
+                                    <field name="name" readonly="1"/>
+                                    <field name="label"/>
+                                    <field name="type"/>
+                                    <field name="currency_column" readonly="type != 'monetary'" optional="show"/>
+                                </list>
+                            </field>
+                            <p class="text-muted">The columns appear when the query is tested.</p>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
@@ -52,13 +89,16 @@
         <field name="arch" type="xml">
             <list>
                 <field name="name"/>
+                <field name="source_type" optional="hide"/>
                 <field name="model_id"/>
                 <field name="description" optional="show"/>
                 <field name="company_id" groups="base.group_multi_company" optional="show"/>
                 <field name="write_date" optional="hide"/>
                 <button name="action_open_viewer" string="View" type="object" icon="visibility"/>
                 <button name="action_open_designer" string="Design" type="object" icon="edit"
-                        groups="emerald_reports.emerald_reports_group_designer"/>
+                        invisible="source_type == 'sql'" groups="emerald_reports.emerald_reports_group_designer"/>
+                <button name="action_open_designer" string="Design" type="object" icon="edit"
+                        invisible="source_type != 'sql'" groups="emerald_reports.emerald_reports_group_sql_designer"/>
             </list>
         </field>
     </record>
@@ -71,6 +111,7 @@
                 <field name="name" filter_domain="['|', ('name', 'ilike', self), ('description', 'ilike', self)]"/>
                 <field name="model_id" groups="emerald_reports.emerald_reports_group_designer"/>
                 <filter name="filter_inactive" string="Archived" domain="[('active', '=', False)]"/>
+                <filter name="filter_sql" string="SQL" domain="[('source_type', '=', 'sql')]"/>
                 <group>
                     <filter name="group_by_model" string="Data Model" context="{'group_by': 'model_id'}"/>
                 </group>

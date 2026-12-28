@@ -309,3 +309,33 @@ registry.category("web_tour.tours").add("emerald_reports_columns", {
         { trigger: ".o_emerald_reports_save:not(:enabled)" },
     ],
 });
+
+registry.category("web_tour.tours").add("emerald_reports_sql", {
+    steps: () => [
+        { trigger: ".o_list_button_add", run: "click" },
+        { trigger: ".o_field_widget[name=name] input", run: "edit Countries by SQL" },
+        { trigger: ".o_field_widget[name=source_type] input[data-value=sql]", run: "click" },
+        {
+            trigger: ".o_field_widget[name=sql_query] textarea",
+            run: "edit SELECT code, phone_code FROM res_country WHERE code = 'CR'",
+        },
+        { trigger: "button[name=action_test_query]", run: "click" },
+        { trigger: ".o_notification:contains(2 columns and 1 rows)" },
+        { trigger: ".alert:contains(:company_ids)" },
+        { trigger: "button[name=action_open_designer]:visible", run: "click" },
+        {
+            trigger: `.o_emerald_reports_designer ${item("phone_code")}`,
+            run: dropAtCenter(body("detail")),
+        },
+        { trigger: ".o_emerald_reports_canvas", run: "click" },
+        pressKey("Escape"),
+        { trigger: ".o_emerald_reports_add_group", run: "click" },
+        { trigger: ".o_emerald_reports_columns [data-name=code]", run: "click" },
+        { trigger: ".o_emerald_reports_group:contains(Code)" },
+        { trigger: ".o_emerald_reports_properties:not(:has(.o_emerald_reports_filter))" },
+        { trigger: ".o_emerald_reports_tab_preview", run: "click" },
+        { trigger: ".o_emerald_reports_page text:contains(506)" },
+        { trigger: ".o_emerald_reports_save", run: "click" },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+    ],
+});

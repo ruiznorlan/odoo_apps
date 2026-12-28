@@ -88,9 +88,14 @@ export class ReportDesigner extends Component {
         const [report] = await this.orm.read(
             "emerald.report",
             [this.reportId],
-            ["name", "model", "definition"]
+            ["name", "model", "definition", "source_type"]
         );
         this.report = report;
+        // The columns of an SQL report replace the fields of the model
+        this.columns =
+            report.source_type === "sql"
+                ? await this.orm.call("emerald.report", "get_sql_fields", [this.reportId])
+                : undefined;
         this.design = new ReportDesign(report.definition);
         await this.loadFieldLabels(report);
         this.design.isChanging = () =>
@@ -99,6 +104,13 @@ export class ReportDesigner extends Component {
     }
 
     async loadFieldLabels({ model, definition }) {
+        if (this.columns) {
+            for (const { name, string, type } of this.columns) {
+                this.design.fieldLabels[name] = string;
+                this.design.fieldTypes[name] = type;
+            }
+            return;
+        }
         const paths = [
             ...definition.groups.map(({ field }) => field),
             ...definition.data.order.map(({ field }) => field),

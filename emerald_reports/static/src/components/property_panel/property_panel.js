@@ -15,8 +15,7 @@ import {
     SPECIAL_FIELDS,
 } from "../../core/report_design";
 import { FileInput } from "@web/core/file_input/file_input";
-import { ModelFieldSelectorPopover } from "@web/core/model_field_selector/model_field_selector_popover";
-import { usePopover } from "@web/core/popover/popover_hook";
+import { useFieldChooser } from "../column_popover/column_popover";
 import { DataPanel } from "../data_panel/data_panel";
 import { fromCm, toCm } from "../../core/units";
 
@@ -28,6 +27,7 @@ export class PropertyPanel extends Component {
     props = useProps({
         design: t.object(),
         resModel: t.string(),
+        columns: t.array().optional(),
         reportId: t.number(),
     });
 
@@ -62,9 +62,7 @@ export class PropertyPanel extends Component {
 
     setup() {
         this.notification = useService("notification");
-        this.fieldPopover = usePopover(ModelFieldSelectorPopover, {
-            popoverClass: "o_popover_field_selector",
-        });
+        this.chooseField = useFieldChooser(() => this.props);
     }
 
     get design() {
@@ -148,15 +146,11 @@ export class PropertyPanel extends Component {
     onClickInsertField(ev, element) {
         const textarea = ev.currentTarget.closest(".o_emerald_reports_text").querySelector("textarea");
         const { selectionStart, selectionEnd } = textarea;
-        this.fieldPopover.open(ev.currentTarget, {
-            resModel: this.props.resModel,
-            path: "",
-            showSearchInput: true,
-            filter: ({ type }) => type in FIELD_WIDTHS && type !== "binary",
-            // Without definition, the user is only looking at the fields of a relation
-            update: (path, fieldDef) =>
-                fieldDef && this.insertInText(element, `{${path}}`, selectionStart, selectionEnd),
-        });
+        this.chooseField(
+            ev.currentTarget,
+            (path) => this.insertInText(element, `{${path}}`, selectionStart, selectionEnd),
+            { filter: ({ type }) => type in FIELD_WIDTHS && type !== "binary" }
+        );
     }
 
     onInsertSpecial(ev, element) {

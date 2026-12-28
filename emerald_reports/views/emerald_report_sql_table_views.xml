@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="emerald_report_sql_table_view_list" model="ir.ui.view">
+        <field name="name">emerald.report.sql.table.view.list</field>
+        <field name="model">emerald.report.sql.table</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <header>
+                    <button name="action_apply_privileges" string="Apply Permissions Again" type="object" display="always"
+                            help="After updating or installing modules, to allow their new columns"/>
+                </header>
+                <field name="model_id" options="{'no_create': True, 'no_open': True}"/>
+                <field name="table_name"/>
+                <field name="hidden_columns"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="emerald_report_sql_table_action" model="ir.actions.act_window">
+        <field name="name">SQL Tables</field>
+        <field name="res_model">emerald.report.sql.table</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Choose the tables that the SQL reports can read</p>
+            <p>The queries cannot read anything else. They ignore the access rights: add only what is needed.</p>
+        </field>
+    </record>
+</odoo>

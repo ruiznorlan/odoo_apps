@@ -239,6 +239,29 @@ def resolve_path(model, path, types=SUPPORTED_TYPES):
     return [*fields, field]
 
 
+def check_attachments(env, definition):
+    if ids := attachment_ids(definition):
+        # The users of the report could not read the attachments of other documents
+        attachments = env['ir.attachment'].browse(ids).exists()
+        if any(attachment.res_model != 'emerald.report' for attachment in attachments):
+            raise ValidationError(env._("The image does not belong to a report. Upload it again."))
+
+
+def check_operations(env, definition, get_type):
+    """ Check that each summary and group suits the type of its field. """
+    for path, operation in summary_specs(definition):
+        field_type = get_type(path)
+        if (
+            (operation in ('sum', 'average') and field_type not in NUMERIC_TYPES)
+            or (operation in ('minimum', 'maximum') and field_type not in NUMERIC_TYPES | DATE_TYPES)
+        ):
+            raise ValidationError(env._("The field “%s” cannot be summarized with that operation.", path))
+    for group in definition['groups']:
+        field_type = get_type(group['field'])
+        if group['interval'] and field_type not in DATE_TYPES:
+            raise ValidationError(env._("Only dates can be grouped by interval."))
+
+
 def check_definition_fields(model, definition):
     """ Check that the fields of a normalized definition exist and are used properly.
 
@@ -249,22 +272,8 @@ def check_definition_fields(model, definition):
         resolve_path(model, path)
     for path in image_paths(definition):
         resolve_path(model, path, IMAGE_TYPES)
-    if ids := attachment_ids(definition):
-        # The users of the report could not read the attachments of other documents
-        attachments = env['ir.attachment'].browse(ids).exists()
-        if any(attachment.res_model != 'emerald.report' for attachment in attachments):
-            raise ValidationError(env._("The image does not belong to a report. Upload it again."))
-    for path, operation in summary_specs(definition):
-        field_type = resolve_path(model, path)[-1].type
-        if (
-            (operation in ('sum', 'average') and field_type not in NUMERIC_TYPES)
-            or (operation in ('minimum', 'maximum') and field_type not in NUMERIC_TYPES | DATE_TYPES)
-        ):
-            raise ValidationError(env._("The field “%s” cannot be summarized with that operation.", path))
-    for group in definition['groups']:
-        field_type = resolve_path(model, group['field'])[-1].type
-        if group['interval'] and field_type not in DATE_TYPES:
-            raise ValidationError(env._("Only dates can be grouped by interval."))
+    check_attachments(env, definition)
+    check_operations(env, definition, lambda path: resolve_path(model, path)[-1].type)
     for item in definition['data']['order']:
         field = model._fields.get(item['field'])
         if field is None or not field.store or not field.column_type:

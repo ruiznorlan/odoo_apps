@@ -9,7 +9,7 @@
     </t>
 
     <t t-name="emerald_reports.DataPanel">
-        <section class="mb-4">
+        <section t-if="!this.props.columns" class="mb-4">
             <h3 class="h5">Filter</h3>
             <div class="o_emerald_reports_filter small mb-2">
                 <DomainSelector resModel="this.props.resModel" domain="this.definition.data.domain" readonly="true"/>

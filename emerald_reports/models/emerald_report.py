@@ -4,19 +4,28 @@
 import copy
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command
 
 from odoo.addons.emerald_reports.engine import (
+    MAX_QUERY_LENGTH,
+    Column,
     ReportRun,
+    SqlSource,
     attachment_ids,
+    check_columns,
     check_definition_fields,
     default_definition,
+    detect_columns,
+    get_credentials,
+    get_parameters,
+    merge_column,
     normalize_definition,
     render_pdf,
 )
 
 DEFAULT_MAX_RECORDS = 50000
+SQL_GROUP = 'emerald_reports.emerald_reports_group_sql_designer'
 
 
 class EmeraldReport(models.Model):
@@ -27,10 +36,14 @@ class EmeraldReport(models.Model):
     name = fields.Char(required=True, translate=True)
     active = fields.Boolean(default=True)
     description = fields.Text(translate=True)
+    source_type = fields.Selection(
+        [('model', "Data model"), ('sql', "SQL query")], string="Source", required=True, default='model',
+    )
     model_id = fields.Many2one(
-        'ir.model', string="Data Model", required=True, ondelete='cascade', index=True,
+        'ir.model', string="Data Model", ondelete='cascade', index=True,
         domain=[('transient', '=', False), ('abstract', '=', False)],
-        help="The detail section is printed once per record of this model.",
+        help="The detail section is printed once per record of this model. In an SQL report, "
+             "the model of the documents that it prints, if the query uses :record_id.",
     )
     model = fields.Char(related='model_id.model', string="Model Name")
     company_id = fields.Many2one(
@@ -42,6 +55,19 @@ class EmeraldReport(models.Model):
         default=lambda self: normalize_definition(self.env, default_definition()),
     )
 
+    # Copied in copy_data: the other designers cannot read them
+    sql_query = fields.Text(string="Query", copy=False, groups=SQL_GROUP)
+    sql_column_ids = fields.One2many('emerald.report.column', 'report_id', string="Columns", copy=False, groups=SQL_GROUP)
+    sql_sample_id = fields.Many2oneReference(
+        string="Sample Document", model_field='model', copy=False, groups=SQL_GROUP,
+        help="Document printed in the preview.",
+    )
+    sql_warning = fields.Text(compute='_compute_sql_warning', groups=SQL_GROUP)
+    group_ids = fields.Many2many(
+        'res.groups', string="Allowed Groups", copy=False, groups=SQL_GROUP,
+        help="Who can open an SQL report. They see every row of the query, whatever their access rights are.",
+    )
+
     show_in_print_menu = fields.Boolean(
         string="In the Print Menu",
         help="Print the selected records from the Print menu of the data model.",
@@ -51,12 +77,62 @@ class EmeraldReport(models.Model):
         groups='base.group_system',
     )
 
+    @api.depends('source_type', 'sql_query', 'sql_column_ids.name', 'definition', 'group_ids')
+    def _compute_sql_warning(self):
+        for report in self:
+            warnings = []
+            if report.source_type == 'sql':
+                if not get_credentials():
+                    warnings.append(self.env._(
+                        "The SQL reports are not configured in this server: follow the guide of the module to create their PostgreSQL user.",
+                    ))
+                if not get_parameters(report.sql_query) & {'company_ids', 'record_id'}:
+                    warnings.append(self.env._("The query does not use :company_ids. It can show data of all the companies."))
+                if not report.group_ids:
+                    warnings.append(self.env._("Without allowed groups, only the SQL designers can open this report."))
+                if report.sql_column_ids:
+                    try:
+                        report._check_sql_columns()
+                    except ValidationError as error:
+                        warnings.append(str(error))
+            report.sql_warning = '\n'.join(warnings)
+
+    def _check_sql_columns(self):
+        check_columns(self.env, self.definition, {column.name: column.type for column in self.sudo().sql_column_ids})
+
+    @api.constrains('source_type', 'model_id', 'sql_query', 'show_in_print_menu')
+    def _check_source(self):
+        for report in self.sudo():
+            if report.source_type == 'model':
+                if not report.model_id:
+                    raise ValidationError(self.env._("Choose the data model of the report."))
+                continue
+            if not (report.sql_query or '').strip():
+                raise ValidationError(self.env._("Write the query of the report."))
+            if len(report.sql_query) > MAX_QUERY_LENGTH:
+                raise ValidationError(self.env._("The query is too long."))
+            uses_record = 'record_id' in get_parameters(report.sql_query)
+            if report.model_id and not uses_record:
+                raise ValidationError(self.env._(
+                    "A report of documents must use :record_id in its query. Otherwise it would print data of other documents.",
+                ))
+            if uses_record and not report.model_id:
+                raise ValidationError(self.env._("The query uses :record_id: choose the model of the documents that it prints."))
+            if report.show_in_print_menu and not report.model_id:
+                raise ValidationError(self.env._("Only the SQL reports of documents can be in the Print menu."))
+
     @api.constrains('definition', 'model_id')
     def _check_definition_fields(self):
         for report in self:
-            if report.model not in self.env:
+            if report.source_type == 'sql':
+                # Until the query is tested, its columns are unknown
+                if report.sudo().sql_column_ids:
+                    report._check_sql_columns()
+                continue
+            if report.model_id and report.model not in self.env:
                 raise ValidationError(self.env._("The data model of this report is not available."))
-            check_definition_fields(self.env[report.model], report.definition)
+            if report.model_id:  # otherwise, see _check_source
+                check_definition_fields(self.env[report.model], report.definition)
 
     def _prepare_create_values(self, vals_list):
         # Once completed with the default values, that may come from the context
@@ -69,6 +145,9 @@ class EmeraldReport(models.Model):
         return reports
 
     def write(self, vals):
+        if 'source_type' in vals and any(report.source_type != vals['source_type'] for report in self):
+            # Also keeps the designers from turning their reports into SQL ones
+            raise UserError(self.env._("The source of a report cannot be changed. Create another one."))
         result = super().write(self._normalize_vals(vals))
         if not vals.keys().isdisjoint(('show_in_print_menu', 'name', 'active', 'model_id')):
             self._update_print_actions()
@@ -109,7 +188,7 @@ class EmeraldReport(models.Model):
         """
         languages = [code for code, _name in self.env['res.lang'].get_installed()]
         for report in self.sudo():
-            if not report.show_in_print_menu or not report.active:
+            if not report.show_in_print_menu or not report.active or not report.model_id:
                 report.print_action_id.unlink()
                 continue
             values = {
@@ -151,6 +230,15 @@ class EmeraldReport(models.Model):
         if 'name' not in (default or {}):
             for report, vals in zip(self, vals_list, strict=True):
                 vals['name'] = self.env._("%s (copy)", report.name)
+        if self.env.user.has_group(SQL_GROUP):
+            for report, vals in zip(self, vals_list, strict=True):
+                if report.source_type == 'sql':
+                    vals.setdefault('sql_query', report.sql_query)
+                    vals.setdefault('group_ids', [Command.set(report.group_ids.ids)])
+                    vals.setdefault('sql_column_ids', [
+                        # Odoo would add “(copy)” to the name
+                        Command.create(column.copy_data({'name': column.name})[0]) for column in report.sql_column_ids
+                    ])
         return vals_list
 
     def action_open_designer(self):
@@ -197,7 +285,29 @@ class EmeraldReport(models.Model):
         :param list record_ids: records to print, among those of the report
         """
         self.ensure_one()
-        return render_pdf(self._prepare_run(record_ids=record_ids))
+        if self.source_type == 'sql':
+            return render_pdf(self._iter_sql_runs(record_ids))
+        return render_pdf([self._prepare_run(record_ids=record_ids)])
+
+    def _iter_sql_runs(self, record_ids):
+        """ Yield one run per document, each one with its own page numbers. """
+        self.check_access('read')
+        if not self.model_id or record_ids is None:
+            yield self._prepare_run()
+            return
+        if not record_ids:
+            raise UserError(self.env._("Select the documents to print."))
+        # All of them before printing the first one
+        self._check_documents(record_ids)
+        for record_id in record_ids:
+            yield self._prepare_run(record_ids=[record_id])
+
+    def _check_documents(self, record_ids):
+        """ The query ignores the access rights, so they are checked on the documents. """
+        documents = self.env[self.model].browse(record_ids)
+        if documents.exists() != documents:
+            raise UserError(self.env._("Some of the documents to print no longer exist."))
+        documents.check_access('read')
 
     def _prepare_run(self, definition=None, record_ids=None):
         self.check_access('read')
@@ -205,4 +315,79 @@ class EmeraldReport(models.Model):
         max_records = self.env['ir.config_parameter'].sudo().get_int(
             'emerald_reports.max_records', DEFAULT_MAX_RECORDS,
         )
-        return ReportRun(self.env, self.name, self.model, definition, max_records, record_ids)
+        source = self._make_sql_source(max_records, record_ids) if self.source_type == 'sql' else None
+        return ReportRun(
+            self.env, self.name, self.model, definition, max_records, None if source else record_ids, source,
+        )
+
+    # -------------------------------------------------------------------------
+    # SQL reports
+    # -------------------------------------------------------------------------
+
+    def _make_sql_source(self, max_records, record_ids=None):
+        # Who can open the report can run its query, but not read it
+        report_sudo = self.sudo()
+        record_id = None
+        if self.model_id:
+            record_id = record_ids[0] if record_ids else report_sudo.sql_sample_id
+            if not record_id:
+                raise UserError(self.env._("Open a document and print this report from its Print menu, or choose a sample document."))
+            self._check_documents([record_id])
+        columns = {
+            column.name: Column(column.name, column.type, column.currency_column or '')
+            for column in report_sudo.sql_column_ids
+        }
+        return SqlSource(self.env, report_sudo.sql_query, columns, max_records, record_id)
+
+    def _check_sql_designer(self):
+        self.ensure_one()
+        self.check_access('write')
+        if self.source_type != 'sql' or not self.env.user.has_group(SQL_GROUP):
+            raise AccessError(self.env._("Only the SQL designers can do this."))
+
+    def action_test_query(self):
+        """ Run the query and update the columns, keeping what was chosen for those that stay. """
+        self._check_sql_designer()
+        if self.model_id and not self.sql_sample_id:
+            self.sql_sample_id = self.env[self.model].search([], limit=1).id
+        if self.model_id:
+            if not self.sql_sample_id:
+                raise UserError(self.env._("There is no document to test the query with."))
+            self._check_documents([self.sql_sample_id])
+        found, count = detect_columns(self.env, self.sql_query, self.sql_sample_id if self.model_id else None)
+        columns = {column.name: column for column in self.sql_column_ids}
+        names = [name for name, _type in found]
+        commands = [Command.unlink(column.id) for name, column in columns.items() if name not in names]
+        for sequence, (name, found_type) in enumerate(found):
+            if column := columns.get(name):
+                kept = merge_column(name, found_type, Column(name, column.type))
+                currency = column.currency_column if column.currency_column in names else False
+                commands.append(Command.update(column.id, {
+                    'sequence': sequence, 'type': kept.type, 'currency_column': currency,
+                }))
+            else:
+                commands.append(Command.create({
+                    'sequence': sequence, 'name': name, 'type': found_type,
+                    'label': name.replace('_', ' ').strip().capitalize() or name,
+                }))
+        self.sql_column_ids = commands
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'success',
+                'message': self.env._(
+                    "The query works: %(columns)s columns and %(rows)s rows.",
+                    columns=len(found), rows=self.env._("100 or more") if count >= 100 else count,
+                ),
+                'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
+            },
+        }
+
+    def get_sql_fields(self):
+        """ Return the columns of the query for the designer, as definitions of fields. """
+        self._check_sql_designer()
+        return [
+            {'name': column.name, 'string': column.label, 'type': column.type}
+            for column in self.sql_column_ids
+        ]

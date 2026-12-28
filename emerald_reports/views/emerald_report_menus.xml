@@ -4,5 +4,9 @@
               groups="emerald_reports.emerald_reports_group_user"
               web_icon="emerald_reports,static/description/icon.png">
         <menuitem id="emerald_report_menu" name="Reports" action="emerald_report_action" sequence="10"/>
+        <menuitem id="emerald_report_menu_configuration" name="Configuration" sequence="90"
+                  groups="emerald_reports.emerald_reports_group_sql_designer">
+            <menuitem id="emerald_report_sql_table_menu" name="SQL Tables" action="emerald_report_sql_table_action" sequence="10"/>
+        </menuitem>
     </menuitem>
 </odoo>

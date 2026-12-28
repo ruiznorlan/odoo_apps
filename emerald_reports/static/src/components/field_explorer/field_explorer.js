@@ -16,6 +16,8 @@ export class FieldExplorer extends Component {
 
     props = useProps({
         resModel: t.string(),
+        // Of a query, instead of the fields of the model
+        columns: t.array().optional(),
         onAdd: t.function(),
     });
 
@@ -42,9 +44,9 @@ export class FieldExplorer extends Component {
     }
 
     async loadFields(resModel, parent) {
-        const fieldDefs = await this.fieldService.loadFields(resModel);
+        const fieldDefs = this.props.columns || (await this.fieldService.loadFields(resModel));
         const items = Object.values(fieldDefs)
-            .filter(({ type, name }) => type in FIELD_WIDTHS && name !== "id")
+            .filter(({ type, name }) => type in FIELD_WIDTHS && (name !== "id" || this.props.columns))
             .map(({ name, string, type, relation }) => ({
                 kind: "field",
                 name: parent ? `${parent.name}.${name}` : name,
@@ -55,7 +57,7 @@ export class FieldExplorer extends Component {
                 isOpen: false,
                 children: null,
             }));
-        return sortBy(items, "label");
+        return this.props.columns ? items : sortBy(items, "label");
     }
 
     canOpen(item) {

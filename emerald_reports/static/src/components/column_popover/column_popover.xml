@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ColumnPopover">
+        <div class="o_emerald_reports_columns overflow-auto p-1" role="listbox" aria-label="Columns">
+            <button t-foreach="this.props.columns" t-as="column" t-key="column.name" class="dropdown-item" role="option"
+                    t-att-data-name="column.name" t-att-title="column.name" t-on-click="() => this.onClick(column)" t-out="column.string"/>
+            <p t-if="!this.props.columns.length" class="text-muted text-center p-3 mb-0">No field found</p>
+        </div>
+    </t>
+</templates>

@@ -22,4 +22,13 @@
         <field name="implied_ids" eval="[Command.link(ref('emerald_reports_group_user'))]"/>
         <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
     </record>
+
+    <record id="emerald_reports_group_sql_designer" model="res.groups">
+        <field name="name">SQL Designer</field>
+        <field name="sequence">30</field>
+        <field name="comment">Write reports with SQL queries, that ignore the access rights. Only for administrators: it includes the access to the settings.</field>
+        <field name="privilege_id" ref="res_groups_privilege_emerald_reports"/>
+        <field name="implied_ids" eval="[Command.link(ref('emerald_reports_group_designer')), Command.link(ref('base.group_system'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
 </odoo>

@@ -5,9 +5,8 @@ import { Component, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { DomainSelector } from "@web/core/domain_selector/domain_selector";
 import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_selector_dialog";
-import { ModelFieldSelectorPopover } from "@web/core/model_field_selector/model_field_selector_popover";
-import { usePopover } from "@web/core/popover/popover_hook";
 import { useService } from "@web/core/utils/hooks";
+import { useFieldChooser } from "../column_popover/column_popover";
 import { DATE_TYPES, FIELD_WIDTHS, INTERVALS, MAX_GROUPS } from "../../core/report_design";
 
 /** Chooses the records of the report: filter, groups and order. */
@@ -18,6 +17,7 @@ export class DataPanel extends Component {
     props = useProps({
         design: t.object(),
         resModel: t.string(),
+        columns: t.array().optional(),
     });
 
     directionLabels = { asc: _t("Ascending"), desc: _t("Descending") };
@@ -28,24 +28,18 @@ export class DataPanel extends Component {
         this.dialog = useService("dialog");
         this.fieldService = useService("field");
         this.notification = useService("notification");
-        this.fieldPopover = usePopover(ModelFieldSelectorPopover, {
-            popoverClass: "o_popover_field_selector",
-        });
+        this.chooseField = useFieldChooser(() => this.props);
     }
 
     get definition() {
         return this.props.design.state.definition;
     }
 
-    chooseField(target, onSelect, options) {
-        this.fieldPopover.open(target, {
-            resModel: this.props.resModel,
-            path: "",
-            showSearchInput: true,
-            // Without definition, the user is only looking at the fields of a relation
-            update: (path, fieldDef) => fieldDef && onSelect(path),
-            ...options,
-        });
+    async loadField(path) {
+        // The columns of a query are already loaded
+        if (!this.props.columns) {
+            await this.props.design.loadField(this.fieldService, this.props.resModel, path);
+        }
     }
 
     isPrintable(fieldDef) {
@@ -98,7 +92,7 @@ export class DataPanel extends Component {
     }
 
     async addGroup(path) {
-        await this.props.design.loadField(this.fieldService, this.props.resModel, path);
+        await this.loadField(path);
         const group = this.props.design.addGroup(path);
         if (this.canChooseInterval(group)) {
             group.interval = "month";
@@ -119,7 +113,7 @@ export class DataPanel extends Component {
     async addOrder(field) {
         const { data } = this.definition;
         if (!data.order.some((item) => item.field === field)) {
-            await this.props.design.loadField(this.fieldService, this.props.resModel, field);
+            await this.loadField(field);
             data.order.push({ field, direction: "asc" });
         }
     }

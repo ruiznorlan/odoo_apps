@@ -11,13 +11,21 @@ from reportlab.pdfgen.canvas import Canvas
 from .fonts import font_name
 
 
-def render_pdf(run):
-    """ Return the PDF of a :class:`ReportRun`. """
+def render_pdf(runs):
+    """ Return a PDF with all of the given :class:`ReportRun`, one after another. """
     output = io.BytesIO()
-    canvas = Canvas(output, pagesize=(run.page_width, run.page_height), pageCompression=1)
-    canvas.setTitle(run.name)
-    canvas.setAuthor(run.env.company.name)
-    canvas.setCreator("Emerald Reports")
+    canvas = Canvas(output, pageCompression=1)
+    for run in runs:
+        canvas.setPageSize((run.page_width, run.page_height))
+        canvas.setTitle(run.name)
+        canvas.setAuthor(run.env.company.name)
+        canvas.setCreator("Emerald Reports")
+        _draw_run(canvas, run)
+    canvas.save()
+    return output.getvalue()
+
+
+def _draw_run(canvas, run):
     for items in run.iter_pages():
         color = None
         readers = {}
@@ -44,5 +52,3 @@ def render_pdf(run):
                 canvas.setFont(font_name(item['bold'], item['italic']), item['font_size'])
                 canvas.drawString(item['x'], run.page_height - item['y'], item['text'])
         canvas.showPage()
-    canvas.save()
-    return output.getvalue()

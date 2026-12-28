@@ -31,7 +31,7 @@
                 </t>
             </t>
             <t t-else="">
-                <DataPanel design="this.design" resModel="this.props.resModel"/>
+                <DataPanel design="this.design" resModel="this.props.resModel" columns="this.props.columns"/>
                 <t t-call="emerald_reports.PropertyPanel.Page"/>
             </t>
         </aside>

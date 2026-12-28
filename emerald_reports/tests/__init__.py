@@ -11,5 +11,6 @@ from . import (
     test_pagination,
     test_print_menu,
     test_report_run,
+    test_sql,
     test_text_layout,
 )

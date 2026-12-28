@@ -3,7 +3,7 @@
 
 {
     'name': "Emerald Reports",
-    'version': '1.2.0',
+    'version': '1.3.0',
     'category': 'Productivity',
     'sequence': 180,
     'summary': "Design banded reports by dragging fields, preview them and get the PDF",
@@ -21,6 +21,7 @@ Developed by Norlan Ruiz with the assistance of AI (Claude Code).
         'security/emerald_reports_security.xml',
         'security/ir.access.csv',
         'views/emerald_report_views.xml',
+        'views/emerald_report_sql_table_views.xml',
         'views/emerald_report_menus.xml',
     ],
     'demo': [
