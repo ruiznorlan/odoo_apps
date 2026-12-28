@@ -12,7 +12,7 @@ registros (ORM) ───────────── DataSource ─┘       
 2. **Datos.** `engine/datasource.py` lee con el ORM como el usuario actual y convierte cada valor en texto según su idioma, moneda y zona horaria.
 3. **Grupos y resúmenes.** `engine/grouping.py` ordena los registros por grupo y calcula los resúmenes en Python. No usa la base de datos para que los campos relacionados y los no almacenados funcionen, con las mismas comprobaciones de acceso. El orden es estable: dentro de cada grupo se conserva el de la búsqueda.
 4. **Primera pasada.** `engine/pagination.py` reparte las secciones en páginas a partir de su alto, y así se conoce el total. Solo se leen por adelantado los valores que lo determinan: los de los grupos, los resúmenes, los objetos que crecen y las secciones que se ocultan si están vacías.
-5. **Segunda pasada.** `engine/report_run.py` compone cada página como una lista de textos, rectángulos e imágenes con su posición exacta. `engine/text_layout.py` decide los saltos de línea.
+5. **Segunda pasada.** `engine/report_run.py` compone cada página como una lista de textos, rectángulos, trazados e imágenes con su posición exacta. `engine/text_layout.py` decide los saltos de línea.
 6. **Salida.** `engine/pdf.py` y `report_preview.xml` solo dibujan esa lista. No toman decisiones de diseño, y por eso coinciden. Un formato nuevo se añade de la misma manera.
 
 La vista previa compone solo la página pedida. El PDF lee los registros en lotes de 1000 y vacía la caché del ORM entre uno y otro.
@@ -41,6 +41,14 @@ La vista previa compone solo la página pedida. El PDF lee los registros en lote
 - `Grouping` ordena, limita y reúne los grupos en «Otros» después de resumirlos. En un grupo jerárquico, los superiores son grupos que contienen a los demás. Los superiores que el usuario no puede leer se omiten.
 - Los acumulados se calculan al terminar de ordenar, uno por moneda.
 - Prefijos de los nombres: `@` fórmula, `?` parámetro, `#` acumulado. `is_field` distingue los campos reales.
+
+### Gráficos, tablas cruzadas y códigos
+
+- `engine/vector.py` define el objeto `path`: una cadena SVG con solo `M`, `L` y `Z`, rellena o con `stroke_width`. Es lo único que las salidas necesitan para dibujar gráficos y códigos.
+- `engine/pivot.py` (`Pivot`) agrupa los registros de una sección con dos `Grouping`, uno por filas y otro por columnas. Nombres, orden, operaciones y monedas son los de los grupos del reporte. Los valores se leen una sola vez para todos los objetos.
+- `engine/chart.py` obtiene los datos (`make_chart_data`) y los dibuja (`draw_chart`). Un problema de los datos es un `ChartError`, cuyo mensaje se imprime en lugar del gráfico.
+- `engine/crosstab.py` devuelve las filas de encabezado y de datos. `ReportRun._split_section` las convierte en bloques de la paginación, con `headers` para repetir el encabezado y `needed` para no dejarlo solo al final de una página. Hay un máximo de `MAX_CELLS` celdas.
+- `engine/barcode.py` usa ReportLab para calcular las barras y añade los márgenes en blanco.
 
 ## Formato de la definición
 
@@ -106,9 +114,12 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `percent_of`, opcional en un resumen, es `report` o el `id` de un grupo superior.
 - `conditions`, opcional en objetos y secciones, asocia una propiedad con el texto de una fórmula: `{"color": "If {@vencida} Then \"red\""}`. Las admitidas están en `ELEMENT_CONDITIONS` y `SECTION_CONDITIONS`.
 - `sections` contiene siempre todas las secciones, en este orden: `report_header`, `page_header`, un `group_header` por grupo, `detail`, un `group_footer` por grupo en orden inverso, `report_footer` y `page_footer`. Las de grupo llevan su `id` en `group`. El ejemplo muestra solo una.
-- `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box` o `image`.
+- `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box`, `image`, `barcode`, `chart` o `crosstab`.
 - `text` puede contener `{ruta.del.campo}` y `{:campo_especial}`. `{{` y `}}` son llaves literales. Lo interpreta `engine/references.py`.
 - `image` lleva `source`: `company_logo`, `field` (con `field`, un campo binario) o `file` (con `attachment_id`, un adjunto de un reporte).
+- `barcode` lleva `text`, `symbology` (`qr`, `code128`, `code39`, `ean13`, `ean8`, `upca` o `itf`) y `show_text`.
+- `chart` lleva `kind` (`bar`, `horizontal_bar`, `line`, `area` o `pie`), `category` (con las claves de un grupo: `field`, `interval`, `direction`, `sort`, `limit` y `others`), `series`, `value` (`field` y `operation`), `title`, `stacked`, `legend`, `show_values` y `chart_color`.
+- `crosstab` lleva `rows` (uno o dos), `column`, `values` (hasta tres), `row_totals`, `column_totals`, `label_width`, `column_width` y `header_background`. `chart` y `crosstab` solo se admiten en las secciones de reporte y de grupo.
 - `format` guarda solo las opciones distintas de `DEFAULT_FORMAT`, en `engine/formats.py`.
 - El orden de `elements` es el de dibujo: el último queda delante.
 - `format`: `letter`, `legal`, `a4` o `a5`.

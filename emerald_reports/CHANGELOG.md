@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.7.0] - 2026-12-28
+
+Tablas cruzadas, gráficos y códigos de barras.
+
+### Añadido
+
+- Gráficos de barras, barras horizontales, líneas, áreas y circulares, con series, orden, los primeros N y «Otros». Se dibujan igual en la vista previa, el PDF y la página web.
+- Tablas cruzadas con uno o dos campos en filas, uno en columnas y hasta tres valores, con totales. Continúan en otra página con su encabezado, y debajo si no caben a lo ancho.
+- Códigos QR, Code 128, Code 39, EAN-13, EAN-8, UPC-A e ITF, con texto y campos.
+- Excel y Word incluyen los datos de los gráficos.
+
 ## [1.6.0] - 2026-12-28
 
 Visor y distribución.

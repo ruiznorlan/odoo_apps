@@ -54,6 +54,7 @@ Las secciones de página solo admiten ocultar y fondo.
 A la izquierda están los objetos disponibles:
 
 - **Texto**, **Línea**, **Cuadro** e **Imagen**.
+- **Código de barras**, **Gráfico** y **Tabla cruzada**, que se explican en [su guía](graficos_y_tablas.md).
 - **Campos** del modelo. La flecha junto a un campo abre los del registro relacionado; por ejemplo, el país del cliente. El buscador encuentra los campos que ya están a la vista: abra antes la relación que le interese.
 - **Campos especiales**: número de página, total de páginas, «Página N de M», número y total de registros, fecha y hora de impresión, nombre del reporte, empresa, usuario y nombre del grupo. Este último solo sirve en las secciones de un grupo.
 
@@ -197,6 +198,7 @@ Quien solo consulta reportes usa el botón **Ver** de la lista.
 
 - En Excel, los importes son números con su moneda y las fechas son fechas.
 - En los formatos de solo datos, cada importe lleva al lado una columna con su moneda. Los títulos son los que haya escrito sobre cada columna.
+- De los gráficos se exportan los datos, y de los códigos de barras, su valor.
 - Excel y Word no incluyen imágenes ni el pie de página. Word numera las páginas.
 
 ### Envíos programados y segundo plano
@@ -294,7 +296,6 @@ Quien envía la factura no necesita permisos en Emerald Reports.
 
 ## Límites de esta versión
 
-- Sin gráficos ni tablas cruzadas.
 - Las respuestas a los parámetros se recuerdan en cada navegador, no en el servidor.
 - No se pueden imprimir imágenes SVG, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
 - La letra incluida cubre alfabetos latino, griego y cirílico, no árabe, chino ni emojis.

@@ -19,6 +19,7 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - Formato condicional: colores, negrita, ocultar o cambiar de página según los datos.
 - [Parámetros](doc/parametros.md) que se preguntan al abrir el reporte: periodo, cliente, moneda...
 - Los mejores N grupos y «Otros», porcentajes, acumulados y grupos jerárquicos.
+- [Gráficos, tablas cruzadas, códigos de barras y QR](doc/graficos_y_tablas.md), iguales en la vista previa y el PDF.
 - Textos con campos dentro, y formatos de número y fecha.
 - Impresión de los registros seleccionados desde el menú **Imprimir** de cualquier modelo.
 - Reportes a partir de consultas SQL de solo lectura, también para imprimir un documento concreto. Requieren [una configuración previa](doc/guia_de_usuario.md#reportes-sql).
@@ -29,8 +30,6 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - Árbol de grupos, búsqueda en todas las páginas y acceso a los registros de cada total.
 - Con el módulo `emerald_reports_mail`, envíos programados por correo y generación en segundo plano.
 - Cada persona ve solo los datos que ya puede leer en Odoo.
-
-Todavía no hay gráficos ni tablas cruzadas: están en la [hoja de ruta](#hoja-de-ruta).
 
 ## Instalación
 
@@ -46,6 +45,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 - [Guía de usuario](doc/guia_de_usuario.md)
 - [Parámetros](doc/parametros.md)
 - [Fórmulas y condiciones](doc/formulas.md)
+- [Gráficos, tablas cruzadas y códigos](doc/graficos_y_tablas.md)
 - [Guía técnica](doc/guia_tecnica.md)
 - [Cambios](CHANGELOG.md)
 
@@ -59,7 +59,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 | 4 | Fórmulas y formato condicional | Hecho en 1.4.0 |
 | 5 | Parámetros, mejores N, porcentajes, jerarquías y acumulados | Hecho en 1.5.0 |
 | 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Hecho en 1.6.0 |
-| 7 | Tablas cruzadas, gráficos y códigos de barras | Pendiente |
+| 7 | Tablas cruzadas, gráficos y códigos de barras | Hecho en 1.7.0 |
 | 8 | Subreportes, alertas, asistentes y plantillas | Pendiente |
 | 9 | Accesibilidad, rendimiento y traducciones | Pendiente |
 
