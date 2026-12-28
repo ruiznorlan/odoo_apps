@@ -12,6 +12,7 @@ pieceTypes.add(
     {
         ...SHARES,
         label: _t("Funnel"),
+        icon: "filter_alt",
         options: ["color", "unit"],
         getProblem: (data) =>
             hasNegatives(data.rows) && _t("Some values are negative, and this chart cannot show them. Choose bars or a table."),

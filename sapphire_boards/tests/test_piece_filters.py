@@ -75,6 +75,67 @@ class TestPieceFilters(TransactionCase):
         self.assertEqual((data['total'], data['ignores_period']), (3, False))
         self.assertEqual(self.read('month', date_field='name')['status'], 'invalid')
 
+    # -------------------------------------------------------------------------
+    # Trends
+    # -------------------------------------------------------------------------
+
+    def read_trend(self, period=None, **spec):
+        period = period if isinstance(period, dict) else {'id': period or 'all'}
+        return self.Piece.preview_data({**self.spec, **spec}, {'period': period, 'filters': [], 'trend': True}).get('trend')
+
+    def test_trend_of_a_month_by_days(self):
+        self.set_dates('2026-05-01 12:00', '2026-05-03 12:00', '2026-05-25 12:00')
+        trend = self.read_trend('month')
+        # Until today
+        self.assertEqual(trend['values'], [1, 0, 1] + [0] * 17)
+        self.assertEqual(sum(trend['values']), 2)
+        self.assertEqual(self.read_trend('month', measure='color:sum')['values'][:3], [1, 0, 2])
+
+    def test_trend_of_a_quarter_by_weeks(self):
+        self.set_dates('2026-04-01 12:00', '2026-04-15 12:00', '2026-05-19 12:00')
+        for week_start in ('1', '7'):
+            with self.subTest(week_start):
+                self.env['res.lang']._lang_get('en_US').week_start = week_start
+                values = self.read_trend('quarter')['values']
+                self.assertEqual((len(values), values[0], values[2], values[-1], sum(values)), (8, 1, 1, 1, 3))
+
+    def test_trend_of_a_year_by_months(self):
+        self.set_dates('2026-01-05 12:00', '2026-04-05 12:00', '2026-04-06 12:00')
+        self.assertEqual(self.read_trend('year')['values'], [1, 0, 0, 2, 0])
+        # Nothing is not zero
+        self.assertEqual(self.read_trend('year', measure='color:avg'), False)
+        self.set_dates('2026-01-05 12:00', '2026-03-05 12:00', '2026-05-06 12:00')
+        self.assertEqual(self.read_trend('year', measure='color:avg')['values'], [1, 2, 3])
+
+    def test_trend_of_always_is_of_the_last_twelve_months(self):
+        self.set_dates('2020-01-05 12:00', '2025-06-05 12:00', '2026-05-06 12:00')
+        self.assertEqual(self.read_trend()['values'], [1] + [0] * 10 + [1])
+
+    def test_trend_in_the_days_of_the_user(self):
+        # At 21:00 of the day before in Costa Rica
+        self.set_dates('2026-05-02 03:00', '2026-05-04 03:00', '2026-05-04 07:00')
+        self.assertEqual(self.read_trend('month')['values'][:5], [1, 0, 1, 1, 0])
+
+    def test_total_that_is_shown_without_its_trend(self):
+        # There are no fifty years before
+        data = self.Piece.preview_data(self.spec, {'period': {'id': 'custom', 'start': '0020-01-01', 'stop': '0020-12-31'}, 'trend': True})
+        self.assertEqual((data['status'], data['total'], data['trend']), ('ok', 0, False), data)
+        # The date of a linked record without access
+        Piece = self.env.registry['sapphire.piece']
+        for effect in ({'side_effect': AccessError("Without access")}, {'return_value': False}):
+            with self.subTest(effect), patch.object(Piece, '_read_trend_values', **effect):
+                data = self.Piece.preview_data(self.spec, {'period': {'id': 'year'}, 'trend': True})
+                self.assertEqual((data['status'], data['trend']), ('ok', False), data)
+
+    def test_totals_without_trend(self):
+        self.set_dates('2026-05-01 12:00', '2026-05-03 12:00', '2026-05-20 12:00')
+        self.assertFalse(self.read_trend('day'), "One day is not a line")
+        self.assertFalse(self.read_trend('last_year'), "There is nothing to draw")
+        self.assertFalse(self.read_trend({'id': 'custom', 'start': '2027-01-01', 'stop': '2027-12-31'}), "It is still to come")
+        self.assertFalse(self.read_trend('month', date_field='none'))
+        self.assertFalse(self.read_trend('month', piece_type='goal', goal=5))
+        self.assertNotIn('trend', self.read('month'), "Nobody asked for it")
+
     def test_wrong_queries_are_explained(self):
         country_filter = {'model': 'res.partner', 'groupby': 'country_id', 'values': [1]}
         for period, board_filter in (

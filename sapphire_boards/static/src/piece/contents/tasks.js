@@ -49,4 +49,4 @@ export class Tasks extends Component {
     }
 }
 
-pieceTypes.add("task", { label: _t("Task list"), component: Tasks, size: { w: 8, h: 15 }, source: "own", options: [], hasLimit: false }, { sequence: 130 });
+pieceTypes.add("task", { label: _t("Task list"), icon: "checklist", component: Tasks, size: { w: 8, h: 15 }, source: "own", options: [], hasLimit: false }, { sequence: 130 });

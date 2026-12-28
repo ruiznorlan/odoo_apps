@@ -29,7 +29,7 @@ import { standardActionServiceProps } from "@web/webclient/actions/action_plugin
 import { saveBoard, saveExcel } from "../core/files";
 import { getFilterKey, getQuery, PERIODS, readChoices, saveChoices } from "../core/query";
 import { RequestQueue } from "../core/request_queue";
-import { getColors, readDarkMode, saveDarkMode } from "../core/theme";
+import { COLOR_COUNT, getLook, readDarkMode, saveDarkMode } from "../core/theme";
 import { NotesDialog } from "../home/import_dialog";
 import { PiecePanel } from "../panel/piece_panel";
 import { Piece } from "../piece/piece";
@@ -81,7 +81,6 @@ export class Board extends Component {
     state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null, choices: null, candidates: [], version: 0, isPrinting: false, announcement: "" });
     // On paper, always on white
     isDark = computed(() => this.state.isDark && !this.state.isPrinting);
-    colors = computed(() => getColors(this.isDark()));
 
     setup() {
         this.orm = useService("orm");
@@ -156,7 +155,12 @@ export class Board extends Component {
     // -------------------------------------------------------------------------
 
     getPieceQuery(piece) {
-        return getQuery(this.state.choices, this.state.board.filters, piece.id);
+        const request = getQuery(this.state.choices, this.state.board.filters, piece.id);
+        if (piece.piece_type === "kpi" && this.state.board.has_trends) {
+            request.query.trend = true;
+            request.key += "trend";
+        }
+        return request;
     }
 
     getSelected(piece) {
@@ -372,6 +376,32 @@ export class Board extends Component {
     // Pieces
     // -------------------------------------------------------------------------
 
+    getPieceLook({ piece_type, options }) {
+        return getLook(this.isDark(), this.state.board.style, options?.color, pieceTypes.get(piece_type).source === "total");
+    }
+
+    /** That of its data in a total, and that of the kind of chart in the other pieces. */
+    getPieceIcon({ piece_type, model, domain }) {
+        const { has_icons, sources } = this.state.board;
+        if (!has_icons) {
+            return undefined;
+        }
+        const ofModel = sources.filter((source) => source.model === model);
+        const source = piece_type === "kpi" && (ofModel.find((other) => other.domain === domain) || ofModel[0]);
+        return (source && source.icon) || pieceTypes.get(piece_type).icon;
+    }
+
+    /** In a board with colors, a new piece has the one that is used the least. */
+    addPiece() {
+        const { pieces, style } = this.state.board;
+        const counts = Array(COLOR_COUNT).fill(0);
+        for (const { options } of pieces) {
+            counts[options?.color || 0]++;
+        }
+        const color = style === "plain" ? 0 : counts.indexOf(Math.min(...counts));
+        this.openPanel(color ? { options: { color } } : {});
+    }
+
     openPanel(piece) {
         const wasOpen = Boolean(this.state.draft);
         this.state.draft = piece && { ...piece };
@@ -512,6 +542,12 @@ export class Board extends Component {
         } while (this.rootRef()?.querySelector("[aria-busy=true]") && Date.now() - start < PRINT_TIMEOUT);
         // The animation of the charts
         await wait(1200);
+    }
+
+    /** The style, the icons and the trends. */
+    async changeLook(values) {
+        await this.orm.write("sapphire.board", [this.boardId], values);
+        Object.assign(this.state.board, values);
     }
 
     toggleDark() {

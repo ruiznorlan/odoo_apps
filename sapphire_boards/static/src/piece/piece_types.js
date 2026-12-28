@@ -7,6 +7,7 @@ import { registry } from "@web/core/registry";
  * The types of piece. Each one is described in a single file, that nothing else needs to know:
  *
  * - `label`: its name for the user.
+ * - `icon`: among those of Odoo.
  * - `component`: what draws it, that is `Chart` unless it says another one.
  * - `size`: the width and the height of a new piece, in cells of the grid.
  * - `source`: "total", "rows" or "own", if its contents are not data of Odoo.

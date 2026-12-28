@@ -36,7 +36,7 @@ export class Goal extends Component {
     }
 
     color() {
-        return this.props.colors.series[this.props.options.color || 0];
+        return this.props.colors.main;
     }
 }
 
@@ -44,6 +44,7 @@ pieceTypes.add(
     "goal",
     {
         label: _t("Goal"),
+        icon: "flag",
         component: Goal,
         size: { w: 6, h: 8 },
         source: "total",

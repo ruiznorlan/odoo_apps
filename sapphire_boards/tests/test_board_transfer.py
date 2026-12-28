@@ -71,19 +71,29 @@ class TestBoardTransfer(TransactionCase):
                 'name': 'Tasks', 'piece_type': 'task', 'model': False, 'x': 0, 'y': 15, 'w': 8, 'h': 10,
                 'task_ids': [Command.create({'name': 'First', 'sequence': 1}), Command.create({'name': 'Second', 'sequence': 2})],
             },
-            period='month', refresh_minutes=15, filters=[{'model': 'res.partner', 'field': 'country_id'}],
+            period='month', refresh_minutes=15, style='bold', has_icons=False, has_trends=False, filters=[{'model': 'res.partner', 'field': 'country_id'}],
             reader_ids=[Command.link(self.stranger.id)],
         )
         exported = board.export_board()
         self.assertFalse(exported['left_out'])
         data = exported['data']
-        self.assertEqual(set(data), {'sapphire_boards', 'name', 'period', 'refresh_minutes', 'filters', 'pieces'})
+        self.assertEqual(set(data), {
+            'sapphire_boards', 'name', 'period', 'refresh_minutes', 'style', 'has_icons', 'has_trends', 'filters', 'pieces',
+        })
         self.assertNotIn('shares_total', json.dumps(data))
         self.assertEqual(data['pieces'][-1]['tasks'], ['First', 'Second'])
         copy, notes = self.import_board(self.other, json.dumps(data))
         self.assertFalse(notes)
         self.assertEqual(copy.sudo().owner_id, self.other)
         self.assertEqual(copy.export_board()['data'], data)
+
+    def test_look_of_an_imported_board(self):
+        usual = {'style': 'soft', 'has_icons': True, 'has_trends': True}
+        for look in ({}, {'style': 'neon', 'has_icons': 'yes', 'has_trends': 0}, {'style': ['bold'], 'has_icons': None}):
+            with self.subTest(look):
+                board, notes = self.import_board(self.other, self.content([self.piece_data()], **look))
+                self.assertFalse(notes)
+                self.assertRecordValues(board, [usual])
 
     def test_import_is_not_shared(self):
         board = self.board(

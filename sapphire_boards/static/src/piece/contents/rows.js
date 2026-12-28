@@ -44,4 +44,4 @@ export class Rows extends Component {
     }
 }
 
-pieceTypes.add("table", { label: _t("Table"), component: Rows, size: { w: 8, h: 15 }, source: "rows", options: ["unit"] }, { sequence: 120 });
+pieceTypes.add("table", { label: _t("Table"), icon: "table_chart", component: Rows, size: { w: 8, h: 15 }, source: "rows", options: ["unit"] }, { sequence: 120 });

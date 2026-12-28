@@ -319,6 +319,12 @@ class SapphireSource(models.Model):
             if spec['piece_type'] == 'goal':
                 result['goal'] = Piece._get_period_goal(spec, *((start, stop) if follows_period else (None, None)))
                 result['follows_period'] = follows_period
+            if spec['piece_type'] == 'kpi' and query.get('trend') is True and date_name and follows_period:
+                try:
+                    result['trend'] = self._read_trend(rows, date_name, start, stop, has_parameters, add_up, function)
+                except (UserError, ValueError, OverflowError):
+                    # As in the pieces of Odoo: without it, the total is still shown
+                    result['trend'] = False
             if can_compare:
                 elapsed = Piece._get_elapsed_range(start, stop)
                 previous = Piece._shift_range(*elapsed, step)
@@ -467,6 +473,18 @@ class SapphireSource(models.Model):
             day = self._get_day(value)
             return self.env['sapphire.piece']._get_start_of(day, granularity).isoformat() if day else False
         return False if value in (None, '') else value
+
+    def _read_trend(self, rows, date_name, start, stop, has_parameters, add_up, function):
+        """ Return the same as ``sapphire.piece._read_trend``. """
+        Piece = self.env['sapphire.piece']
+        days = Piece._get_trend_days(start, stop)
+        if not days or (has_parameters and not all(self._is_between(row[date_name], start, stop) for row in rows)):
+            # The code chose the rows by another date: the line would not add up to the total
+            return False
+        rows = [row for row in rows if self._is_between(row[date_name], *days[:2])]
+        groups = self._split(rows, f'{date_name}:{days[2]}')
+        values = {fields.Date.to_date(key): add_up(items) for key, items in groups.items()}
+        return Piece._build_trend(values, *days, is_sum=function in ('sum', 'count'))
 
     def _split(self, rows, groupby):
         groups = defaultdict(list)

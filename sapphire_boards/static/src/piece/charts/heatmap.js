@@ -14,6 +14,7 @@ pieceTypes.add(
     "heatmap",
     {
         label: _t("Heat map"),
+        icon: "view_module",
         size: { w: 12, h: 15 },
         source: "rows",
         needs: "groupby2",

@@ -6,6 +6,8 @@ import { _t } from "@web/core/l10n/translation";
 import { MultiRecordSelector } from "@web/core/record_selectors/multi_record_selector";
 import { getFilterKey, PERIODS } from "../core/query";
 
+// As in sapphire.board
+const STYLES = { plain: _t("White"), soft: _t("Soft"), header: _t("Header"), bold: _t("Bold") };
 const REFRESH_MINUTES = [0, 1, 5, 15, 30, 60];
 
 /** The period and the filters of a board and, for who edits it, which filters it has. */
@@ -27,8 +29,13 @@ export class FilterBar extends Component {
         onChangeFilters: t.function(),
         onChangeRefresh: t.function(),
         onChangeBoardPeriod: t.function(),
+        boardStyle: t.string(),
+        hasIcons: t.boolean(),
+        hasTrends: t.boolean(),
+        onChangeLook: t.function(),
     });
     periods = PERIODS;
+    styles = STYLES;
     // Other dates are only for who chooses them
     boardPeriods = Object.keys(PERIODS).filter((id) => id !== "custom");
 

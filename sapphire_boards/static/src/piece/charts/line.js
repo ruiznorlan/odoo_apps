@@ -53,6 +53,7 @@ pieceTypes.add(
     "line",
     {
         label: _t("Lines"),
+        icon: "show_chart",
         size: { w: 12, h: 15 },
         source: "rows",
         options: ["color", "labels", "unit"],

@@ -25,6 +25,7 @@ export class Piece extends Component {
     props = useProps({
         piece: t.object(),
         colors: t.object(),
+        icon: t.string().optional(),
         isEditing: t.boolean(),
         // Also if nobody has seen it yet, to print the whole board
         mustLoad: t.boolean().optional(false),

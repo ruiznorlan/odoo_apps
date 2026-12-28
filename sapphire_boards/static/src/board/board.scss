@@ -142,7 +142,9 @@
 }
 
 .o_sapphire_board .grid-stack-item-content {
+    // Its own variables have the color of the piece, see getLook
     background: var(--Sapphire-card);
+    color: var(--Sapphire-text);
     border: 1px solid var(--Sapphire-line);
     border-radius: 10px;
     overflow: hidden;
@@ -428,9 +430,78 @@
     white-space: nowrap;
 }
 
-.o_sapphire_up,
+.o_sapphire_up {
+    color: var(--Piece-up, var(--Sapphire-text));
+}
+
 .o_sapphire_down {
-    color: var(--Sapphire-text);
+    color: var(--Piece-down, var(--Sapphire-text));
+}
+
+// How the total was formed. If its piece is too low for it, it is not shown
+.o_sapphire_trend {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 64px;
+    margin-top: auto;
+    container-type: size;
+
+    svg {
+        display: none;
+        width: 100%;
+        height: 100%;
+        padding: 6px 0 2px;
+        overflow: visible;
+    }
+
+    @container (min-height: 18px) {
+        svg {
+            display: block;
+        }
+    }
+
+    polyline {
+        fill: none;
+        stroke: var(--Piece-main);
+        stroke-width: 2;
+        stroke-linejoin: round;
+        vector-effect: non-scaling-stroke;
+    }
+}
+
+.o_sapphire_chip_icon {
+    display: grid;
+    flex: none;
+    place-content: center;
+    width: 26px;
+    height: 26px;
+    background: var(--Piece-chip);
+    border-radius: 7px;
+    color: var(--Piece-on-chip);
+    font-size: 16px;
+}
+
+// A band of the color of the piece behind its title
+.o_sapphire_style_header {
+    .o_sapphire_piece_header,
+    &.o_sapphire_preview h3 {
+        --Sapphire-tint: rgb(255 255 255 / 20%);
+        --Sapphire-text: #ffffff;
+        --Sapphire-main: #ffffff;
+        --Sapphire-muted: #ffffff;
+        --Piece-chip: rgb(255 255 255 / 20%);
+        --Piece-on-chip: #ffffff;
+
+        margin: -12px -16px 8px;
+        min-height: 46px;
+        padding: 7px 16px;
+        background: var(--Piece-band);
+        color: #ffffff;
+    }
+
+    .o_sapphire_piece_header .o_sapphire_icon {
+        margin-block: 0;
+    }
 }
 
 .o_sapphire_goal {

@@ -22,6 +22,7 @@ pieceTypes.add(
     "scatter",
     {
         label: _t("Scatter"),
+        icon: "apps",
         size: { w: 12, h: 15 },
         source: "rows",
         needs: "measure2",

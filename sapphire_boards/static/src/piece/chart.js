@@ -93,7 +93,7 @@ export class Chart extends Component {
             const base = getBaseOptions(data, colors, getComputedStyle(el).fontFamily);
             const own = definition.getOptions(data, {
                 colors,
-                color: colors.series[options.color || 0],
+                color: colors.main,
                 hasLabels: options.labels ?? Boolean(definition.hasLabels),
                 selected,
             });

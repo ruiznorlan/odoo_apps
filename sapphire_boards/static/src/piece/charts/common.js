@@ -2,6 +2,7 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { formatValue } from "../../core/formats";
+import { getTextColor, mixColors } from "../../core/theme";
 import { isSameGroup } from "../piece_types";
 
 // Adding up decimals leaves a tiny remainder
@@ -101,15 +102,6 @@ export function getScale(rows, data, { colors, color }) {
     };
 }
 
-function readColor(color) {
-    return [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
-}
-
-export function mixColors(from, to, ratio) {
-    const [a, b] = [readColor(from), readColor(to)];
-    return `#${a.map((part, i) => Math.round(part + (b[i] - part) * ratio).toString(16).padStart(2, "0")).join("")}`;
-}
-
 /** The color of the value written on a group of a scale. */
 export function getValueColor(row, scale, { colors, selected }) {
     return getOpacity(row, selected) < 1 ? colors.muted : getTextColor(scale.getColor(row.value));
@@ -118,15 +110,6 @@ export function getValueColor(row, scale, { colors, selected }) {
 /** The values that do not fit in their cell are not written. */
 export function hideIfWider({ rect, labelRect }) {
     return labelRect.width > rect.width || labelRect.height > rect.height ? { fontSize: 0 } : {};
-}
-
-/** Black or white, the one that is read better on a color. */
-function getTextColor(background) {
-    const [red, green, blue] = readColor(background).map((part) => {
-        const share = part / 255;
-        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000000" : "#ffffff";
 }
 
 /**

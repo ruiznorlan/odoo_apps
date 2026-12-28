@@ -7,6 +7,7 @@ import { ModelSelector } from "@web/core/model_selector/model_selector";
 import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_selector_dialog";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useService } from "@web/core/utils/hooks";
+import { getLook } from "../core/theme";
 import { PieceContent } from "../piece/piece_content";
 import { DATA_FIELDS, pick, pieceTypes, suggestType } from "../piece/piece_types";
 
@@ -38,7 +39,11 @@ export class PiecePanel extends Component {
     props = useProps({
         piece: t.object(),
         sources: t.array(),
-        colors: t.object(),
+        isDark: t.boolean(),
+        // Those of the board
+        style: t.string(),
+        hasIcons: t.boolean(),
+        hasTrends: t.boolean(),
         query: t.object(),
         isAuthor: t.boolean(),
         onSave: t.function(),
@@ -77,7 +82,7 @@ export class PiecePanel extends Component {
             }
         });
         useOnChange(
-            () => [JSON.stringify([pick(this.state.spec, DATA_FIELDS), this.props.query])],
+            () => [JSON.stringify([pick(this.state.spec, DATA_FIELDS), this.getQuery()])],
             () => this.state.spec.model && this.preview()
         );
     }
@@ -131,7 +136,9 @@ export class PiecePanel extends Component {
         this.state.isChoosingModel = false;
         this.state.description = null;
         this.state.sourceId = false;
-        Object.assign(this.state.spec, EMPTY_SPEC, { piece_type: type, compare: false, options: {} });
+        Object.assign(this.state.spec, EMPTY_SPEC, { piece_type: type, compare: false });
+        const color = this.getOption("color");
+        this.state.spec.options = color ? { color } : {};
         this.updateTitle();
     }
 
@@ -199,6 +206,21 @@ export class PiecePanel extends Component {
 
     getOption(name) {
         return this.state.spec.options?.[name];
+    }
+
+    /** Also in what has no chart, if the board shows the color somewhere else. */
+    hasColor() {
+        const { style, hasIcons, hasTrends } = this.props;
+        return this.hasOption("color") || style !== "plain" || hasIcons || (hasTrends && this.state.spec.piece_type === "kpi");
+    }
+
+    look() {
+        return getLook(this.props.isDark, this.props.style, this.getOption("color"), this.definition().source === "total");
+    }
+
+    getQuery() {
+        const { trend: _trend, ...query } = this.props.query;
+        return this.props.hasTrends && this.state.spec.piece_type === "kpi" ? { ...query, trend: true } : query;
     }
 
     hasLabels() {
@@ -321,7 +343,7 @@ export class PiecePanel extends Component {
         const spec = pick(this.state.spec, DATA_FIELDS);
         this.state.data = undefined;
         try {
-            this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec, this.props.query]));
+            this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec, this.getQuery()]));
         } catch (error) {
             this.state.data = { status: "error" };
             throw error;

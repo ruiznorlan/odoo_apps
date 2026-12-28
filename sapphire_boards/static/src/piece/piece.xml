@@ -19,6 +19,11 @@
             <span t-if="data.comparable !== data.total"> Until today: <t t-out="this.formatValue(data.comparable, { short: true })"/>.</span>
             <span t-att-title="data.previous_label"> Before: <t t-out="this.formatValue(data.previous, { short: true })"/> (<t t-out="data.previous_label"/>)</span>
         </div>
+        <div t-if="data.trend" class="o_sapphire_trend" t-att-title="data.trend.label">
+            <svg t-attf-viewBox="0 0 {{ this.trendWidth }} {{ this.trendHeight }}" preserveAspectRatio="none" aria-hidden="true">
+                <polyline t-att-points="this.trendPoints()"/>
+            </svg>
+        </div>
     </t>
 
     <t t-name="sapphire_boards.Goal">
@@ -98,6 +103,9 @@
     <t t-name="sapphire_boards.Piece">
         <section class="o_sapphire_piece" t-ref="this.rootRef" t-att-class="{ o_sapphire_loading: this.state.isLoading }" t-att-aria-label="this.props.piece.name" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
             <header class="o_sapphire_piece_header">
+                <span t-if="this.props.icon" class="o_sapphire_chip_icon">
+                    <i class="oi" t-att-data-icon="this.props.icon" role="img" aria-hidden="true"/>
+                </span>
                 <h2 t-out="this.props.piece.name" t-att-title="this.props.piece.name"/>
                 <button t-if="!this.props.isEditing and this.canSave() and this.isChart()" type="button" class="o_sapphire_icon o_sapphire_toggle_table" title="View as a table" aria-label="View as a table"
                         t-att-aria-pressed="this.state.isTable ? 'true' : 'false'" t-on-click="() => { this.state.isTable = !this.state.isTable; }">

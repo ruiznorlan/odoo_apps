@@ -10,9 +10,9 @@
                     <i class="oi" data-icon="close" role="img" aria-hidden="true"/>
                 </button>
             </header>
-            <div class="o_sapphire_preview">
+            <div class="o_sapphire_preview" t-attf-class="o_sapphire_style_{{ this.props.style }}" t-att-style="this.look().css">
                 <h3 t-out="spec.name || ''"/>
-                <PieceContent t-if="spec.model" type="spec.piece_type" title="spec.name || ''" data="this.state.data" colors="this.props.colors" options="spec.options"/>
+                <PieceContent t-if="spec.model" type="spec.piece_type" title="spec.name || ''" data="this.state.data" colors="this.look().colors" options="spec.options"/>
                 <div t-elif="this.isOwn()" class="o_sapphire_message">Add the piece and write its tasks on the board.</div>
                 <div t-else="" class="o_sapphire_message">Choose the data to start.</div>
             </div>
@@ -33,6 +33,7 @@
                 </div>
             </fieldset>
             <label t-if="this.isOwn()" class="o_sapphire_field">Title <input type="text" class="o_sapphire_input" name="title" t-att-value="spec.name" t-on-input="(ev) => this.onTitleInput(ev)" t-on-change="() => this.onTitleChange()"/></label>
+            <t t-if="this.isOwn()" t-call="sapphire_boards.PiecePanel.Color"/>
             <t t-if="description and !this.isOwn()">
                 <fieldset class="o_sapphire_step_measure">
                     <legend>2. What do you want to measure?</legend>
@@ -95,12 +96,7 @@
                             <option value="gauge" t-att-selected="this.getOption('shape') === 'gauge'">Gauge</option>
                         </select>
                     </label>
-                    <div t-if="this.hasOption('color')" class="o_sapphire_field" role="group" aria-label="Color">Color
-                        <span class="o_sapphire_colors">
-                            <button t-foreach="this.props.colors.series" t-as="color" t-key="color_index" type="button" t-att-data-value="color_index" t-attf-style="background: {{ color }}" t-attf-title="Color {{ color_index + 1 }}" t-attf-aria-label="Color {{ color_index + 1 }}"
-                                    t-att-aria-pressed="(this.getOption('color') || 0) === color_index ? 'true' : 'false'" t-on-click="() => this.setOption('color', color_index || undefined)"/>
-                        </span>
-                    </div>
+                    <t t-call="sapphire_boards.PiecePanel.Color"/>
                     <label t-if="this.hasOption('labels')">Write the values
                         <input type="checkbox" name="labels" t-att-checked="this.hasLabels()" t-on-change="(ev) => this.setOption('labels', ev.target.checked)"/>
                     </label>
@@ -150,5 +146,14 @@
                 </button>
             </footer>
         </aside>
+    </t>
+
+    <t t-name="sapphire_boards.PiecePanel.Color">
+        <div t-if="this.hasColor()" class="o_sapphire_field" role="group" aria-label="Color">Color
+            <span class="o_sapphire_colors">
+                <button t-foreach="this.look().colors.series" t-as="color" t-key="color_index" type="button" t-att-data-value="color_index" t-attf-style="background: {{ color }}" t-attf-title="Color {{ color_index + 1 }}" t-attf-aria-label="Color {{ color_index + 1 }}"
+                        t-att-aria-pressed="(this.getOption('color') || 0) === color_index ? 'true' : 'false'" t-on-click="() => this.setOption('color', color_index || undefined)"/>
+            </span>
+        </div>
     </t>
 </templates>

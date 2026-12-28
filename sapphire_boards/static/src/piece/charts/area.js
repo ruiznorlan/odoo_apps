@@ -9,6 +9,7 @@ pieceTypes.add(
     "area",
     {
         label: _t("Area"),
+        icon: "area_chart",
         size: { w: 12, h: 15 },
         source: "rows",
         options: ["color", "labels", "unit"],

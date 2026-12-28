@@ -40,6 +40,9 @@ EMPTY_SPEC = {
     'date_field': False, 'compare': False, 'groupby2': False, 'measure2': False, 'goal': 0, 'goal_per': False,
 }
 LINE_TYPES = ('line', 'area')
+# The parts of the trend of a total, by how many days it has, and the least that draws a line
+TREND_GRANULARITIES = (('day', 45), ('week', 120), ('month', 1830), ('year', 100000))
+MIN_TREND = 3
 # The groups are shares of a total
 SHARE_TYPES = ('pie', 'donut', 'funnel')
 PAIR_TYPES = ('heatmap', 'sankey')
@@ -253,11 +256,12 @@ class SapphirePiece(models.Model):
             {
                 'id': entry['id'], 'model': entry['model'], 'label': entry['label'],
                 'domain': entry.get('domain', '[]'), 'date_field': entry.get('date_field', False),
+                'icon': entry.get('icon', False),
             }
             for entry in self._get_catalog()
             if entry['model'] in self.env and self.env[entry['model']].has_access('read')
         ] + [
-            {'id': source._get_key(), 'model': source._get_key(), 'label': source.name, 'domain': '[]', 'date_field': False}
+            {'id': source._get_key(), 'model': source._get_key(), 'label': source.name, 'domain': '[]', 'date_field': False, 'icon': 'database'}
             for source in self.env['sapphire.source'].search([])
         ]
 
@@ -266,11 +270,11 @@ class SapphirePiece(models.Model):
         """ Return the data that are offered with a simple name. Other modules add here those of their application.
 
         Each one has an ``id``, a ``model`` and a ``label``. It can also have the ``domain`` that its name promises, as text,
-        its ``date_field`` if it is not the main one of the model, and the usual ``measures`` and ``groups``, that are offered
-        first: their ids with a simpler label, or ``None`` for the one of the field.
+        its ``date_field`` if it is not the main one of the model, its ``icon`` among those of Odoo, and the usual ``measures``
+        and ``groups``, that are offered first: their ids with a simpler label, or ``None`` for the one of the field.
         """
         return [{
-            'id': 'contacts', 'model': 'res.partner', 'label': self.env._("Contacts"),
+            'id': 'contacts', 'model': 'res.partner', 'label': self.env._("Contacts"), 'icon': 'group',
             'groups': dict.fromkeys(('country_id', 'state_id', 'user_id', 'is_company', 'create_date:month')),
         }]
 
@@ -424,6 +428,8 @@ class SapphirePiece(models.Model):
             if spec['piece_type'] == 'goal':
                 result['goal'] = self._get_period_goal(spec, *((start, stop) if date_path else (None, None)))
                 result['follows_period'] = bool(date_path)
+            if spec['piece_type'] == 'kpi' and query.get('trend') is True and date_path:
+                result['trend'] = self._read_trend(Model, every_date, aggregate, date_path, start, stop)
             if can_compare:
                 elapsed = self._get_elapsed_range(start, stop)
                 previous = self._shift_range(*elapsed, step)
@@ -627,6 +633,64 @@ class SapphirePiece(models.Model):
     def _read_total(self, Model, domain, aggregate, date_path, days):
         [total] = Model.formatted_read_group(domain & self._get_range_domain(Model, date_path, *days), [], [aggregate])
         return total[aggregate] or 0
+
+    def _read_trend(self, Model, domain, aggregate, date_path, start, stop):
+        """ Return how a total was formed: its value in each part of the period, see ``_build_trend``.
+
+        It is an extra: if it cannot be read, such as a date of a linked record without access, the total is still shown.
+        """
+        try:
+            with self.env.cr.savepoint(flush=False):
+                return self._read_trend_values(Model, domain, aggregate, date_path, start, stop)
+        except (AccessError, DataError, UserError, ValueError, OverflowError):
+            return False
+
+    def _read_trend_values(self, Model, domain, aggregate, date_path, start, stop):
+        days = self._get_trend_days(start, stop)
+        if not days:
+            return False
+        start, stop, granularity = days
+        groupby = f'{date_path}:{granularity}'
+        field = self._get_field(Model, date_path)
+        groups = Model.formatted_read_group(
+            domain & self._get_range_domain(Model, date_path, start, stop), [groupby], [aggregate],
+        )
+        if not all(group[groupby] for group in groups):
+            # The date is of a linked record that cannot be read: the line would not add up to the total
+            return False
+        values = {self._get_group_range(field, granularity, group[groupby][0])[0]: group[aggregate] or 0 for group in groups}
+        return self._build_trend(values, *days, is_sum=aggregate == '__count' or aggregate.endswith((':sum', ':sum_currency')))
+
+    @api.model
+    def _get_trend_days(self, start, stop):
+        """ Return the first day of a trend, the one after the last and the size of its parts, or ``None`` if they are too few.
+
+        Without a first day, the last twelve months. What is planned for later is not part of it.
+        """
+        tomorrow = fields.Date.context_today(self) + STEPS['day']
+        stop = min(stop or tomorrow, tomorrow)
+        start = max(start, stop - 50 * STEPS['year']) if start else (stop - STEPS['day']).replace(day=1) - 11 * STEPS['month']
+        length = (stop - start).days
+        if length < MIN_TREND:
+            return None
+        return start, stop, next(name for name, limit in TREND_GRANULARITIES if length <= limit)
+
+    @api.model
+    def _build_trend(self, values, start, stop, granularity, is_sum):
+        """ Return the values of a trend in order, and its days as text.
+
+        :param dict values: those of the parts that have data, by their first day
+        :param bool is_sum: whether a part without data is worth zero. An average has no value there
+        """
+        day = self._get_start_of(start, granularity)
+        points = []
+        while day < stop:
+            if is_sum or day in values:
+                points.append(values.get(day, 0))
+            day += STEPS[granularity]
+        if len(points) < MIN_TREND or not any(points):
+            return False
+        return {'values': points, 'label': self._format_range(start, stop)}
 
     def _read_periods(self, Model, domain, groupby, aggregate, limit, bounds=None):
         """ Return the last periods with data, and the empty ones among them: a line would hide them.

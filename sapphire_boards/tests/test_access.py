@@ -70,6 +70,8 @@ class TestAccess(TransactionCase):
                 with self.assertRaises(AccessError):
                     self.as_user(self.board, user).write({'name': 'Changed'})
                 with self.assertRaises(AccessError):
+                    self.as_user(self.board, user).write({'style': 'bold'})
+                with self.assertRaises(AccessError):
                     self.as_user(self.board, user).unlink()
                 with self.assertRaises(AccessError):
                     self.as_user(self.piece, user).write({'name': 'Changed'})
@@ -98,6 +100,13 @@ class TestAccess(TransactionCase):
         with self.assertRaises(AccessError):
             self.as_user(self.board, self.editor).unlink()
         self.assertTrue(self.board.exists())
+
+    def test_look_of_the_board(self):
+        look = {'style': 'soft', 'has_icons': True, 'has_trends': True}
+        self.assertEqual({name: self.as_user(self.board, self.reader).get_board()[name] for name in look}, look)
+        look = {'style': 'header', 'has_icons': False, 'has_trends': False}
+        self.as_user(self.board, self.editor).write(look)
+        self.assertEqual({name: self.as_user(self.board, self.reader).get_board()[name] for name in look}, look)
 
     def test_owner_keeps_the_board_in_a_company_of_theirs(self):
         company = self.env['res.company'].create({'name': 'Sapphire other company'})

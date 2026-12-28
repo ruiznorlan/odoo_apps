@@ -27,11 +27,11 @@
                     <button t-if="board.pieces.length" type="button" class="o_sapphire_button o_sapphire_edit" t-on-click="() => this.toggleEditing()">
                         <t t-if="this.state.isEditing">Done</t><t t-else="">Edit</t>
                     </button>
-                    <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_add" t-on-click="() => this.openPanel({})">Add piece</button>
+                    <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_add" t-on-click="() => this.addPiece()">Add piece</button>
                 </t>
                 </t>
             </div>
-            <FilterBar t-if="board.pieces.length and !this.props.tvBoard" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes" boardPeriod="board.period"
+            <FilterBar t-if="board.pieces.length and !this.props.tvBoard" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes" boardPeriod="board.period" boardStyle="board.style" hasIcons="board.has_icons" hasTrends="board.has_trends" onChangeLook="(values) => this.changeLook(values)"
                        onPeriod="(period) => this.changeChoices({ period })" onValues="(filter, values) => this.changeValues(filter, values)" onRemoveClick="(pieceId) => this.removeClick(pieceId)"
                        onChangeFilters="(...args) => this.changeFilters(...args)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)" onChangeBoardPeriod="(period) => this.changeBoardPeriod(period)"/>
             <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size. With the keyboard, use the arrows on its move button.</div>
@@ -47,15 +47,16 @@
                     <div t-else="" class="grid-stack" t-ref="this.gridRef">
                         <div t-foreach="board.pieces" t-as="piece" t-key="piece.id" class="grid-stack-item" t-att-data-id="piece.id"
                              t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" t-att-gs-min-w="this.minWidth" t-att-gs-min-h="this.minHeight">
-                            <div class="grid-stack-item-content">
+                            <t t-set="look" t-value="this.getPieceLook(piece)"/>
+                            <div class="grid-stack-item-content" t-attf-class="o_sapphire_style_{{ board.style }}" t-att-style="look.css">
                                 <t t-set="request" t-value="this.getPieceQuery(piece)"/>
                                 <Piece piece="piece" query="request.key" filterLabels="request.labels" version="this.state.version" selected="this.getSelected(piece)"
-                                       colors="this.colors()" isEditing="this.state.isEditing" mustLoad="this.state.isPrinting" canExport="board.can_export" onExportExcel="this.exportExcel" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onArrange="this.canArrange() ? this.arrange : undefined" onError="this.reportError" onModify="this.modify" onRemove="this.remove"/>
+                                       colors="look.colors" icon="this.getPieceIcon(piece)" isEditing="this.state.isEditing" mustLoad="this.state.isPrinting" canExport="board.can_export" onExportExcel="this.exportExcel" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onArrange="this.canArrange() ? this.arrange : undefined" onError="this.reportError" onModify="this.modify" onRemove="this.remove"/>
                             </div>
                         </div>
                     </div>
                 </div>
-                <PiecePanel t-if="this.state.draft" t-key="this.state.draft.id || 'new'" piece="this.state.draft" query="this.getPieceQuery(this.state.draft).query" sources="board.sources" isAuthor="board.is_author" colors="this.colors()" onSave="this.savePiece" onClose="this.closePanel"/>
+                <PiecePanel t-if="this.state.draft" t-key="this.state.draft.id || 'new'" piece="this.state.draft" query="this.getPieceQuery(this.state.draft).query" sources="board.sources" isAuthor="board.is_author" isDark="this.isDark()" style="board.style" hasIcons="board.has_icons" hasTrends="board.has_trends" onSave="this.savePiece" onClose="this.closePanel"/>
             </div>
         </div>
     </t>

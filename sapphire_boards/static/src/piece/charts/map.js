@@ -65,6 +65,7 @@ pieceTypes.add(
     "map",
     {
         label: _t("Map"),
+        icon: "map",
         size: { w: 12, h: 17 },
         source: "rows",
         hasLimit: false,
@@ -93,7 +94,7 @@ pieceTypes.add(
                         top: 4,
                         bottom: 4,
                         selectedMode: false,
-                        itemStyle: { areaColor: colors.line, borderColor: colors.card, borderWidth: 0.5 },
+                        itemStyle: { areaColor: colors.empty, borderColor: colors.card, borderWidth: 0.5 },
                         label: { show: false },
                         emphasis: { label: { show: hasLabels }, itemStyle: { areaColor: undefined, borderColor: colors.text, borderWidth: 1 } },
                         data: rows.map((row) => ({

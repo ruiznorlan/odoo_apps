@@ -19,6 +19,7 @@ pieceTypes.add(
     "sankey",
     {
         label: _t("Flow"),
+        icon: "account_tree",
         size: { w: 12, h: 17 },
         source: "rows",
         needs: "groupby2",

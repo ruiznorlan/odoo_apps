@@ -9,6 +9,8 @@ from .sapphire_piece_filter import AUTHOR_GROUP
 # Also to archive it: that takes the board away from everyone
 SHARING_FIELDS = {'active', 'owner_id', 'company_id', 'reader_ids', 'reader_group_ids', 'editor_ids', 'editor_group_ids'}
 FILTER_TYPES = ('many2one', 'selection', 'boolean')
+# How the board looks
+LOOK_FIELDS = ('style', 'has_icons', 'has_trends')
 MANAGER_GROUP = 'sapphire_boards.sapphire_boards_group_manager'
 
 
@@ -52,6 +54,13 @@ class SapphireBoard(models.Model):
         ],
         string="Opens with", required=True, default='all', help="The period of the board until the person viewing it chooses another one.",
     )
+    style = fields.Selection(
+        [('plain', "White"), ('soft', "Soft"), ('header', "Header"), ('bold', "Bold")], required=True, default='soft',
+        help="Where the color of each piece is: only in its chart, in its whole background, behind its title, or in the "
+             "whole background of the totals.",
+    )
+    has_icons = fields.Boolean(string="Icons", default=True, help="An icon beside the title of each piece.")
+    has_trends = fields.Boolean(string="Trends", default=True, help="A small line in the indicators, with how they got to their figure.")
     refresh_minutes = fields.Integer(string="Update every (minutes)", help="0 to update only when the board is opened.")
 
     _refresh_minutes = models.Constraint(
@@ -103,6 +112,7 @@ class SapphireBoard(models.Model):
             'filters': self._describe_filters(self.filters or []),
             'refresh_minutes': self.refresh_minutes,
             'period': self.period,
+            **{name: self[name] for name in LOOK_FIELDS},
             'can_export': self.env.user.has_group('base.group_allow_export'),
         }
 

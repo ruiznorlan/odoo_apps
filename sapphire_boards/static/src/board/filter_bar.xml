@@ -49,6 +49,20 @@
                         <option t-foreach="this.refreshOptions()" t-as="option" t-key="option.value" t-att-value="option.value" t-att-selected="option.value === this.props.refreshMinutes" t-out="option.label"/>
                     </select>
                 </label>
+                <label class="o_sapphire_filter">
+                    <span>Style</span>
+                    <select class="o_sapphire_input o_sapphire_board_style" t-on-change="(ev) => this.props.onChangeLook({ style: ev.target.value })">
+                        <option t-foreach="Object.keys(this.styles)" t-as="id" t-key="id" t-att-value="id" t-att-selected="id === this.props.boardStyle" t-out="this.styles[id]"/>
+                    </select>
+                </label>
+                <label class="o_sapphire_filter">
+                    <input type="checkbox" name="has_icons" t-att-checked="this.props.hasIcons" t-on-change="(ev) => this.props.onChangeLook({ has_icons: ev.target.checked })"/>
+                    <span>Icons</span>
+                </label>
+                <label class="o_sapphire_filter" title="A small line in the indicators, with how they got to their figure">
+                    <input type="checkbox" name="has_trends" t-att-checked="this.props.hasTrends" t-on-change="(ev) => this.props.onChangeLook({ has_trends: ev.target.checked })"/>
+                    <span>Trends</span>
+                </label>
             </t>
             <div t-if="this.props.choices.clicks.length" class="o_sapphire_clicks" role="status">
                 <span>Filtered by</span>

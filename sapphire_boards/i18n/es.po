@@ -199,6 +199,17 @@ msgstr ""
 "fuente ve todo lo que devuelve."
 
 #. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+msgid "A small line in the indicators, with how they got to their figure"
+msgstr "Una línea pequeña en los indicadores, con la evolución de su cifra"
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__has_trends
+msgid "A small line in the indicators, with how they got to their figure."
+msgstr "Una línea pequeña en los indicadores, con la evolución de su cifra."
+
+#. module: sapphire_boards
 #. odoo-python
 #: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
 msgid "About"
@@ -296,6 +307,11 @@ msgid "Amount"
 msgstr "Importe"
 
 #. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__has_icons
+msgid "An icon beside the title of each piece."
+msgstr "Un icono junto al título de cada pieza."
+
+#. module: sapphire_boards
 #. odoo-javascript
 #: code:addons/sapphire_boards/static/src/panel/piece_panel.xml:0
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__groupby2
@@ -389,6 +405,13 @@ msgstr "Tablero"
 #: model:ir.ui.menu,name:sapphire_boards.sapphire_board_menu
 msgid "Boards"
 msgstr "Tableros"
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__style__bold
+msgid "Bold"
+msgstr "Intenso"
 
 #. module: sapphire_boards
 #. odoo-javascript
@@ -892,6 +915,13 @@ msgstr "Alto"
 
 #. module: sapphire_boards
 #. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__style__header
+msgid "Header"
+msgstr "Encabezado"
+
+#. module: sapphire_boards
+#. odoo-javascript
 #: code:addons/sapphire_boards/static/src/piece/charts/heatmap.js:0
 #: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_piece__piece_type__heatmap
 msgid "Heat map"
@@ -930,6 +960,13 @@ msgstr "Cómo se ve la pieza: color, etiquetas, unidad y forma."
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_task__id
 msgid "ID"
 msgstr "ID"
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__has_icons
+msgid "Icons"
+msgstr "Iconos"
 
 #. module: sapphire_boards
 #. odoo-javascript
@@ -1719,6 +1756,13 @@ msgid "Since %s"
 msgstr "Desde %s"
 
 #. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__style__soft
+msgid "Soft"
+msgstr "Suave"
+
+#. module: sapphire_boards
 #. odoo-python
 #: code:addons/sapphire_boards/models/sapphire_piece_export.py:0
 msgid "Some filters or the period do not apply to this data."
@@ -1769,6 +1813,13 @@ msgstr "Empezar"
 #: code:addons/sapphire_boards/static/src/home/home.xml:0
 msgid "Start with a template"
 msgstr "Empieza con una plantilla"
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__style
+msgid "Style"
+msgstr "Estilo"
 
 #. module: sapphire_boards
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_test__summary
@@ -2396,6 +2447,13 @@ msgid "Total seen as"
 msgstr "Total visto como"
 
 #. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.xml:0
+#: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__has_trends
+msgid "Trends"
+msgstr "Minigráficos"
+
+#. module: sapphire_boards
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_source_column__column_type
 msgid "Type"
 msgstr "Tipo"
@@ -2500,6 +2558,22 @@ msgstr "Qué es"
 #: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
 msgid "When it is opened"
 msgstr "Al abrirlo"
+
+#. module: sapphire_boards
+#: model:ir.model.fields,help:sapphire_boards.field_sapphire_board__style
+msgid ""
+"Where the color of each piece is: only in its chart, in its whole "
+"background, behind its title, or in the whole background of the totals."
+msgstr ""
+"Dónde va el color de cada pieza: solo en su gráfico, en todo su fondo, "
+"detrás de su título o en todo el fondo de los totales."
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/filter_bar.js:0
+#: model:ir.model.fields.selection,name:sapphire_boards.selection__sapphire_board__style__plain
+msgid "White"
+msgstr "Blanco"
 
 #. module: sapphire_boards
 #: model_terms:ir.ui.view,arch_db:sapphire_boards.sapphire_source_view_form

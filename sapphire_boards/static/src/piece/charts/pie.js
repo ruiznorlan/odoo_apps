@@ -7,6 +7,6 @@ import { getSliceOptions, SHARES } from "./donut";
 
 pieceTypes.add(
     "pie",
-    { ...SHARES, label: _t("Pie"), getOptions: (data, context) => getSliceOptions(data, context, 0) },
+    { ...SHARES, label: _t("Pie"), icon: "pie_chart", getOptions: (data, context) => getSliceOptions(data, context, 0) },
     { sequence: 70 }
 );

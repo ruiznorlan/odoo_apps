@@ -7,6 +7,7 @@ from odoo import api, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.orm.utils import COLLECTION_TYPES
 
+from .sapphire_board import LOOK_FIELDS
 from .sapphire_piece import (
     COLUMNS,
     EMPTY_SPEC,
@@ -60,6 +61,7 @@ class SapphireBoard(models.Model):
             'name': self.name,
             'period': self.period,
             'refresh_minutes': self.refresh_minutes,
+            **{name: self[name] for name in LOOK_FIELDS},
             'filters': [item for item in self.filters or [] if self._get_filter_field(item)],
             'pieces': pieces,
         }
@@ -138,10 +140,14 @@ class SapphireBoard(models.Model):
         notes = []
         periods = dict(self._fields['period'].selection)
         minutes = data.get('refresh_minutes')
+        look = {name: data[name] for name in LOOK_FIELDS if isinstance(data.get(name), bool if name.startswith('has_') else str)}
+        if look.get('style') not in dict(self._fields['style'].selection):
+            look.pop('style', None)
         board = self.create({
             'name': data['name'].strip(),
             'period': data['period'] if isinstance(data.get('period'), str) and data['period'] in periods else 'all',
             'refresh_minutes': minutes if type(minutes) is int and 0 <= minutes <= 1440 else 0,
+            **look,
         })
         sources = self._create_sources(data.get('sources') or [], notes)
         for piece in data['pieces']:

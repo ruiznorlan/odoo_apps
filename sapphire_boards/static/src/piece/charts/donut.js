@@ -84,6 +84,6 @@ export const SHARES = {
 
 pieceTypes.add(
     "donut",
-    { ...SHARES, label: _t("Donut"), getOptions: (data, context) => getSliceOptions(data, context, 46) },
+    { ...SHARES, label: _t("Donut"), icon: "pie_chart", getOptions: (data, context) => getSliceOptions(data, context, 46) },
     { sequence: 60 }
 );

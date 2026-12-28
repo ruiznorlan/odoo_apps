@@ -12,6 +12,7 @@ pieceTypes.add(
     "bar",
     {
         label: _t("Bars"),
+        icon: "bar_chart",
         size: { w: 12, h: 15 },
         source: "rows",
         options: ["color", "labels", "unit"],

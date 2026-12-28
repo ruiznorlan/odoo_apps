@@ -49,7 +49,7 @@ class SourcePiecesCommon(TransactionCase):
         return source
 
     def read(self, model, period=None, filters=(), user=None, **spec):
-        query = {'period': {'id': period or 'all'}, 'filters': list(filters)}
+        query = {'period': {'id': period or 'all'}, 'filters': list(filters), 'trend': True}
         Piece = self.env['sapphire.piece'].with_user(user or self.author)
         return Piece.preview_data({'model': model, **spec}, query)
 
@@ -98,7 +98,7 @@ class TestSourcesPieces(SourcePiecesCommon):
 
     def assert_same(self, period=None, **spec):
         expected, data = self.both(period, **spec)
-        names = ('total', 'type', 'truncated', 'previous', 'previous_label', 'comparable', 'goal', 'is_date', 'is_date2')
+        names = ('total', 'type', 'truncated', 'previous', 'previous_label', 'comparable', 'goal', 'is_date', 'is_date2', 'trend')
         for name in names:
             self.assertEqual(data.get(name), expected.get(name), name)
 
@@ -223,6 +223,22 @@ class TestSourcesPieces(SourcePiecesCommon):
                     self.assert_same(
                         period, piece_type='line', groupby='create_date:month', sort='group', compare=compare,
                     )
+
+    def test_trends(self):
+        for period in ('all', 'month', 'quarter', 'year', 'last_year', 'day'):
+            for measure in ('__count', 'color:sum', 'color:avg'):
+                with self.subTest(period=period, measure=measure):
+                    self.assert_same(period, measure=measure)
+        self.assertEqual(self.both('year')[1]['trend']['values'], [1, 0, 1, 1, 3])
+        self.assertNotIn('trend', self.read(self.fixed._get_key(), 'year', date_field='none'))
+
+    def test_trend_by_another_date(self):
+        # The code chooses the rows by their first date, and the period has rows out of it by the second one
+        source = self.source(
+            "[{'due': day, 'amount': 1} for day in (datetime.date(2026, 5, 3), datetime.date(2026, 7, 3)) if date_from is None or day]",
+        )
+        data = self.read(source._get_key(), 'month', measure='amount:sum')
+        self.assertEqual((data['status'], data['total'], data['trend']), ('ok', 2, False), data)
 
     def test_goal_by_month(self):
         for period in (None, 'month', 'quarter', 'year'):
@@ -355,6 +371,14 @@ class TestSharedTotals(SourcePiecesCommon):
         data = self.as_user(piece, self.reader).get_data()
         self.assertEqual((data['status'], data['total']), ('ok', self.total), data)
         self.assertNotIn('domain', data)
+        # The days of the records are not the total that the author shares
+        self.env.cr.execute("UPDATE ir_cron SET create_date = '2026-03-05 12:00:00'")
+        self.env.invalidate_all()
+        self.assertTrue(self.read('ir.cron')['trend'], "Its author reads it from the records")
+        for user in (self.reader, self.author):
+            data = self.as_user(piece, user).get_data({'period': {'id': 'all'}, 'filters': [], 'trend': True})
+            self.assertEqual(data['total'], self.total)
+            self.assertNotIn('trend', data)
         preview = self.env['sapphire.piece'].with_user(self.reader).preview_data({'model': 'ir.cron'})
         self.assertEqual(preview, {'status': 'no_access'})
 

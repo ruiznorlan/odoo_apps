@@ -19,6 +19,8 @@ class TestBoardTour(HttpCase):
             [(piece.piece_type, piece.groupby, piece.x, piece.y) for piece in board.piece_ids],
             [('donut', 'country_id', 6, 0)],
         )
+        self.assertRecordValues(board, [{'style': 'bold', 'has_icons': False, 'has_trends': False}])
+        self.assertEqual(board.piece_ids.options, {'color': 2})
 
     def test_filter_board(self):
         user = new_test_user(self.env, login='sapphire_tour', groups='base.group_user')
