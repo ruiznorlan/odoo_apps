@@ -20,6 +20,7 @@ Developed by Norlan Ruiz with the assistance of AI (Claude Code).
     'data': [
         'security/sapphire_boards_security.xml',
         'security/ir.access.csv',
+        'data/ir_config_parameter_data.xml',
         'views/sapphire_board_views.xml',
         'views/sapphire_source_views.xml',
         'views/sapphire_sql_table_views.xml',

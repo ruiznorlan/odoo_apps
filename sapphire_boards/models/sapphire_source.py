@@ -68,7 +68,7 @@ class SapphireSource(models.Model):
 
     @api.depends_context('uid')
     def _compute_is_sql_configured(self):
-        self.is_sql_configured = sql_query.is_configured()
+        self.is_sql_configured = sql_query.is_configured(self.env)
 
     @api.constrains('source_type', 'code')
     def _check_code(self):

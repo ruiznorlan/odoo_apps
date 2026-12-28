@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo noupdate="1">
+    <!-- Off: without another PostgreSQL user, only the check of each query protects the database -->
+    <record id="sql_without_user" model="ir.config_parameter">
+        <field name="key">sapphire_boards.sql_without_user</field>
+        <field name="value">False</field>
+    </record>
+</odoo>

@@ -9,7 +9,8 @@ An SQL query knows nothing about the access rights of Odoo. There are two ways t
   the allowed columns, so PostgreSQL protects the database. Changing the role of the connection of
   Odoo would not be enough: the query itself can restore it.
 * With the user of Odoo, where another one cannot be created, as in the hosting services. Then
-  ``sql_check`` reads the query first and refuses all that is not known to be safe.
+  ``sql_check`` reads the query first and refuses all that is not known to be safe. It protects less,
+  so an administrator has to turn it on.
 
 Both have a read-only transaction that is always rolled back, a cursor, that PostgreSQL only opens
 for a single statement that returns rows, and a limit of time and of rows.
@@ -34,6 +35,7 @@ from .values import convert
 _logger = logging.getLogger(__name__)
 
 CONFIG_SECTION = 'sapphire_boards'
+CHECK_PARAMETER = 'sapphire_boards.sql_without_user'
 # The values that a query can use, in the order of the statement below. The filters go after them
 PARAMETERS = ('user_id', 'company_ids', 'lang', 'tz', 'date_from', 'date_until')
 # What can contain a colon that is not a parameter goes first: texts, quoted names and comments
@@ -107,9 +109,14 @@ def get_credentials():
     return (user, password) if user and password else None
 
 
-def is_configured():
-    """ Return whether this server can run queries, in any of the two ways. """
-    return bool(get_credentials()) or sql_check.is_available()
+def is_configured(env):
+    """ Return whether the queries can run, in any of the two ways. """
+    return bool(get_credentials()) or _is_check_enabled(env)
+
+
+def _is_check_enabled(env):
+    """ The way that protects less is off until an administrator turns it on. """
+    return sql_check.is_available() and env['ir.config_parameter'].sudo().get_bool(CHECK_PARAMETER)
 
 
 def get_parameters(query):
@@ -151,9 +158,9 @@ def run_query(env, query, values, limit, timeout, show_errors=False):
     :raise UserError: if the query cannot be run
     """
     credentials = get_credentials()
-    if not credentials and not sql_check.is_available():
+    if not credentials and not _is_check_enabled(env):
         raise UserError(env._(
-            "This server cannot run SQL sources yet: it needs the Python library “pglast”, or a PostgreSQL user for them. Ask your administrator.",
+            "The SQL sources are not ready: they need their own PostgreSQL user, or an administrator who allows them without it.",
         ))
     filters = sorted(get_parameters(query) - set(PARAMETERS))
     if not all(FILTER_RE.fullmatch(name) for name in filters):

@@ -28,14 +28,18 @@ Hay dos formas de ejecutar las consultas SQL:
 | | Sin usuario propio | Con usuario propio de PostgreSQL |
 |---|---|---|
 | Dónde sirve | Cualquier servidor donde se pueda instalar una librería de Python, como Odoo.sh | Servidores donde usted administra PostgreSQL |
-| Qué hay que preparar | La librería `pglast` | Un usuario de PostgreSQL y el archivo de configuración |
+| Qué hay que preparar | La librería `pglast` y un parámetro del sistema | Un usuario de PostgreSQL y el archivo de configuración |
 | Quién protege los datos | Sapphire Boards, que revisa cada consulta antes de ejecutarla | PostgreSQL |
 
-Si administra PostgreSQL, elija el usuario propio: protege más. Sapphire Boards lo usa siempre que esté en el archivo de configuración. Si no lo está, usa `pglast`.
+Si administra PostgreSQL, elija el usuario propio: protege más. Sapphire Boards lo usa siempre que esté en el archivo de configuración. Si no lo está, las fuentes SQL no funcionan hasta que un administrador active el modo sin usuario propio.
 
 En los dos casos hay que [elegir las tablas](#elegir-las-tablas).
 
-### Sin usuario propio: instalar `pglast`
+### Sin usuario propio: instalar `pglast` y activarlo
+
+> **Antes de activarlo:** en este modo la consulta se ejecuta con el usuario de Odoo, que puede leer toda la base de datos. Lo que lo impide es la revisión de Sapphire Boards. Si esa revisión tuviera un fallo, quien escribe fuentes podría leer datos que no debe, como las contraseñas cifradas. Actívelo solo si confía en todas las personas del grupo **Advanced Author**.
+
+**1. Instale la librería**
 
 - **Odoo.sh:** ponga esta línea en el archivo `requirements.txt` de la raíz de su repositorio y súbalo. Si añade este repositorio como submódulo, ya incluye ese archivo.
 
@@ -49,7 +53,12 @@ En los dos casos hay que [elegir las tablas](#elegir-las-tablas).
   pip install 'pglast>=8.9,<9'
   ```
 
-Las consultas tienen entonces estas reglas de más:
+**2. Active el modo**
+
+Con el modo desarrollador, un administrador abre **Settings › Technical › System Parameters**, busca `sapphire_boards.sql_without_user` y cambia su valor a `True`. Para apagarlo, vuelva a poner `False`.
+
+**3. Tenga en cuenta sus reglas**
+
 
 - Escriba las tablas sin esquema: `sale_order`, no `public.sale_order`.
 - Solo se admiten funciones y tipos de cálculo habituales. Si falta alguno, el mensaje dice cuál.
@@ -297,7 +306,7 @@ Los autores avanzados ven el detalle del error. Las demás personas ven *This so
 | *The table “…” is not allowed* | Un administrador puede añadirla en **SQL Tables** |
 | *This function is not allowed* o *This type is not allowed* | Sin usuario propio solo se admiten los de cálculo habituales. Busque otra forma o use una fuente Python |
 | *The query uses something that is not allowed* | Falta permitir la tabla en **SQL Tables**, o usa una columna oculta. Si la columna es nueva, pulse **Apply Permissions Again** |
-| *This server cannot run SQL sources yet* | Instale `pglast` o cree el usuario propio ([sección 2](#2-configurar-sql-una-vez-por-servidor)), y reinicie Odoo |
+| *The SQL sources are not ready* | Cree el usuario propio, o instale `pglast` y active el modo sin usuario ([sección 2](#2-configurar-sql-una-vez-por-servidor)) |
 | *The user of the SQL sources cannot connect to the database* | Revise la contraseña del archivo de configuración y que PostgreSQL acepte a ese usuario |
 | *The PostgreSQL user of the SQL sources has too many privileges* | El usuario no se creó como indica el script, o recibió permisos aparte. Déjelo solo con la lectura que da Sapphire Boards |
 | *The source takes more than … seconds* | Acorte la consulta o filtre por período. El administrador puede subir el límite |

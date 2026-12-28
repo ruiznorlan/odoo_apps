@@ -299,6 +299,7 @@ class TestSourcesSqlChecked(SqlSourcesMixin, TransactionCase):
     def setUp(self):
         super().setUp()
         self.startPatcher(patch(f'{SQL_QUERY}.get_credentials', return_value=None))
+        self.env['ir.config_parameter'].sudo().set_bool(sql_query.CHECK_PARAMETER, True)
         columns = {'res_country': ['id', 'code', 'name', 'phone_code']}
         self.startPatcher(patch.object(self.registry['sapphire.sql.table'], '_get_allowed_columns', lambda records: columns))
         self.enterContext(self.registry_test_mode())
@@ -307,10 +308,16 @@ class TestSourcesSqlChecked(SqlSourcesMixin, TransactionCase):
         source = self.source("SELECT 1 AS a")
         self.assertTrue(source.is_sql_configured)
         with patch.object(sql_check, 'pglast', None):
-            source.invalidate_recordset(['is_sql_configured'])
-            self.assertFalse(source.is_sql_configured)
-            with self.assertRaisesRegex(UserError, "cannot run SQL sources"):
-                source._run()
+            self.assert_not_ready(source)
+        self.env['ir.config_parameter'].sudo().set_bool(sql_query.CHECK_PARAMETER, False)
+        self.assert_not_ready(source)
+
+    def assert_not_ready(self, source):
+        source.invalidate_recordset(['is_sql_configured'])
+        self.assertFalse(source.is_sql_configured)
+        with patch(f'{SQL_QUERY}._fetch') as fetch, self.assertRaisesRegex(UserError, "are not ready"):
+            source._run()
+        fetch.assert_not_called()
 
     def test_only_the_allowed_columns(self):
         columns, _rows = self.run_source("SELECT * FROM res_country WHERE code = 'CR'")
@@ -523,11 +530,23 @@ class TestSqlAllowedColumns(TransactionCase):
         # The table that links two allowed models
         self.assertEqual(set(Table._get_allowed_columns()['res_company_users_rel']), {'cid', 'user_id'})
 
+    def test_check_is_off_until_an_administrator_turns_it_on(self):
+        parameter = self.env.ref('sapphire_boards.sql_without_user')
+        self.assertEqual((parameter.key, parameter.value), (sql_query.CHECK_PARAMETER, 'False'))
+        author = new_test_user(self.env, login='sapphire_author', groups=AUTHOR)
+        with self.assertRaises(AccessError):
+            parameter.with_user(author).value = 'True'
+        with patch(f'{SQL_QUERY}.get_credentials', return_value=None):
+            self.assertFalse(sql_query.is_configured(self.env))
+            parameter.with_user(self.system).value = 'True'
+            self.assertEqual(sql_query.is_configured(self.env), sql_check.is_available())
+
     def test_query_with_the_allowed_columns(self):
         """ From the list of tables to the rows, without replacing anything. """
         if not sql_check.is_available():
             self.skipTest("the library pglast is not installed")
         self.allow('res.users')
+        self.env['ir.config_parameter'].sudo().set_bool(sql_query.CHECK_PARAMETER, True)
         source = self.env['sapphire.source'].create({'name': 'SQL source', 'query': "SELECT * FROM res_users"})
         with patch(f'{SQL_QUERY}.get_credentials', return_value=None), self.registry_test_mode():
             columns, rows = source._run()
