@@ -85,9 +85,10 @@ export class Board extends Component {
     }
 
     loadPieceData(piece) {
-        const { model, domain, measure, groupby, limit, sort } = piece;
-        const key = JSON.stringify([model, domain, measure, groupby, limit, sort]);
-        return this.queue.add(key, () => this.orm.silent.call("sapphire.piece", "get_data", [piece.id]));
+        // By what it shows and not by its id: the pieces that show the same share the answer
+        const { piece_type, model, domain, measure, groupby, limit, sort } = piece;
+        const spec = { piece_type, model, domain, measure, groupby, limit, sort };
+        return this.queue.add(JSON.stringify(spec), () => this.orm.silent.call("sapphire.piece", "preview_data", [spec]));
     }
 
     // -------------------------------------------------------------------------
@@ -168,15 +169,15 @@ export class Board extends Component {
 
     async storePiece(values) {
         const spec = Object.fromEntries(SPEC_FIELDS.filter((name) => name in values).map((name) => [name, values[name]]));
-        const { pieces } = this.state.board;
         if (values.id) {
             await this.orm.write("sapphire.piece", [values.id], spec);
+            const { pieces } = this.state.board;
             const index = pieces.findIndex(({ id }) => id === values.id);
             pieces[index] = { ...pieces[index], ...spec };
         } else {
-            const place = findPlace(pieces, SIZES[spec.piece_type]);
+            const place = findPlace(this.state.board.pieces, SIZES[spec.piece_type]);
             const [id] = await this.orm.create("sapphire.piece", [{ ...spec, ...place, board_id: this.boardId }]);
-            pieces.push({ id, ...spec, ...place });
+            this.state.board.pieces.push({ id, ...spec, ...place });
         }
         this.openPanel(null);
     }
@@ -192,6 +193,9 @@ export class Board extends Component {
                 // Owl removes the element
                 this.grid.removeWidget(item, false);
                 this.state.board.pieces = this.state.board.pieces.filter(({ id }) => id !== piece.id);
+                if (this.state.draft?.id === piece.id) {
+                    this.openPanel(null);
+                }
             },
             cancel: () => {},
         });

@@ -45,11 +45,13 @@ export class PiecePanel extends Component {
         this.orm = useService("orm");
         this.dialog = useService("dialog");
         this.keepLast = new KeepLast();
+        this.keepLastModel = new KeepLast();
         this.pieceTypes = PIECE_TYPES;
         this.state = proxy({
             spec: { domain: "[]", measure: "__count", groupby: false, limit: 0, sort: "value", piece_type: "kpi", ...this.props.piece },
             // The title follows the choices until someone writes one
             hasOwnTitle: Boolean(this.props.piece.name),
+            // False if the user cannot read the data
             description: null,
             data: undefined,
             isChoosingModel: false,
@@ -73,8 +75,9 @@ export class PiecePanel extends Component {
     }
 
     async describe(model) {
-        this.state.description = await this.orm.call("sapphire.piece", "describe_model", [model]);
         this.state.spec.model = model;
+        this.state.description = null;
+        this.state.description = await this.keepLastModel.add(this.orm.call("sapphire.piece", "describe_model", [model]));
         this.updateTitle();
     }
 
@@ -105,7 +108,7 @@ export class PiecePanel extends Component {
     }
 
     selectedGroup() {
-        return this.state.description?.groups.find((group) => group.id === this.state.spec.groupby);
+        return this.state.description?.groups?.find((group) => group.id === this.state.spec.groupby);
     }
 
     suggestedType() {
@@ -168,7 +171,13 @@ export class PiecePanel extends Component {
 
     async preview() {
         const { id, name, ...spec } = this.state.spec;
-        this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec]));
+        this.state.data = undefined;
+        try {
+            this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec]));
+        } catch (error) {
+            this.state.data = { status: "error" };
+            throw error;
+        }
     }
 
     async save() {

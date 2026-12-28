@@ -192,6 +192,7 @@
     flex-direction: column;
     height: 100%;
     padding: 12px 16px;
+    container-type: inline-size;
 }
 
 .o_sapphire_piece_header {
@@ -221,7 +222,8 @@
 }
 
 .o_sapphire_kpi {
-    font-size: 30px;
+    // Smaller in a narrow piece, for the figure to be seen whole
+    font-size: clamp(16px, 20cqi, 30px);
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;

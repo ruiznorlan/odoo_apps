@@ -98,10 +98,18 @@ class TestAccess(TransactionCase):
             self.as_user(self.board, self.editor).unlink()
         self.assertTrue(self.board.exists())
 
+    def test_owner_keeps_the_board_in_a_company_of_theirs(self):
+        company = self.env['res.company'].create({'name': 'Sapphire other company'})
+        board = self.as_user(self.board, self.owner)
+        with self.assertRaises(AccessError):
+            board.write({'company_id': company.id})
+        board.write({'company_id': self.owner.company_id.id})
+
     def test_editor_does_not_share(self):
         company = self.env['res.company'].create({'name': 'Sapphire other company'})
         self.editor.company_ids = [Command.link(company.id)]
         for field, value in (
+            ('active', False),
             ('owner_id', self.editor.id),
             ('company_id', company.id),
             ('reader_ids', [Command.link(self.stranger.id)]),

@@ -3,6 +3,7 @@
 
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
 
 
 @tagged('post_install', '-at_install')
@@ -36,7 +37,9 @@ class TestPieceData(TransactionCase):
         self.assertTrue(data['truncated'])
 
     def test_group_domain_opens_its_records(self):
-        for row in self.preview(groupby='create_date:month')['rows']:
+        rows = self.preview(groupby='create_date:month')['rows']
+        self.assertTrue(rows)
+        for row in rows:
             records = self.env['res.partner'].search([('id', 'in', self.partners.ids), *row['domain']])
             self.assertEqual(len(records), row['value'])
 
@@ -51,6 +54,39 @@ class TestPieceData(TransactionCase):
         self.assertEqual([row['value'] for row in data['rows']], [0, 1])
         self.assertTrue(data['truncated'])
 
+    def set_dates(self, *dates):
+        self.env.flush_all()
+        for partner, date in zip(self.partners, dates, strict=True):
+            self.env.cr.execute("UPDATE res_partner SET create_date = %s WHERE id = %s", [date, partner.id])
+        self.env.invalidate_all()
+
+    def test_a_wrong_date_does_not_hide_the_others(self):
+        for wrong in ('0202-01-15', '2206-01-15'):
+            with self.subTest(wrong):
+                self.set_dates('2026-01-15', '2026-03-15', wrong)
+                data = self.preview(groupby='create_date:month', sort='group')
+                self.assertEqual([row['value'] for row in data['rows']], [1, 1, 1])
+
+    def test_records_without_date_go_last(self):
+        self.set_dates('2026-01-15', '2026-03-15', None)
+        data = self.preview(groupby='create_date:month', sort='group', limit=2)
+        self.assertEqual([(row['label'] == 'None', row['value']) for row in data['rows']], [(False, 0), (False, 1), (True, 1)])
+        self.assertEqual(data['truncated'], 'last')
+
+    def test_pie_knows_the_whole(self):
+        data = self.preview(groupby='function', measure='color:sum', limit=1, piece_type='pie')
+        self.assertEqual((data['rows'][0]['value'], data['total']), (5, 8))
+        self.assertEqual(self.preview(groupby='function', measure='color:sum', piece_type='pie')['total'], 8)
+
+    def test_wrong_values_do_not_break_the_board(self):
+        for spec in (
+            {'limit': -5}, {'limit': '3'}, {'groupby': ['name']}, {'sort': []}, {'measure': 3},
+            {'domain': "[('id', '=', 'abc')]"},
+        ):
+            with self.subTest(spec), mute_logger('odoo.sql_db'):
+                self.assertEqual(self.preview(**{'groupby': 'function', **spec})['status'], 'invalid')
+        self.assertEqual(self.preview()['total'], 3)
+
     def test_days_of_the_time_zone_of_the_user(self):
         self.env.flush_all()
         self.env.cr.execute("UPDATE res_partner SET create_date = '2026-03-02 03:00:00' WHERE id IN %s", [tuple(self.partners.ids)])
@@ -61,6 +97,8 @@ class TestPieceData(TransactionCase):
 
     def test_describe_model(self):
         description = self.Piece.describe_model('res.partner')
+        self.assertFalse(self.Piece.describe_model('ir.config_parameter'))
+        self.assertFalse(self.Piece.describe_model('no.model'))
         self.assertIn('__count', [measure['id'] for measure in description['measures']])
         groups = [group['id'] for group in description['groups']]
         self.assertIn('country_id', groups)
@@ -84,6 +122,7 @@ class TestPieceData(TransactionCase):
             {'model': 'res.partner', 'measure': 'color:array_agg'},
             {'model': 'res.partner', 'groupby': 'create_date'},
             {'model': 'res.partner', 'groupby': 'missing'},
+            {'model': 'res.partner', 'limit': -1},
             {'model': 'res.partner', 'domain': '[("missing", "=", 1)]'},
         ):
             with self.subTest(spec), self.assertRaises(ValidationError):

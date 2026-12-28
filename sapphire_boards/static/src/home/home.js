@@ -31,8 +31,12 @@ export class BoardsHome extends Component {
 
     async create() {
         this.state.isCreating = true;
-        const [boardId] = await this.orm.create("sapphire.board", [{ name: _t("New board") }]);
-        await this.open(boardId);
+        try {
+            const [boardId] = await this.orm.create("sapphire.board", [{ name: _t("New board") }]);
+            await this.open(boardId);
+        } finally {
+            this.state.isCreating = false;
+        }
     }
 }
 

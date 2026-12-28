@@ -12,7 +12,7 @@
             </header>
             <div class="o_sapphire_preview">
                 <h3 t-out="spec.name || ''"/>
-                <PieceContent t-if="description" type="spec.piece_type" title="spec.name || ''" data="this.state.data" colors="this.props.colors"/>
+                <PieceContent t-if="spec.model" type="spec.piece_type" title="spec.name || ''" data="this.state.data" colors="this.props.colors"/>
                 <div t-else="" class="o_sapphire_message">Choose the data to start.</div>
             </div>
             <fieldset class="o_sapphire_step_model">
@@ -22,7 +22,7 @@
                             t-att-aria-pressed="source.model === spec.model ? 'true' : 'false'" t-on-click="() => this.selectModel(source.model)" t-out="source.label"/>
                     <button type="button" class="o_sapphire_option o_sapphire_other_model" t-att-aria-pressed="this.isOtherModel() ? 'true' : 'false'"
                             t-on-click="() => { this.state.isChoosingModel = !this.state.isChoosingModel; }">
-                        <t t-if="this.isOtherModel()" t-out="description?.label"/><t t-else="">Other data...</t>
+                        <t t-if="this.isOtherModel() and description" t-out="description.label"/><t t-else="">Other data...</t>
                     </button>
                 </div>
                 <div t-if="this.state.isChoosingModel" class="o_sapphire_input mt-2">
@@ -61,7 +61,8 @@
                 <details class="o_sapphire_more">
                     <summary>More options</summary>
                     <label>Title <input type="text" class="o_sapphire_input" name="title" t-att-value="spec.name" t-on-input="(ev) => this.onTitleInput(ev)" t-on-change="() => this.onTitleChange()"/></label>
-                    <label t-if="spec.groupby">Only the first
+                    <label t-if="spec.groupby">
+                        <t t-if="this.selectedGroup()?.type === 'date' and spec.sort === 'group'">Only the last</t><t t-else="">Only the first</t>
                         <select class="o_sapphire_input" name="limit" t-on-change="(ev) => { spec.limit = Number(ev.target.value); }">
                             <option t-foreach="[0, 3, 5, 10, 20]" t-as="limit" t-key="limit" t-att-value="limit" t-att-selected="limit === spec.limit"><t t-if="limit" t-out="limit"/><t t-else="">All</t></option>
                         </select>

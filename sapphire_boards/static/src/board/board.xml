@@ -30,7 +30,7 @@
                     </div>
                     <div t-else="" class="grid-stack" t-ref="this.gridRef">
                         <div t-foreach="board.pieces" t-as="piece" t-key="piece.id" class="grid-stack-item" t-att-data-id="piece.id"
-                             t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" gs-min-w="3" gs-min-h="5">
+                             t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" gs-min-w="4" gs-min-h="5">
                             <div class="grid-stack-item-content">
                                 <Piece piece="piece" colors="this.colors()" isEditing="this.state.isEditing" loadData="this.loadData" onModify="this.modify" onRemove="this.remove"/>
                             </div>

@@ -3,6 +3,8 @@
 
 import ast
 
+from psycopg2 import DataError
+
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
@@ -11,8 +13,8 @@ COLUMNS = 24
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 500
 DATE_GRANULARITIES = ('day', 'week', 'month', 'quarter', 'year')
-# Not the days nor the weeks: one wrong date would add thousands of them
-FILLED_GRANULARITIES = (':month', ':quarter', ':year')
+# Months of the periods that are shown when they are empty. Not the days nor the weeks: they would be too many
+FILLED_GRANULARITIES = {'month': 1, 'quarter': 3, 'year': 12}
 MEASURE_FUNCTIONS = ('sum', 'avg', 'min', 'max')
 MEASURE_TYPES = ('integer', 'float', 'monetary')
 GROUP_TYPES = ('many2one', 'selection', 'boolean', 'char', 'date', 'datetime')
@@ -53,7 +55,7 @@ class SapphirePiece(models.Model):
         "The piece is outside of the board.",
     )
 
-    @api.constrains('model', 'domain', 'measure', 'groupby')
+    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit')
     def _check_spec(self):
         for piece in self:
             piece._check_model_spec(piece._get_spec())
@@ -108,9 +110,16 @@ class SapphirePiece(models.Model):
     @api.model
     @api.readonly
     def describe_model(self, model):
-        """ Return what can be measured in some data and how it can be split, the most usual first. """
-        Model = self._check_model_spec({'model': model, 'measure': '__count', 'groupby': False, 'domain': '[]'})
-        Model.check_access('read')
+        """ Return what can be measured in some data and how it can be split, the most usual first.
+
+        Return ``False`` if the user cannot read them, or if their application was removed.
+        """
+        try:
+            Model = self._check_model_spec({'model': model, 'measure': '__count', 'groupby': False, 'domain': '[]'})
+        except ValidationError:
+            return False
+        if not Model.has_access('read'):
+            return False
         measures = [{'id': '__count', 'label': self.env._("Quantity"), 'type': 'integer'}]
         groups = []
         for name, field in Model.fields_get(attributes=['string', 'type', 'store', 'aggregator', 'groupable']).items():
@@ -142,9 +151,13 @@ class SapphirePiece(models.Model):
             Model = self._check_model_spec(spec)
             if not Model.has_access('read'):
                 return {'status': 'no_access'}
-            return self._read_groups(Model, spec)
+            with self.env.cr.savepoint(flush=False):
+                return self._read_groups(Model, spec)
         except AccessError:
             return {'status': 'no_access'}
+        except DataError:
+            # Such as a text compared with a number, that only the database notices
+            return {'status': 'invalid', 'message': self.env._("The filter has a value that is not valid.")}
         except (UserError, ValueError) as error:
             # A field that was removed, or a filter that is no longer valid: the rest of the board goes on
             return {'status': 'invalid', 'message': str(error)}
@@ -161,26 +174,54 @@ class SapphirePiece(models.Model):
 
         groupby = spec['groupby']
         limit = min(spec['limit'] or DEFAULT_LIMIT, MAX_LIMIT)
-        if spec['sort'] == 'group' and groupby.endswith(FILLED_GRANULARITIES):
-            # Every period, also the empty ones: a line would hide them. The last ones are kept
-            groups = Model.with_context(fill_temporal=True).formatted_read_group(domain, [groupby], [aggregate], order=groupby)
-            return dict(result, **self._format_groups(Model, groupby, aggregate, groups[-limit:], len(groups) > limit))
-        order = {
-            'value': f'{aggregate} DESC, {groupby}',
-            'value_asc': f'{aggregate} ASC, {groupby}',
-        }.get(spec['sort'], groupby)
-        groups = Model.formatted_read_group(domain, [groupby], [aggregate], order=order, limit=limit + 1)
-        return dict(result, **self._format_groups(Model, groupby, aggregate, groups[:limit], len(groups) > limit))
+        if spec['sort'] == 'group' and ':' in groupby:
+            groups, truncated = self._read_periods(Model, domain, groupby, aggregate, limit)
+        else:
+            order = {
+                'value': f'{aggregate} DESC, {groupby}',
+                'value_asc': f'{aggregate} ASC, {groupby}',
+            }.get(spec['sort'], groupby)
+            groups = Model.formatted_read_group(domain, [groupby], [aggregate], order=order, limit=limit + 1)
+            groups, truncated = groups[:limit], 'first' if len(groups) > limit else False
+        result['truncated'] = truncated
+        result['rows'] = [{
+            **self._format_group(Model, groupby, group[groupby]),
+            'value': group[aggregate] or 0,
+            'domain': group['__extra_domain'],
+        } for group in groups]
+        if spec['piece_type'] == 'pie':
+            # The shares are of everything, also of what is not shown
+            if truncated and (spec['measure'] == '__count' or spec['measure'].endswith(':sum')):
+                [total] = Model.formatted_read_group(domain, [], [aggregate])
+                result['total'] = total[aggregate] or 0
+            else:
+                result['total'] = sum(row['value'] for row in result['rows'])
+        return result
 
-    def _format_groups(self, Model, groupby, aggregate, groups, truncated):
-        return {
-            'truncated': truncated,
-            'rows': [{
-                **self._format_group(Model, groupby, group[groupby]),
-                'value': group[aggregate] or 0,
-                'domain': group['__extra_domain'],
-            } for group in groups],
-        }
+    def _read_periods(self, Model, domain, groupby, aggregate, limit):
+        """ Return the last periods with data, and the empty ones among them: a line would hide them.
+
+        :return: the groups by date, those without a date at the end, and ``'last'`` if there are more periods
+        """
+        # Two more: the records without a date, and the period that tells that there are more
+        groups = Model.formatted_read_group(domain, [groupby], [aggregate], order=f'{groupby} DESC', limit=limit + 2)[::-1]
+        undated = [group for group in groups if not group[groupby]]
+        periods = [group for group in groups if group[groupby]]
+        months = FILLED_GRANULARITIES.get(groupby.partition(':')[2])
+        if months and periods:
+            # Not read as dates: the years before 1000 come without their zeros
+            first, last = (
+                int(year) * 12 + int(month)
+                for year, month in (str(group[groupby][0]).split('-')[:2] for group in (periods[0], periods[-1]))
+            )
+            span = (last - first) // months + 1
+            # One wrong date, centuries away, would bury the data among thousands of empty periods
+            if len(periods) < span <= MAX_LIMIT:
+                start = next(leaf for leaf in periods[0]['__extra_domain'] if len(leaf) == 3 and leaf[1] == '>=')
+                periods = Model.with_context(fill_temporal=True).formatted_read_group(
+                    domain & Domain([start]), [groupby], [aggregate], order=groupby,
+                )
+        return periods[-limit:] + undated, 'last' if len(periods) > limit else False
 
     def _format_group(self, Model, groupby, value):
         """ Return the key and the label of a group: Odoo gives pairs for links and dates, and the bare value otherwise. """
@@ -208,6 +249,10 @@ class SapphirePiece(models.Model):
         Model = self.env.get(model_name) if isinstance(model_name, str) else None
         if Model is None or Model._abstract or Model._transient:
             raise ValidationError(self.env._("The data “%s” is not available.", model_name))
+        limit = spec.get('limit', 0)
+        texts = [spec.get(name, '') for name in ('domain', 'measure', 'groupby', 'sort', 'piece_type')]
+        if not isinstance(limit, int) or limit < 0 or not all(text is False or isinstance(text, str) for text in texts):
+            raise ValidationError(self.env._("The piece has a value that is not valid."))
         self._get_aggregate(Model, spec['measure'])
         if spec['groupby']:
             self._check_groupby(Model, spec['groupby'])

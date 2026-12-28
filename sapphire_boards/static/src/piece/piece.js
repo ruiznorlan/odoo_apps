@@ -46,6 +46,8 @@ export class Piece extends Component {
     }
 
     async load() {
+        // What is shown answers to the previous choices
+        this.state.data = undefined;
         try {
             this.state.data = await this.keepLast.add(this.props.loadData(this.props.piece));
         } catch (error) {

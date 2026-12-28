@@ -12,14 +12,21 @@ export function getMinHeight(type, data) {
     return type === "bar" ? data.rows.length * BAR_HEIGHT : 0;
 }
 
-/** The biggest groups, and the sum of the rest: more slices cannot be told apart. */
-export function getSlices(rows) {
+function addUp(rows) {
+    return rows.reduce((total, row) => total + row.value, 0);
+}
+
+/** A slice cannot be negative, nor can the rest that is not among the rows. */
+export function canBeSliced({ rows, total }) {
+    return rows.every((row) => row.value >= 0) && total - addUp(rows) > -0.01;
+}
+
+/** The biggest groups, and the rest of the total: more slices cannot be told apart. */
+export function getSlices({ rows, total, truncated }) {
     const sorted = rows.filter((row) => row.value > 0).sort((a, b) => b.value - a.value);
-    if (sorted.length <= MAX_SLICES) {
-        return { slices: sorted, others: 0 };
-    }
-    const others = sorted.slice(MAX_SLICES - 1).reduce((total, row) => total + row.value, 0);
-    return { slices: sorted.slice(0, MAX_SLICES - 1), others };
+    const isWhole = !truncated && sorted.length <= MAX_SLICES;
+    const slices = isWhole ? sorted : sorted.slice(0, MAX_SLICES - 1);
+    return { slices, others: isWhole ? 0 : total - addUp(slices) };
 }
 
 function getBarOptions(data, colors, categoryAxis, valueAxis) {
@@ -75,17 +82,20 @@ function getLineOptions(data, colors, categoryAxis, valueAxis) {
 }
 
 function getPieOptions(data, colors) {
-    const { slices, others } = getSlices(data.rows);
+    const { slices, others } = getSlices(data);
+    const labels = slices.map((row) => row.label);
+    // By position, as two groups can have the same name
     const items = slices.map((row, index) => ({
-        name: row.label,
+        name: String(index),
         value: row.value,
         itemStyle: { color: colors.series[index] },
     }));
-    if (others) {
-        items.push({ name: _t("Others"), value: others, itemStyle: { color: colors.other } });
+    if (others > 0) {
+        items.push({ name: String(items.length), value: others, itemStyle: { color: colors.other } });
+        labels.push(_t("Others"));
     }
     const total = items.reduce((sum, item) => sum + item.value, 0) || 1;
-    const percentages = Object.fromEntries(items.map((item) => [item.name, Math.round((item.value / total) * 100)]));
+    const getShare = (index) => `${labels[index]} ${Math.round((items[index].value / total) * 100)} %`;
     return {
         legend: {
             type: "scroll",
@@ -94,7 +104,7 @@ function getPieOptions(data, colors) {
             itemWidth: 12,
             itemHeight: 12,
             textStyle: { color: colors.text },
-            formatter: (name) => `${name} ${percentages[name]} %`,
+            formatter: (name) => getShare(Number(name)),
         },
         series: [
             {
@@ -104,6 +114,13 @@ function getPieOptions(data, colors) {
                 itemStyle: { borderColor: colors.card, borderWidth: 2 },
                 label: { show: false },
                 data: items,
+                tooltip: {
+                    formatter: ({ dataIndex, value }) => {
+                        const el = document.createElement("div");
+                        el.textContent = `${getShare(dataIndex)}: ${formatValue(value, data)}`;
+                        return el;
+                    },
+                },
             },
         ],
     };

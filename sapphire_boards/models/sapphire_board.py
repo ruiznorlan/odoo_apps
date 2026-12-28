@@ -4,7 +4,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
-SHARING_FIELDS = {'owner_id', 'company_id', 'reader_ids', 'reader_group_ids', 'editor_ids', 'editor_group_ids'}
+# Also to archive it: that takes the board away from everyone
+SHARING_FIELDS = {'active', 'owner_id', 'company_id', 'reader_ids', 'reader_group_ids', 'editor_ids', 'editor_group_ids'}
 MANAGER_GROUP = 'sapphire_boards.sapphire_boards_group_manager'
 
 
@@ -42,6 +43,8 @@ class SapphireBoard(models.Model):
     def write(self, vals):
         if not self.env.su and SHARING_FIELDS & vals.keys() and not all(board._can_share() for board in self):
             raise AccessError(self.env._("Only the owner of a board decides who can open it."))
+        if not self.env.su and vals.get('company_id') and vals['company_id'] not in self.env.user.company_ids.ids:
+            raise AccessError(self.env._("You do not belong to that company, and you would lose the board."))
         return super().write(vals)
 
     def _can_share(self):

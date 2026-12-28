@@ -8,11 +8,12 @@
 
     <t t-name="sapphire_boards.PieceContent">
         <t t-set="data" t-value="this.props.data"/>
-        <div t-if="!data" class="o_sapphire_message" aria-busy="true">Loading...</div>
+        <div t-if="this.isWaiting()" class="o_sapphire_message" aria-busy="true">Loading...</div>
         <div t-elif="data.status === 'no_access'" class="o_sapphire_message o_sapphire_no_access">You do not have access to these data.</div>
         <div t-elif="data.status === 'invalid'" class="o_sapphire_message"><t t-out="data.message"/></div>
         <div t-elif="data.status !== 'ok'" class="o_sapphire_message">The data could not be loaded.</div>
         <div t-elif="this.isEmpty()" class="o_sapphire_message">There are no data to show.</div>
+        <div t-elif="this.hasNegativeSlices()" class="o_sapphire_message">Some values are negative, and a pie cannot show them. Choose bars or a table.</div>
         <div t-elif="this.props.type === 'kpi'" class="o_sapphire_kpi" t-att-title="this.formatValue(data.total)" t-out="this.formatValue(data.total, { short: true })"/>
         <div t-elif="this.props.type === 'table'" class="o_sapphire_rows">
             <table>
@@ -25,7 +26,10 @@
             </table>
         </div>
         <Chart t-else="" type="this.props.type" data="data" colors="this.props.colors" label="this.props.title"/>
-        <div t-if="data and data.truncated" class="o_sapphire_note">Only the first <t t-out="data.rows.length"/> are shown.</div>
+        <div t-if="data and data.truncated and this.props.type !== 'pie'" class="o_sapphire_note">
+            <t t-if="data.truncated === 'last'">Only the last <t t-out="data.rows.length"/> are shown.</t>
+            <t t-else="">Only the first <t t-out="data.rows.length"/> are shown.</t>
+        </div>
     </t>
 
     <t t-name="sapphire_boards.Piece">

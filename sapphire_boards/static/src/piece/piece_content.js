@@ -4,6 +4,7 @@
 import { Component, t, useProps } from "@odoo/owl";
 import { formatValue } from "../core/formats";
 import { Chart } from "./chart";
+import { canBeSliced } from "./chart_options";
 
 /** The data of a piece, or why there are none. Shared by the board and the preview. */
 export class PieceContent extends Component {
@@ -21,8 +22,19 @@ export class PieceContent extends Component {
         return formatValue(value, this.props.data, options);
     }
 
+    /** The type changes before its data arrive: a total has no rows, and the rows have no total */
+    isWaiting() {
+        const { type, data } = this.props;
+        return !data || (data.status === "ok" && (type === "kpi" ? data.total === undefined : !data.rows));
+    }
+
     isEmpty() {
         const { type, data } = this.props;
-        return type !== "kpi" && !data.rows.length;
+        return type !== "kpi" && !data.rows.some((row) => type !== "pie" || row.value);
+    }
+
+    hasNegativeSlices() {
+        const { type, data } = this.props;
+        return type === "pie" && !canBeSliced(data);
     }
 }
