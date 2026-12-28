@@ -9,6 +9,8 @@ record rules, field groups and active companies apply as in any other view.
 
 from collections import defaultdict
 
+from psycopg2 import DataError
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools.misc import format_date, format_datetime, formatLang
@@ -47,7 +49,14 @@ class DataSource:
         """ Return the ids of the records that match the filter, in order. """
         domain = parse_domain(self.env, data['domain'])
         order = ', '.join(f"{item['field']} {item['direction']}" for item in data['order'])
-        return self.model.search(domain, limit=limit, order=f'{order}, id' if order else None).ids
+        # Always the same order: each page of the preview searches again
+        order = f'{order or self.model._order}, id'
+        try:
+            with self.env.cr.savepoint(flush=False):
+                return self.model.search(domain, limit=limit, order=order).ids
+        except (DataError, ValueError) as error:
+            # A value that does not match the type of its field
+            raise UserError(self.env._("The filter of the report is not valid.")) from error
 
     def load(self, ids, paths):
         """ Return the records, with the given field paths already fetched.
@@ -111,6 +120,9 @@ class DataSource:
 
     def format_integer(self, value):
         return formatLang(self.env, value, digits=0)
+
+    def format_decimal(self, value):
+        return formatLang(self.env, value, digits=2)
 
     def _make_formatter(self, field):
         env = self.env

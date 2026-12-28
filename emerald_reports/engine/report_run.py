@@ -13,6 +13,8 @@ top left corner of the paper:
 The preview and the PDF draw this same list.
 """
 
+from itertools import accumulate
+
 from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tools.misc import format_date, format_time
@@ -20,11 +22,12 @@ from odoo.tools.misc import format_date, format_time
 from .datasource import DataSource, check_definition_fields
 from .definition import field_paths, page_size, summary_specs
 from .grouping import Grouping
-from .pagination import Block, Paginator
+from .pagination import EPSILON, Block, Paginator
 from .text_layout import get_growth, layout_text
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
+UNKNOWN = '0'  # page numbers during the pagination: only tells that they are not blank
 
 
 class ReportRun:
@@ -97,7 +100,7 @@ class ReportRun:
         env = self.env
         now = fields.Datetime.now()
         return {
-            'page_count': '',
+            'page_count': UNKNOWN,
             'record_count': self.source.format_integer(len(self.ids)),
             'print_date': format_date(env, fields.Datetime.context_timestamp(env.user, now).date()),
             'print_time': format_time(env, now, time_format='short'),
@@ -107,11 +110,9 @@ class ReportRun:
         }
 
     def _check_size(self):
-        detail = self.sections['detail', None]
-        objects = max(1, len(detail['elements']))
-        details = max(sum(block.section is detail for block in page.blocks) for page in self.pages)
-        if details * objects > MAX_OBJECTS_PER_PAGE:
-            raise UserError(self.env._("There are too many objects on each page. Make the details section taller."))
+        objects = max(sum(max(1, len(block.section['elements'])) for block in page.blocks) for page in self.pages)
+        if objects > MAX_OBJECTS_PER_PAGE:
+            raise UserError(self.env._("There are too many objects on each page. Make the sections taller."))
 
     # -------------------------------------------------------------------------
     # Pagination
@@ -128,30 +129,51 @@ class ReportRun:
         paginator = Paginator(self.env, self.body_height, {
             level for level, group in enumerate(self.groups) if group['repeat_header']
         })
+        heights = list(accumulate((block.height for block in blocks), initial=0))
+        last_blocks = self._get_last_blocks(blocks)
         for index, block in enumerate(blocks):
-            paginator.add(block, self._get_needed_height(blocks, index))
+            available = self.body_height - sum(
+                header.height for header in paginator.get_repeated_headers(block)
+            )
+            paginator.add(block, self._get_needed_height(blocks, index, heights, last_blocks, available))
         return paginator.pages
 
-    def _get_needed_height(self, blocks, index):
-        """ Room needed to print a block: a group header is never left alone at the end of a page. """
-        block = blocks[index]
-        if block.section['type'] != 'group_header':
+    def _get_needed_height(self, blocks, index, heights, last_blocks, available):
+        """ Room needed to print a block: a group header is never left alone at the end of a page.
+
+        :param heights: added up heights of the blocks before each one
+        :param last_blocks: index of the last block of each group, by ``id``
+        :param float available: height that the group has on a new page
+        """
+        def get_options(index):
+            """ Return the possible heights, the best one first. """
+            block = blocks[index]
+            if block.section['type'] != 'group_header':
+                return [block.height]
+            last = last_blocks[id(block.group)]
+            options = [block.height + option for option in get_options(index + 1)] if index < last else [block.height]
+            if self.groups[block.group.level]['keep_together']:
+                options.insert(0, heights[last + 1] - heights[index])
+            return options
+
+        if blocks[index].section['type'] != 'group_header':
             return 0
-        keep_together = self.groups[block.group.level]['keep_together']
-        needed = 0
-        header_needed = None
-        for follower in blocks[index:]:
-            needed += follower.height
-            section_type = follower.section['type']
-            if header_needed is None and section_type != 'group_header':
-                header_needed = needed
-                if not keep_together:
-                    return needed
-            if section_type == 'group_footer' and follower.group is block.group:
-                break
-            if needed > self.body_height:
-                break
-        return header_needed or needed if needed > self.body_height else needed
+        options = get_options(index)
+        return next((height for height in options if height <= available + EPSILON), options[-1])
+
+    def _get_last_blocks(self, blocks):
+        """ Return the index of the last block of each group, by ``id``. """
+        result = {}
+        for index, block in enumerate(blocks):
+            section_type = block.section['type']
+            if section_type in ('report_header', 'report_footer'):
+                continue
+            groups = self.grouping.groups_by_record[block.record]
+            if section_type != 'detail':
+                groups = groups[:block.group.level + 1]
+            for group in groups:
+                result[id(group)] = index
+        return result
 
     def _make_blocks(self):
         """ Return every section to print, in order, except those of the page. """
@@ -229,7 +251,9 @@ class ReportRun:
         top = margins['margin_top']
         root = self.grouping.root
         # The page header shows the first record of the page and the footer the last one
-        body = [block for block in page.blocks if block.section['type'] != 'report_header'] or page.blocks
+        body = [
+            block for block in page.blocks if block.section['type'] != 'report_header' and not block.is_repeated
+        ] or page.blocks
         first = body[0].record if body and page.number > 1 else 0
         last = body[-1].record if body else 0
 
@@ -265,7 +289,7 @@ class ReportRun:
         growths = []  # (bottom of the element in the design, displacement of what is below it)
         for element in sorted(section['elements'], key=lambda element: element['y']):
             shift = max((extra for bottom, extra in growths if bottom <= element['y'] + 0.01), default=0)
-            lines = self._layout_element(section, element, record, index, group, page)
+            lines = self._layout_element(section, element, record, index, group, page, shift)
             growth = get_growth(lines, element) if can_grow(element) else 0
             result.append((element, shift, lines))
             if shift or growth:
@@ -273,44 +297,45 @@ class ReportRun:
         height = round(section['height'] + max((extra for _bottom, extra in growths), default=0), 2)
         return result, height
 
-    def _layout_element(self, section, element, record, index, group, page):
+    def _layout_element(self, section, element, record, index, group, page, shift):
+        max_height = 0
+        if can_grow(element):
+            # The objects above have already taken part of the page
+            max_height = self.body_height - (section['height'] - element['height']) - shift
         match element['type']:
             case 'line':
                 return []
             case 'text':
                 # Always the same: a long text is not measured again for each record
-                if element['id'] not in self._text_layouts:
-                    self._text_layouts[element['id']] = self._layout_text(section, element, element['text'])
-                return self._text_layouts[element['id']]
+                key = element['id'], shift
+                if key not in self._text_layouts:
+                    self._text_layouts[key] = layout_text(element['text'], element, max_height=max_height)
+                return self._text_layouts[key]
             case 'field':
                 path = element['field']
                 text = self.source.format(path, self.source.read(record, path)) if record else ''
-                return self._layout_text(section, element, text, self.source.is_numeric(path))
+                return layout_text(text, element, self.source.is_numeric(path), max_height)
             case 'summary':
                 # One line per currency
                 text = '\n'.join(group.summaries[element['field'], element['operation']])
-                return self._layout_text(section, element, text, is_number=True)
+                return layout_text(text, element, is_number=True)
         text, is_number = self._get_special(element['special'], record, index, group, page)
-        return self._layout_text(section, element, text, is_number)
-
-    def _layout_text(self, section, element, text, is_number=False):
-        max_height = self.body_height - (section['height'] - element['height']) if can_grow(element) else 0
-        return layout_text(text, element, is_number=is_number, max_height=max_height)
+        return layout_text(text, element, is_number)
 
     def _get_special(self, name, record, index, group, page):
         """ Return the text of a special field and whether it is a number. """
         match name:
             case 'page_number':
-                return (self.source.format_integer(page.number) if page else ''), True
+                return (self.source.format_integer(page.number) if page else UNKNOWN), True
             case 'page_n_of_m':
                 if not page:
-                    return '', False
+                    return UNKNOWN, False
                 return self.env._(
                     "Page %(number)s of %(total)s",
                     number=self.source.format_integer(page.number), total=self._specials['page_count'],
                 ), False
             case 'record_number':
-                return (self.source.format_integer(index + 1) if record else ''), True
+                return (self.source.format_integer(index + 1) if self.record_count else ''), True
             case 'group_name':
                 return group.name, False
             case 'page_count' | 'record_count':

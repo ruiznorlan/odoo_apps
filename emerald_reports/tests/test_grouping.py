@@ -1,9 +1,12 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from odoo.exceptions import UserError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import EmeraldReportsCommon
+from odoo.addons.emerald_reports.engine import report_run
 
 
 @tagged('post_install', '-at_install')
@@ -50,6 +53,10 @@ class TestGrouping(EmeraldReportsCommon):
         )
         domain = f"['&', ('category_id', 'in', {self.category.ids}), ('color', '>', 3)]"
         self.assertEqual(self.texts(self.render([], sections, domain=domain)), ["Dora", "Eva"])
+        # Relative dates are text, not expressions
+        for operator, names in (('>=', ["Ana", "Beto", "Carla", "Dora", "Eva"]), ('<', [])):
+            domain = f"[('category_id', 'in', {self.category.ids}), ('create_date', '{operator}', 'today -1m')]"
+            self.assertEqual(sorted(self.texts(self.render([], sections, domain=domain))), names)
 
     def test_groups_with_summaries(self):
         page = self.render([{'field': 'country_id'}], {
@@ -87,13 +94,41 @@ class TestGrouping(EmeraldReportsCommon):
             "None", "None", "Carla", "1",
         ])
 
+    def test_groups_with_the_same_name(self):
+        parents = self.env['res.partner'].create([{'name': "Juan Mora"}, {'name': "Juan Mora"}])
+        for index, partner in enumerate(self.partners[:4]):
+            partner.write({'parent_id': parents[index % 2].id, 'color': 10})
+        texts = ["Peña", "Pena", "Peña", "PENA", "Pena"]
+        for partner, text in zip(self.partners, texts, strict=True):
+            partner.ref = text
+        for direction in ('asc', 'desc'):
+            with self.subTest(direction=direction):
+                sections = {('group_footer', 'g1'): (15, [self.summary('color', 'sum')])}
+                page = self.render([{'field': 'parent_id', 'direction': direction}], sections)
+                self.assertEqual(self.texts(page), ["20", "20", "6"])
+                sections = {('group_footer', 'g1'): (15, [self.summary('name', 'count')])}
+                page = self.render([{'field': 'ref', 'direction': direction}], sections)
+                self.assertCountEqual(self.texts(page), ["2", "2", "1"])
+
+    def test_stable_order(self):
+        self.patch(type(self.env['res.partner']), '_order', 'active')
+        sections = {'detail': (15, [self.field()])}
+        names = self.texts(self.render([], sections))
+        self.partners[0].ref = "updated"
+        self.partners[0].flush_recordset()
+        self.assertEqual(self.texts(self.render([], sections)), names)
+
+    def test_filter_with_a_wrong_value(self):
+        with self.assertRaises(UserError), mute_logger('odoo.sql_db'):
+            self.render([], {'detail': (15, [self.field()])}, domain="[('id', '=', 'a')]")
+
     def test_operations(self):
         page = self.render([], {'report_footer': (80, [
             self.summary('color', operation, f's{y}', y=y)
             for y, operation in ((0, 'sum'), (15, 'average'), (30, 'minimum'), (45, 'maximum'))
         ] + [self.summary('ref', 'count', 'c', y=60)])})
         # Empty values are not counted
-        self.assertEqual(self.texts(page), ["16", "3", "1", "6", "4"])
+        self.assertEqual(self.texts(page), ["16", "3.20", "1", "6", "4"])
 
     def test_summaries_match_odoo(self):
         [(total, count)] = self.env['res.partner']._read_group(
@@ -130,6 +165,20 @@ class TestGrouping(EmeraldReportsCommon):
                     ('group_header', 'g1'): (15, [self.group_name]), 'detail': (15, [self.field()]),
                 })
                 self.assertEqual(self.texts(page), texts)
+
+    def test_weeks_begin_as_in_the_language(self):
+        self.env.user.tz = 'UTC'
+        for partner, date in zip(self.partners, ('2026-01-03', '2026-01-04', '2026-01-05', '2026-01-05', '2026-01-05'), strict=True):
+            self.env.cr.execute("UPDATE res_partner SET create_date = %s WHERE id = %s", [f'{date} 12:00:00', partner.id])
+        self.partners.invalidate_recordset()
+        lang = self.env['res.lang']._lang_get(self.env.user.lang)
+        for week_start, counts in (('7', ["1", "4"]), ('1', ["2", "3"])):
+            lang.week_start = week_start
+            with self.subTest(week_start=week_start):
+                page = self.render([{'field': 'create_date', 'interval': 'week'}], {
+                    ('group_footer', 'g1'): (15, [self.summary('name', 'count')]),
+                })
+                self.assertEqual(self.texts(page), counts)
 
     def _create_amounts(self):
         """ Use the credit limits of two companies with different currencies as amounts. """
@@ -193,6 +242,39 @@ class TestGrouping(EmeraldReportsCommon):
         items = {item['text']: item['y'] for item in page['items']}
         self.assertEqual(self.texts(page), ["x", "x", "y", "y", "End"])
         self.assertAlmostEqual(items["End"] - items["y"], 15, places=1)
+
+    def test_page_and_record_numbers_are_not_blank(self):
+        page = self.render([], {
+            'detail': (15, [self.element('r', 'special', special='record_number')], {'suppress_blank': True}),
+            'report_footer': (15, [self.element('p', 'special', special='page_n_of_m')], {'suppress_blank': True}),
+        })
+        self.assertEqual(self.texts(page), ["1", "2", "3", "4", "5", "Page 1 of 1"])
+
+    def test_stacked_texts_that_grow(self):
+        self.partners[0].ref = "word " * 1500
+        page = self.render([], {'detail': (30, [
+            self.element(name, 'field', field='ref', y=y, can_grow=True) for name, y in (('a', 0), ('b', 15))
+        ])})
+        self.assertGreater(page['page_count'], 1)
+
+    def test_repeated_header_that_grows(self):
+        self.partners.write({'country_id': False})
+        self.partners[2].ref = "one two three four five six seven eight nine ten"
+        definition = self.grouped_definition([{'field': 'country_id', 'repeat_header': True}], {
+            ('group_header', 'g1'): (15, [self.element('r', 'field', field='ref', width=40, can_grow=True)]),
+            'detail': (300, [self.field()]),
+        }, domain=self.domain, order=[{'field': 'name'}])
+        report = self.env['emerald.report'].create({
+            'name': "Test", 'model_id': self.env['ir.model']._get_id('res.partner'), 'definition': definition,
+        })
+        # The header of the group, not one with the values of the first record of the page
+        self.assertEqual(self.texts(report.get_page(2)), ["x", "Carla", "Dora"])
+
+    def test_objects_per_page(self):
+        elements = [self.element(f'e{index}', text="x", width=5, height=5) for index in range(400)]
+        self.patch(report_run, 'MAX_OBJECTS_PER_PAGE', 1000)
+        with self.assertRaises(UserError):
+            self.render([{'field': 'name'}], {('group_header', 'g1'): (5, elements)})
 
     def test_backgrounds(self):
         page = self.render([], {'detail': (

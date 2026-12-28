@@ -112,6 +112,43 @@ class TestPagination(EmeraldReportsCommon):
             ['GH1a 0 GH1b 1 2 3', '4 5 6'],
         )
 
+        # Also when its footer is not printed
+        self.assertEqual(
+            self.paginate(
+                'aaabbbccccc', [{'field': 'full_name', 'keep_together': True}], group_header_g1=10, detail=20,
+            ),
+            ['GH1a 0 1 2', 'GH1b 3 4 5 GH1c 6', '7 8 9 10'],
+        )
+
+    def test_keep_inner_group_together(self):
+        groups = [{'field': 'full_name'}, {'field': 'active', 'keep_together': True}]
+        sections = {'group_header_g1': 10, 'group_header_g2': 10, 'detail': 12, 'group_footer_g2': 6}
+        # The outer header goes with the inner group
+        self.assertEqual(
+            self.paginate('aabbb', groups, **sections),
+            ['GH1a GH2Yes 0 1 GF2Yes', 'GH1b GH2Yes 2 3 4 GF2Yes'],
+        )
+        # The inner group would not fit below the repeated header: a new page is useless
+        groups[0]['repeat_header'] = True
+        self.assertEqual(
+            self.paginate('aaaaaaa', groups, **sections, report_header=10),
+            ['RH GH1a GH2Yes 0 1 2 3 4', 'GH1a 5 6 GF2Yes'],
+        )
+
+    def test_headers_of_finished_groups_are_not_repeated(self):
+        group = {'field': 'full_name', 'repeat_header': True}
+        self.assertEqual(
+            self.paginate('aa', [group], group_header_g1=20, detail=40, report_footer=(10, {'new_page_before': True})),
+            ['GH1a 0 1', 'RF'],
+        )
+        self.assertEqual(
+            self.paginate(
+                'aa', [group, {'field': 'active', 'repeat_header': True}],
+                group_header_g1=10, group_header_g2=10, detail=40, group_footer_g1=10,
+            ),
+            ['GH1a GH2Yes 0 1', 'GH1a GF1a'],
+        )
+
     def test_repeat_group_header(self):
         self.assertEqual(
             self.paginate('aaaaab', [{'field': 'full_name', 'repeat_header': True}], group_header_g1=20, detail=40),

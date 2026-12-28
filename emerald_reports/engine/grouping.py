@@ -11,10 +11,11 @@ as in the rest of the report.
 import math
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from odoo import fields
-from odoo.tools.date_utils import start_of
-from odoo.tools.misc import format_date
+from odoo.tools.date_utils import start_of, weeknumber
+from odoo.tools.misc import babel_locale_parse, format_date, get_lang
 
 from .datasource import DATE_TYPES, NUMERIC_TYPES
 
@@ -35,6 +36,7 @@ class Grouping:
     def __init__(self, source, groups, specs, ids):
         self.source = source
         self.groups = groups
+        self.first_week_day = int(get_lang(source.env).week_start) - 1  # 0 is Monday
         paths = list(dict.fromkeys([group['field'] for group in groups] + [path for path, _operation in specs]))
         rows = list(source.iter_values(ids, paths)) if paths else []
         columns = {path: position for position, path in enumerate(paths)}
@@ -47,10 +49,11 @@ class Grouping:
             column = columns[group['field']]
             keys.append([self._make_key(group, row[column]) for row in rows])
         for group, group_keys in reversed(list(zip(groups, keys, strict=True))):
-            descending = group['direction'] == 'desc'
-            positions.sort(key=lambda position: group_keys[position][1], reverse=descending)
+            filled = [position for position in positions if group_keys[position][0] is not None]
+            empty = [position for position in positions if group_keys[position][0] is None]
+            filled.sort(key=lambda position: group_keys[position][1], reverse=group['direction'] == 'desc')
             # Without a value, always at the end
-            positions.sort(key=lambda position: group_keys[position][0] is None)
+            positions = filled + empty
 
         self.ids = [ids[position] for position in positions]
         self.root = Group(-1, '', 0, len(ids))
@@ -85,30 +88,28 @@ class Grouping:
     def _make_key(self, group, value):
         """ Return what identifies the group of a value, how to sort it and the value.
 
-        Every key of a field sorts with the others, also the empty ones.
+        Only the same value gives the same sorting key. Otherwise the records of two
+        groups with the same name would be mixed, and each group split in several.
         """
         field_type = self.source.get_type(group['field'])
         if _is_empty(value, field_type):
-            return None, self._empty_sort_key(field_type), None
+            return None, None, None
         if field_type in DATE_TYPES:
             if field_type == 'datetime' and group['interval']:
                 value = fields.Datetime.context_timestamp(self.source.env.user, value).date()
             if group['interval']:
-                value = start_of(value, group['interval'])
+                if group['interval'] == 'week':
+                    value -= timedelta(days=(value.weekday() - self.first_week_day) % 7)
+                else:
+                    value = start_of(value, group['interval'])
             return value, value.isoformat(), value
         match field_type:
             case 'many2one':
-                return value[0], _text_key(value[1]), value
-            case 'monetary':
-                return value, value, value
-            case 'integer' | 'float' | 'boolean':
+                return value[0], (_text_key(value[1]), value[0]), value
+            case 'monetary' | 'integer' | 'float' | 'boolean':
                 return value, value, value
             case _:
-                return value, _text_key(self.source.format(group['field'], value)), value
-
-    @staticmethod
-    def _empty_sort_key(field_type):
-        return {'monetary': (0, 0), 'integer': 0, 'float': 0, 'boolean': False}.get(field_type, '')
+                return value, (_text_key(self.source.format(group['field'], value)), value), value
 
     def _make_name(self, group, key):
         value = key[2]
@@ -121,7 +122,8 @@ class Grouping:
             case 'day':
                 return format_date(env, value)
             case 'week':
-                year, week, _weekday = value.isocalendar()
+                locale = babel_locale_parse(get_lang(env).code)
+                year, week = weeknumber(locale, value, self.first_week_day)
                 return env._("Week %(week)s of %(year)s", week=week, year=year)
             case 'month':
                 return format_date(env, value, date_format='LLLL yyyy')
@@ -148,7 +150,11 @@ class Grouping:
         if field_type != 'monetary':
             values = [value for value in values if value is not None and value is not False]
             result = _aggregate(operation, values)
-            return [] if result is None else [self.source.format(path, result)]
+            if result is None:
+                return []
+            if operation == 'average' and field_type == 'integer':
+                return [self.source.format_decimal(result)]
+            return [self.source.format(path, result)]
         by_currency = {}
         for value in values:
             if value is not None:

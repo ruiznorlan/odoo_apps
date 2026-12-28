@@ -10,7 +10,6 @@ section. The definition comes from the browser, so it is never trusted:
 
 import ast
 import contextlib
-import math
 import re
 
 from odoo.exceptions import ValidationError
@@ -203,7 +202,8 @@ class _Normalizer:
         # bool is a subclass of int
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             self._fail()
-        if not math.isfinite(value) or not minimum <= value <= maximum:
+        # Also false for NaN
+        if not minimum <= value <= maximum:
             self._fail()
         return round(float(value), 2)
 

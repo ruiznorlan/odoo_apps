@@ -7,7 +7,7 @@ It works with the heights of the sections, so the total number of pages is known
 before composing any of them and a single page can be composed on its own.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from odoo.exceptions import UserError
 
@@ -21,6 +21,7 @@ class Block:
     height: float
     record: int  # index of the record that it shows
     group: object = None  # Group that it summarizes
+    is_repeated: bool = False
 
 
 @dataclass(slots=True)
@@ -44,7 +45,7 @@ class Paginator:
         self.pages = [PagePlan(1)]
         self.free = body
         self._break_pending = False
-        self._open_headers = {}  # level: block of the last header
+        self._last_headers = {}  # level: block of its last header
 
     def add(self, block, needed=0):
         """ Print ``block``.
@@ -69,19 +70,31 @@ class Paginator:
         self._break_pending = bool(section.get('new_page_after'))
         self._append(block)
         if section['type'] == 'group_header':
-            self._open_headers[block.group.level] = block
-        elif section['type'] == 'group_footer':
-            self._open_headers.pop(block.group.level, None)
+            self._last_headers[block.group.level] = block
 
     def _new_page(self, block):
         self.pages.append(PagePlan(len(self.pages) + 1))
         self.free = self.body
-        for level, header in sorted(self._open_headers.items()):
-            if block.section['type'] == 'group_header' and level >= block.group.level:
-                # That group has ended, or prints now its own header
-                break
-            if level in self.repeated_levels and header.height + block.height <= self.free + EPSILON:
-                self._append(Block(header.section, header.height, block.record, header.group))
+        for header in self.get_repeated_headers(block):
+            if header.height + block.height <= self.free + EPSILON:
+                # With its original record, that determined its height
+                self._append(replace(header, is_repeated=True))
+
+    def get_repeated_headers(self, block):
+        """ Return the headers to print again when ``block`` begins a page: those of the groups that continue. """
+        match block.section['type']:
+            case 'detail':
+                levels = len(self._last_headers) and max(self._last_headers) + 1
+            case 'group_header':
+                levels = block.group.level
+            case 'group_footer':
+                levels = block.group.level + 1
+            case _:
+                return []
+        return [
+            header for level, header in sorted(self._last_headers.items())
+            if level < levels and level in self.repeated_levels and block.record < header.group.end
+        ]
 
     def _append(self, block):
         self.pages[-1].blocks.append(block)
