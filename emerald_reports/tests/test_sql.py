@@ -525,11 +525,32 @@ class TestSqlDesigner(HttpCase, SqlCommon):
         main.definition = {**main.definition, 'data': {'domain': "[('ref', '=', 'sub')]", 'order': []}}
         texts = [text.replace(',', '') for text in self.texts(main.get_page())]
         self.assertEqual(texts, ["Ana", f"Document {partners[0].id}", "Beto", f"Document {partners[1].id}"])
-        with self.assertRaisesRegex(ValidationError, "link its document"):
-            main.definition = self.definition(detail=(30, [self.element('s', 'subreport', width=300, report_id=document.id)]))
         # Only for who can open the SQL report
         with self.assertRaisesRegex(UserError, "cannot open one of the subreports"):
             main.with_user(self.designer).get_page()
+        with self.assertRaisesRegex(ValidationError, "link its document"):
+            main.definition = self.definition(detail=(30, [self.element('s', 'subreport', width=300, report_id=document.id)]))
+        with self.assertRaisesRegex(ValidationError, "different types"):
+            main.definition = self.definition(detail=(30, [
+                self.element('s', 'subreport', width=300, report_id=document.id, links=[{'target': ':record_id', 'value': 'name'}]),
+            ]))
+        # Never the sample if a record has no document
+        links = [{'target': ':record_id', 'value': 'parent_id'}]
+        main.definition = {**self.definition(detail=(30, [
+            self.element('n', 'field', field='name'),
+            self.element('s', 'subreport', y=14, width=300, report_id=document.id, links=links),
+            self.element('o', 'subreport', y=14, width=300, report_id=document.id, links=links, on_demand=True, text="Open"),
+        ])), 'data': {'domain': "[('ref', '=', 'sub')]", 'order': []}}
+        self.assertEqual(self.texts(main.get_page()), ["Ana", "Open", "Beto", "Open"])
+        action = main.get_subreport_action('o', 0)
+        self.assertEqual(action['params']['record_ids'], [])
+        with self.assertRaisesRegex(UserError, "no document"):
+            document.get_page(record_ids=[])
+        links[0]['value'] = 'color'  # 0
+        main.definition = {**self.definition(detail=(30, [
+            self.element('s', 'subreport', width=300, report_id=document.id, links=links),
+        ])), 'data': {'domain': "[('ref', '=', 'sub')]", 'order': []}}
+        self.assertEqual(self.texts(main.get_page()), [])
 
     def test_export_and_import(self):
         report = self.create_sql_report(group_ids=self.env.ref('base.group_user').ids)

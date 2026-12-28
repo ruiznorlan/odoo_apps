@@ -100,6 +100,30 @@ class TestSubreports(EmeraldReportsCommon):
         report = self.make_main(self.subreport([('?color', 'color')]))
         self.assertEqual(self.get_lines(report)[-5:], [["Three"], ["Title"], ["One 2", "2"], ["Two 2", "2"], ["4"]])
 
+    def test_linked_by_a_day(self):
+        # At that time it was still the previous day for this user
+        self.env.user.tz = 'America/Costa_Rica'
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_partner SET create_date = '2026-01-02 03:00:00' WHERE id = %s", [self.companies[0].id])
+        self.env.invalidate_all()
+        self.child.definition = {
+            **self.definition(detail=(12, [self.element('d', text="Day {?day}")])),
+            'parameters': [{'name': 'day', 'type': 'date'}], 'data': {'domain': "[('name', '=', 'One 1')]", 'order': []},
+        }
+        lines = self.get_lines(self.make_main(self.subreport([('?day', 'create_date')])))
+        self.assertEqual(lines[1], ["Day 01/01/2026"])
+
+    def test_records_in_memory(self):
+        self.child.definition = {**self.child.definition, 'parameters': [{'name': 'name', 'type': 'text'}]}
+        report = self.make_main(self.subreport([('?name', 'name')]))
+        parameter = self.env['ir.config_parameter'].sudo()
+        # Three executions of six records
+        parameter.set_int('emerald_reports.max_records', 18)
+        report.get_page()
+        parameter.set_int('emerald_reports.max_records', 17)
+        with self.assertRaisesRegex(UserError, "subreports of this report have more than 17"):
+            report.get_page()
+
     def test_too_many_executions(self):
         self.child.definition = {**self.child.definition, 'parameters': [{'name': 'text', 'type': 'text'}]}
         self.env['res.partner'].create([{'name': f"More {number}", 'ref': "main"} for number in range(210)])
@@ -123,6 +147,32 @@ class TestSubreports(EmeraldReportsCommon):
         self.patch(report_run, 'MAX_SUBREPORT_BLOCKS', 10)
         with self.assertRaisesRegex(UserError, "too long"):
             self.make_main(self.subreport(())).get_page()
+
+    def test_repeated_titles(self):
+        self.env['res.partner'].create([
+            {'name': f"Row {number:03}", 'function': "long", 'city': f"City {number:03}", 'color': 1} for number in range(120)
+        ])
+        table = self.element(
+            'table', 'crosstab', width=300, height=30, rows=[{'field': 'city', 'label': "Town"}], column=None,
+            values=[{'field': 'color', 'operation': 'sum', 'label': "Points"}],
+        )
+        domain = "[('function', '=', 'long')]"
+        self.child.definition = self.grouped_definition([], {'report_footer': (40, [table])}, domain=domain)
+        # The groups that repeat their header do it too
+        grouped = self.make("Grouped", {})
+        grouped.definition = self.grouped_definition([{'field': 'function', 'repeat_header': True}], {
+            ('group_header', 'g1'): (12, [self.element('g', 'special', special='group_name')]),
+            'detail': (12, [self.element('n', 'field', field='name')]),
+        }, domain=domain)
+        for subreport, title in ((self.child, "Town"), (grouped, "long")):
+            report = self.make_main(self.subreport((), subreport), section='report_footer')
+            count = report.get_page()['page_count']
+            self.assertGreater(count, 2)
+            for number in range(1, count + 1):
+                with self.subTest(title=title, number=number):
+                    lines = self.get_lines(report, number)
+                    self.assertEqual(sum(title in line for line in lines), 1)
+                    self.assertNotIn(title, lines[-1])
 
     def test_page_numbers(self):
         self.child.definition = self.grouped_definition(
@@ -162,8 +212,15 @@ class TestSubreports(EmeraldReportsCommon):
             self.child.definition = self.grouped_definition([], {'detail': (24, [self.subreport()])})
         with self.assertRaisesRegex(ValidationError, "header nor the footer of the page"):
             self.make_main(self.subreport(()), section='page_header')
-        with self.assertRaisesRegex(UserError, "different types"):
-            self.make_main(self.subreport([('parent_id', 'name')])).get_page()
+        self.child.definition = {**self.child.definition, 'parameters': [
+            {'name': 'words', 'type': 'text', 'multiple': True}, {'name': 'day', 'type': 'date'},
+        ]}
+        for target, value, message in (
+            ('parent_id', 'name', "different types"), ('?day', 'name', "different types"), ('?words', 'name', "cannot be linked by"),
+            ('parent_id', '?day', "not valid"),
+        ):
+            with self.subTest(target=target, value=value), self.assertRaisesRegex(ValidationError, message):
+                self.make_main(self.subreport([(target, value)]))
         # It gets its own subreports later
         other = self.child.copy()
         self.child.definition = self.grouped_definition([], {'detail': (24, [self.subreport((), other)])})
@@ -255,6 +312,14 @@ class TestSubreports(EmeraldReportsCommon):
         self.assertEqual(sum(len(line) for page in pages for line in page), 204)
         report._render('xlsx')
 
+    def test_columns_and_conditional_breaks(self):
+        report = self.make_main()
+        definition = report.definition
+        definition['page']['columns'] = 2
+        definition['sections'][2]['conditions'] = {'new_page_after': '{name} = "Two"'}
+        report.definition = definition
+        self.assertEqual([self.get_lines(report, number) for number in (1, 2)], [[["One", "Two"]], [["Three"]]])
+
     def test_wrong_columns(self):
         report = self.make_main()
         for columns in (0, 11, 2.5, True, "2"):
@@ -276,6 +341,10 @@ class TestSubreports(EmeraldReportsCommon):
         self.assertNotIn(main.id, {report['id'] for report in child.get_available_subreports()})
         with self.assertRaises(AccessError):
             main.with_user(self.report_user).get_available_subreports()
+
+    def test_alert_without_page_numbers(self):
+        with self.assertRaisesRegex(ValidationError, "number of the page"):
+            self.make_main(alerts=[{'name': "All", 'condition': 'true', 'message': "{name} {:page_number}"}])
 
     def test_check_the_condition_of_an_alert(self):
         report = self.create_report()

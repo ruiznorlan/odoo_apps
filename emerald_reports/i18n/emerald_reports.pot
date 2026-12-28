@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:38+0000\n"
-"PO-Revision-Date: 2026-12-28 11:38+0000\n"
+"POT-Creation-Date: 2026-12-28 12:02+0000\n"
+"PO-Revision-Date: 2026-12-28 12:02+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -131,6 +131,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "A field that is a relation is expected before a parameter of records."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid "A file cannot have more than %s reports. Export them in several parts."
 msgstr ""
 
 #. module: emerald_reports
@@ -3262,6 +3268,12 @@ msgid "The margins leave no room to print."
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The message of an alert cannot have the number of the page."
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "The opposite"
@@ -3464,10 +3476,40 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"The subreport “%s” is not linked with the document of the template. It could"
+" show data of other documents."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The subreport “%s” is not of the document that is being printed."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid ""
 "The subreports of this report are too long. Filter the records, or link "
 "them."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"The subreports of this report have more than %s records, the limit set by "
+"the administrator."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"The subreports of this report take too long. Link them by a field, or filter"
+" the records."
 msgstr ""
 
 #. module: emerald_reports
@@ -3558,6 +3600,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/chart.py:0
 msgid "There is no data for the chart."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "There is no document to print."
 msgstr ""
 
 #. module: emerald_reports
@@ -4321,6 +4369,14 @@ msgstr ""
 msgid ""
 "“%(report)s” uses the model %(model)s, that this database does not have. "
 "Install its application first."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"“%(value)s” cannot be linked with “%(target)s” of “%(report)s”: they are of "
+"different types."
 msgstr ""
 
 #. module: emerald_reports

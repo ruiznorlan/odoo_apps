@@ -257,7 +257,7 @@ class FormulaSource(Source):
         self.parameters = parameters
         self.today = fields.Date.context_today(self.env.user)
         self.now = fields.Datetime.now()
-        self.seconds = 0  # already spent on the formulas
+        self.clock = {'formulas': 0}  # seconds already spent, shared with the subreports
         self.is_evaluating = False
         self.specials = {
             'report_name': report_name, 'company_name': self.env.company.name, 'user_name': self.env.user.name,
@@ -328,8 +328,8 @@ class FormulaContext:
             return self._run_formula(formula)
         finally:
             source.is_evaluating = False
-            source.seconds += perf_counter() - start
-            if source.seconds > MAX_SECONDS:
+            source.clock['formulas'] += perf_counter() - start
+            if source.clock['formulas'] > MAX_SECONDS:
                 raise UserError(self.env._("The formulas of this report take too long to calculate. Simplify them or filter the records."))
 
     def _run_formula(self, formula):

@@ -53,7 +53,8 @@ La vista previa compone solo la página pedida. El PDF lee los registros en lote
 ### Subreportes, alertas y columnas
 
 - `engine/subreport.py` (`Subreport`) ejecuta un reporte para los registros de otro. Con vínculos por campo hace una sola búsqueda con todos los valores y `ReportRun.restrict(ids)` reparte los registros. Con parámetros o `:record_id`, una ejecución por valor distinto (`MAX_EXECUTIONS`).
-- `models/emerald_report.py` lo abre con `_open_subreport`, que comprueba el acceso. En `_render_document` no se comprueba, igual que el del reporte principal, porque quien decidió imprimirlo es otra persona.
+- `models/emerald_report.py` lo abre con `_open_subreport`, que comprueba el acceso. En `_render_document` no se comprueba, porque quien decidió imprimirlo es otra persona, y además puede ejecutarse como superusuario, en el portal. Por eso ahí el subreporte **nunca sale del documento**: `_get_document_target` exige un vínculo con él y la búsqueda se limita a ese registro, tenga el vínculo el valor que tenga.
+- `ReportRun.add_execution` suma los registros y el tiempo de todas las ejecuciones, porque están en memoria a la vez. El tiempo de las fórmulas también es común (`FormulaSource.clock`).
 - Cada `Block` de la paginación sabe a qué ejecución pertenece (`run`) y desplaza sus objetos con `left`. Las salidas no distinguen un subreporte.
 - `get_alerts()` evalúa las condiciones de todos los registros. Solo se llama al abrir el visor y en los envíos con alertas.
 - `models/emerald_report_transfer.py` define el archivo de intercambio. Lo importado se crea con los permisos del usuario y pasa por `normalize_definition` y las restricciones del modelo; las imágenes se reconocen por su contenido.

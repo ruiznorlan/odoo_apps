@@ -38,6 +38,7 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
             'invoice_line_ids': [Command.create({'product_id': cls.product_a.id, 'price_unit': 100})],
         } for _index in range(2)])
         cls.invoices.action_post()
+        cls.designer = new_test_user(cls.env, 'emerald_designer', groups='emerald_reports.emerald_reports_group_designer')
 
     def test_choose_template(self):
         action = self.report.invoice_action_id
@@ -179,6 +180,61 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
             ):
                 actions._pre_render_qweb_pdf(report.sudo().invoice_action_id.report_name, invoice.ids)
                 self.assertEqual(render.call_count, times)
+
+    def make_report(self, model, links=(), **values):
+        """ Return a report and the object that prints it inside of another one. """
+        definition = default_definition()
+        for section in definition['sections']:
+            section['height'], section['elements'] = 0, []
+        definition['sections'][2].update(height=12, elements=[{
+            'id': 'text', 'type': 'text', 'text': "<{display_name}>", 'x': 0, 'y': 0, 'width': 400, 'height': 12, 'style': {},
+        }])
+        report = self.env['emerald.report'].sudo().create({
+            'name': model, 'model_id': self.env['ir.model']._get_id(model), 'definition': definition, **values,
+        })
+        return report, {
+            'id': 'sub', 'type': 'subreport', 'x': 0, 'y': 14, 'width': 400, 'height': 12, 'style': {}, 'report_id': report.id,
+            'links': [{'target': target, 'value': value} for target, value in links],
+        }
+
+    def set_subreport(self, element):
+        definition = copy.deepcopy(self.report.definition)
+        definition['sections'][2].update(height=30, elements=[definition['sections'][2]['elements'][0], element])
+        designer = self.designer
+        self.report.with_user(designer).definition = definition
+
+    def test_subreports_only_of_the_invoice(self):
+        """ The templates are printed as superuser: their subreports never leave the invoice. """
+        for model, links in (
+            ('ir.config_parameter', []), ('account.move', [('partner_id', 'partner_id')]), ('account.move', []),
+            ('account.move.line', [('partner_id', 'partner_id')]),
+        ):
+            _report, element = self.make_report(model, links)
+            with self.subTest(model=model, links=links), self.assertRaisesRegex(ValidationError, "not linked with the document"):
+                self.set_subreport(element)
+        lines, element = self.make_report('account.move.line', [('move_id', 'id')])
+        self.set_subreport(element)
+        invoice, other = self.invoices
+        self.company_data['default_journal_sale'].invoice_template_pdf_report_id = self.report.invoice_action_id
+        self.env['account.move.send']._generate_and_send_invoices(invoice, sending_methods=['manual'])
+        self.authenticate(None, None)
+        url = f'/my/invoices/{invoice.id}?access_token={invoice._portal_ensure_token()}&report_type=pdf&download=true'
+        text = PdfFileReader(io.BytesIO(self.url_open(url).content)).pages[0].extract_text()
+        self.assertEqual(text.count('<'), len(invoice.line_ids))
+        self.assertNotIn(other.name, text)
+        # It changes later: it is checked again when it is printed
+        lines.sudo().write({'model_id': self.env['ir.model']._get_id('res.partner'), 'definition': default_definition()})
+        with self.assertRaisesRegex(UserError, "not linked with the document"):
+            self.report._render_document(invoice.id)
+
+    def test_subreport_of_another_invoice(self):
+        """ The link is with the invoice, but its value is the one of another record. """
+        _lines, element = self.make_report('account.move.line', [('move_id', 'reversed_entry_id')])
+        self.set_subreport(element)
+        invoice, other = self.invoices
+        invoice.sudo().reversed_entry_id = other
+        self.assertIn('<', PdfFileReader(io.BytesIO(self.report._render_pdf([invoice.id]))).pages[0].extract_text())
+        self.assertNotIn('<', PdfFileReader(io.BytesIO(self.report._render_document(invoice.id))).pages[0].extract_text())
 
     def test_template_of_a_company(self):
         action = self.report.invoice_action_id

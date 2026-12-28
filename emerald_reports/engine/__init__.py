@@ -16,9 +16,10 @@ from .definition import (
 from .docx import render_docx
 from .formula_source import FormulaSet
 from .html import render_html
-from .parameters import ParameterSet
+from .parameters import ParameterSet, get_field_type
 from .pdf import render_pdf
 from .report_run import ReportRun
 from .spreadsheet import render_csv, render_xlsx, render_xlsx_data
 from .sql_query import MAX_QUERY_LENGTH, get_credentials, get_parameters
 from .sql_source import Column, SqlSource, check_columns, detect_columns, merge_column
+from .subreport import can_link

@@ -48,9 +48,13 @@ Conviene saber:
 - Sin ningún vínculo se imprimen siempre los mismos datos.
 - Si un registro no tiene nada en el subreporte, no se imprime ni ocupa lugar.
 - Se imprimen todas las secciones del subreporte menos su pie de página. Su encabezado de página sale al principio y se repite si continúa en otra.
+- Los títulos de sus tablas cruzadas y los encabezados de grupo que se repiten también lo hacen al cambiar de página.
 - Se ignoran sus saltos de página, y sus campos «Página N de M» cuentan las páginas del reporte principal.
 - Un subreporte no puede contener otros, ni estar en un detalle con varias columnas, salvo bajo demanda.
 - Los vínculos por un campo son los más rápidos: se buscan todos los registros a la vez. Los de parámetro y documento necesitan una consulta por valor, con un máximo de 200.
+- Entre todos los subreportes no se pueden leer más registros que el límite de un reporte (50 000, si el administrador no lo cambia).
+- El valor y lo que se vincula deben ser del mismo tipo. Una fecha con hora sirve para un parámetro de fecha. No se pueden vincular parámetros de rango ni de varios valores.
+- En una plantilla de factura, el subreporte debe estar vinculado con la propia factura. Por ejemplo, las líneas: **Asiento contable** igual a **ID**.
 - Quien abra el reporte principal necesita acceso también al subreporte, y ve solo los datos que puede leer.
 
 ### Bajo demanda

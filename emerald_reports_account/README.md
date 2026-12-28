@@ -16,4 +16,5 @@ Desarrollado por Norlan Ruiz con ayuda de inteligencia artificial (Claude Code).
 - La página de la factura en el portal y las proformas usan la plantilla estándar de Odoo, que indica que no son la factura oficial.
 - Un usuario del portal solo obtiene la plantilla elegida para su factura, aunque haya otras marcadas.
 - Si el filtro o la consulta del reporte no devuelve nada para una factura, Odoo avisa y no la envía en blanco.
+- Los subreportes de una plantilla solo imprimen datos de la propia factura, como sus líneas. Deben estar vinculados con ella: **Asiento contable** igual a **ID**.
 - Un reporte con empresa solo se ofrece en las facturas de esa empresa.

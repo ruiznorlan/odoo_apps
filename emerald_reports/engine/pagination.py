@@ -72,6 +72,7 @@ class Paginator:
         section = block.section
         if block.column:
             # Beside the previous one
+            self._break_pending |= bool(section.get('new_page_after'))
             self.pages[-1].blocks.append(block)
             return
         if block.height > self.body + EPSILON:
@@ -89,7 +90,11 @@ class Paginator:
             self._new_page(block)
         self._break_pending = bool(section.get('new_page_after'))
         self._append(block)
-        if section['type'] == 'group_header':
+        self.track(block)
+
+    def track(self, block):
+        """ Remember the last header of each group. """
+        if block.section['type'] == 'group_header':
             self._last_headers[block.group.position] = block
 
     def _new_page(self, block):

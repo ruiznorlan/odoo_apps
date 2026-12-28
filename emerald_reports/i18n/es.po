@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:38+0000\n"
-"PO-Revision-Date: 2026-12-28 11:38+0000\n"
+"POT-Creation-Date: 2026-12-28 12:02+0000\n"
+"PO-Revision-Date: 2026-12-28 12:02+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -137,6 +137,13 @@ msgstr "Un campo de un subreporte solo se puede vincular una vez."
 msgid "A field that is a relation is expected before a parameter of records."
 msgstr ""
 "Antes de un parámetro de registros se espera un campo que sea una relación."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid "A file cannot have more than %s reports. Export them in several parts."
+msgstr ""
+"Un archivo no puede tener más de %s reportes. Expórtelos en varias partes."
 
 #. module: emerald_reports
 #. odoo-python
@@ -3339,6 +3346,12 @@ msgid "The margins leave no room to print."
 msgstr "Los márgenes no dejan espacio para imprimir."
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The message of an alert cannot have the number of the page."
+msgstr "El mensaje de una alerta no puede tener el número de la página."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "The opposite"
@@ -3558,6 +3571,22 @@ msgstr "El campo especial «%s» no se puede usar en una fórmula."
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"The subreport “%s” is not linked with the document of the template. It could"
+" show data of other documents."
+msgstr ""
+"El subreporte «%s» no está vinculado con el documento de la plantilla. "
+"Podría mostrar datos de otros documentos."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The subreport “%s” is not of the document that is being printed."
+msgstr "El subreporte «%s» no es del documento que se está imprimiendo."
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid ""
 "The subreports of this report are too long. Filter the records, or link "
@@ -3565,6 +3594,26 @@ msgid ""
 msgstr ""
 "Los subreportes de este reporte son demasiado largos. Filtre los registros o"
 " vincúlelos."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"The subreports of this report have more than %s records, the limit set by "
+"the administrator."
+msgstr ""
+"Los subreportes de este reporte tienen más de %s registros, el límite fijado"
+" por el administrador."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"The subreports of this report take too long. Link them by a field, or filter"
+" the records."
+msgstr ""
+"Los subreportes de este reporte tardan demasiado. Vincúlelos por un campo o "
+"filtre los registros."
 
 #. module: emerald_reports
 #. odoo-python
@@ -3660,6 +3709,12 @@ msgstr "Hay otro acumulado con este nombre."
 #: code:addons/emerald_reports/engine/chart.py:0
 msgid "There is no data for the chart."
 msgstr "No hay datos para el gráfico."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "There is no document to print."
+msgstr "No hay ningún documento que imprimir."
 
 #. module: emerald_reports
 #. odoo-python
@@ -4443,6 +4498,16 @@ msgid ""
 msgstr ""
 "«%(report)s» usa el modelo %(model)s, que esta base de datos no tiene. "
 "Instale primero su aplicación."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"“%(value)s” cannot be linked with “%(target)s” of “%(report)s”: they are of "
+"different types."
+msgstr ""
+"«%(value)s» no se puede vincular con «%(target)s» de «%(report)s»: son de "
+"tipos distintos."
 
 #. module: emerald_reports
 #. odoo-python

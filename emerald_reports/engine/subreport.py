@@ -9,9 +9,10 @@ links with a parameter or with the document of a query need one execution for ea
 """
 
 from collections import defaultdict
+from time import perf_counter
 
 from odoo.exceptions import UserError
-from odoo.fields import Domain
+from odoo.fields import Datetime, Domain
 
 from .definition import RECORD_TARGET
 from .references import is_field
@@ -22,6 +23,16 @@ CLASSES = {
     'integer': 'number', 'float': 'number', 'many2one': 'number', 'char': 'text', 'text': 'text', 'selection': 'text',
     'date': 'date', 'datetime': 'datetime', 'boolean': 'boolean',
 }
+RECORD_TYPES = {'integer', 'many2one'}  # that can be the document of a query
+
+
+def can_link(target, target_type, value_type):
+    """ Return whether a value can be compared with a field or a parameter of a subreport, or be its document. """
+    if target == RECORD_TARGET:
+        return value_type in RECORD_TYPES
+    if target.startswith('?') and value_type == 'datetime':
+        return target_type == 'date'
+    return value_type in CLASSES and CLASSES[value_type] == CLASSES.get(target_type)
 
 
 class Subreport:
@@ -69,15 +80,35 @@ class Subreport:
             paths = list(dict.fromkeys(link['value'] for link in self.links))
             source = self.run.source
             for link in self.links:
-                if source.get_type(link['value']) not in CLASSES:
+                field_type = source.get_type(link['value'])
+                if field_type not in CLASSES or (link['target'] == RECORD_TARGET and field_type not in RECORD_TYPES):
                     raise UserError(self.env._("“%s” cannot be linked with a subreport.", link['value']))
             positions = [paths.index(link['value']) for link in self.links]
             types = [source.get_type(link['value']) for link in self.links]
             self._keys = [
-                tuple(_make_key(row[position], field_type) for position, field_type in zip(positions, types, strict=True))
+                tuple(
+                    self._convert(link['target'], _make_key(row[position], field_type), field_type)
+                    for link, position, field_type in zip(self.links, positions, types, strict=True)
+                )
                 for row in source.iter_values(self.run.ids, paths)
             ]
         return self._keys[index] if index < len(self._keys) else (None,)
+
+    def _convert(self, target, value, field_type):
+        if target == RECORD_TARGET:
+            # There is no document with the id 0
+            return value or None
+        if value and target.startswith('?') and field_type == 'datetime':
+            # The parameters are days, for whoever opens the report
+            return Datetime.context_timestamp(self.env.user, value).date()
+        return value
+
+    def _open(self, **options):
+        start = perf_counter()
+        run = self._open_report(self.element['report_id'], **options)
+        self.run.add_execution(run, perf_counter() - start)
+        self._check_types(run)
+        return run
 
     def _get_options(self, key):
         """ Return what is not a field: the values of the parameters and the document. """
@@ -99,11 +130,10 @@ class Subreport:
             ))
         links = [link for link in self.links if link in self._field_links]
         values = dict(zip((link['target'] for link in self.links), key, strict=True))
-        run = self._open_report(
-            self.element['report_id'], **self._get_options(key), link_paths=[link['target'] for link in links],
+        run = self._open(
+            **self._get_options(key), link_paths=[link['target'] for link in links],
             domain=Domain.AND([Domain(link['target'], '=', values[link['target']]) for link in links]),
         )
-        self._check_types(run)
         return run.restrict(run.ids) if run.ids else None
 
     def _search(self):
@@ -112,11 +142,10 @@ class Subreport:
             self._get_key(0)
             targets = [link['target'] for link in self.links]
             values = [sorted({key[position] for key in self._keys if None not in key}) for position in range(len(targets))]
-            run = self._open_report(
-                self.element['report_id'], link_paths=targets, parameters=None, record_id=None,
+            run = self._open(
+                link_paths=targets, parameters=None, record_id=None,
                 domain=Domain.AND([Domain(target, 'in', items) for target, items in zip(targets, values, strict=True)]),
             )
-            self._check_types(run)
             types = [run.source.get_type(target) for target in targets]
             ids_by_key = defaultdict(list)
             for record_id, row in zip(run.ids, run.source.iter_values(run.ids, targets), strict=True):

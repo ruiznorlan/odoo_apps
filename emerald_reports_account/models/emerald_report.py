@@ -20,11 +20,13 @@ class EmeraldReport(models.Model):
         groups='base.group_system',
     )
 
-    @api.constrains('is_invoice_template', 'model_id')
+    @api.constrains('is_invoice_template', 'model_id', 'definition')
     def _check_invoice_template(self):
         for report in self:
             if report.is_invoice_template and report.model != 'account.move':
                 raise ValidationError(self.env._("Only the reports of journal entries can be invoice templates."))
+            if report.is_invoice_template:
+                report._check_document_subreports()
 
     @api.model_create_multi
     def create(self, vals_list):

@@ -185,6 +185,17 @@ class TestSchedule(EmeraldReportsMailCommon):
         self.report.with_user(admin).definition = self.definition(detail=(30, [self.element('v', 'field', field='value')]))
         self.assertFalse(schedule.is_outdated)
 
+    def test_changed_subreport(self):
+        """ What a subreport prints also needs to be confirmed. """
+        admin = self.env.ref('base.user_admin')
+        subreport = self.create_report(detail=(12, [self.element('n', 'field', field='name')]))
+        self.report.definition = self.definition(detail=(12, [self.element('s', 'subreport', report_id=subreport.id, links=[])]))
+        schedule = self.create_schedule(admin)
+        self.assertFalse(schedule.is_outdated)
+        subreport.with_user(self.designer).definition = self.definition(detail=(12, [self.element('n', 'field', field='email')]))
+        schedule.invalidate_recordset()
+        self.assertTrue(schedule.is_outdated)
+
     def test_unarchive(self):
         with freeze_time('2026-01-10'):
             schedule = self.create_schedule(start_date='2026-01-31 14:00:00')

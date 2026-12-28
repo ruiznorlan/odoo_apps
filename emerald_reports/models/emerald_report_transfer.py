@@ -47,6 +47,8 @@ class EmeraldReport(models.Model):
         for report in self:
             reports |= report._get_subreports() | report
         reports.check_access('write')
+        if len(reports) > MAX_REPORTS:
+            raise UserError(self.env._("A file cannot have more than %s reports. Export them in several parts.", MAX_REPORTS))
         # A report of the selection can also be a subreport of a later one
         reports = reports.sorted(lambda report: bool(report._get_subreports()))
         images = {}
@@ -61,8 +63,12 @@ class EmeraldReport(models.Model):
         for parameter in definition['parameters']:
             if parameter['type'] == 'record':
                 parameter['default'] = [] if parameter['multiple'] else None
+        subreport_ids = self._get_subreports().ids
         for section in definition['sections']:
             for element in section['elements']:
+                if element.get('report_id') and element['report_id'] not in subreport_ids:
+                    # It was deleted
+                    element.update({'report_id': None, 'links': []})
                 if attachment_id := element.get('attachment_id'):
                     attachment = self.env['ir.attachment'].browse(attachment_id).exists()
                     if attachment.res_model == self._name and attachment.res_id == self.id and attachment.raw:

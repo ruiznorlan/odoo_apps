@@ -3,12 +3,14 @@
 
 import base64
 import json
+from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, tagged
 from odoo.tools import BinaryBytes
 
 from .common import EmeraldReportsCommon
+from odoo.addons.emerald_reports.models import emerald_report_transfer
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
 
@@ -51,6 +53,19 @@ class TestTransfer(HttpCase, EmeraldReportsCommon):
         # The records are other ones in another database
         self.assertIsNone(report.definition['parameters'][0]['default'])
         self.assertTrue(report.get_page()['images'])
+
+    def test_deleted_subreport(self):
+        self.subreport.unlink()
+        [report] = self.Report._import_reports(self.export())
+        element = report.definition['sections'][2]['elements'][1]
+        self.assertEqual((element['report_id'], element['links']), (None, []))
+
+    def test_too_many_reports(self):
+        with (
+            patch.object(emerald_report_transfer, 'MAX_REPORTS', 1),
+            self.assertRaisesRegex(UserError, "more than 1 reports"),
+        ):
+            self.export()
 
     def test_wizard(self):
         def run(content):

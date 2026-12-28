@@ -37,6 +37,7 @@ from .datasource import DataSource, resolve_path
 from .definition import (
     COLOR_RE,
     GROUP_SECTIONS,
+    PAGE_SPECIALS,
     detail_width,
     field_paths,
     image_paths,
@@ -64,10 +65,9 @@ RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
 MAX_TOTAL_CELLS = 200000  # of all the cross-tabs
 MAX_SUBREPORT_BLOCKS = 200000
+MAX_SUBREPORT_SECONDS = 120  # reading their records
 INDENT = 12  # points, of the names of a hierarchical group
 SHAPES = ('line', 'box', 'image', 'chart')
-# Without meaning outside of a page
-PAGE_SPECIALS = {'page_number', 'page_count', 'page_n_of_m'}
 LINKED_SECTIONS = ('detail', 'table', *GROUP_SECTIONS, 'report_header', 'report_footer')
 UNKNOWN = '000'  # page numbers during the pagination, to measure the texts that contain them
 # That a condition can return, besides the ones as #0F5C66
@@ -156,6 +156,7 @@ class ReportRun:
         conditions = [domain] if domain is not None else []
         if rules:
             conditions.append(self.parameters.make_domain(env[model_name], rules))
+        self.max_records = max_records
         ids = self.source.search_ids(
             definition['data'], limit=max_records + 1, ids=ids, domain=Domain.AND(conditions) if conditions else None,
         )
@@ -180,10 +181,13 @@ class ReportRun:
         self.is_interactive = False  # the subreports on demand can be opened
         self._subreports = {}
         self._open_subreport = open_subreport
+        self._subreport_records = 0
+        self._subreport_seconds = 0
         self.pages = []
         self.parent = parent
         if parent:
             # Without grouping: see restrict
+            self.source.clock = parent.source.clock
             self.body_height = parent.body_height
             return
         self._start(ids)
@@ -385,9 +389,7 @@ class ReportRun:
         blocks = self._make_blocks()
         if self.definition['page']['columns'] > 1:
             self._arrange_columns(blocks)
-        paginator = Paginator(self.env, self.body_height, {
-            level for level, group in enumerate(self.groups) if group['repeat_header']
-        })
+        paginator = self._make_paginator()
         heights = list(accumulate((block.advance for block in blocks), initial=0))
         last_blocks = self._get_last_blocks(blocks)
         for index, block in enumerate(blocks):
@@ -396,6 +398,9 @@ class ReportRun:
             )
             paginator.add(block, self._get_needed_height(blocks, index, heights, last_blocks, available))
         return paginator.pages
+
+    def _make_paginator(self):
+        return Paginator(self.env, self.body_height, {level for level, group in enumerate(self.groups) if group['repeat_header']})
 
     def _get_needed_height(self, blocks, index, heights, last_blocks, available):
         """ Room needed to print a block: a group header is never left alone at the end of a page.
@@ -639,27 +644,46 @@ class ReportRun:
             raise UserError(self.env._("There is no subreport to open."))
         return element['report_id'], *self._get_subreport(element).get_options(index)
 
+    def add_execution(self, run, seconds):
+        """ Take into account an execution of a subreport: all of them are in memory at the same time. """
+        self._subreport_records += len(run.ids)
+        self._subreport_seconds += seconds
+        if self._subreport_records > self.max_records:
+            raise UserError(self.env._(
+                "The subreports of this report have more than %s records, the limit set by the administrator.",
+                self.source.format_integer(self.max_records),
+            ))
+        if self._subreport_seconds > MAX_SUBREPORT_SECONDS:
+            raise UserError(self.env._("The subreports of this report take too long. Link them by a field, or filter the records."))
+
     def _make_subreport_blocks(self, section, element, index, group):
         run = self._get_subreport(element).get_run(index) if element['report_id'] else None
         if run is None:
             return []
-        blocks, headers = [], ()
+        blocks, title, wrappers = [], (), {}
+        paginator = run._make_paginator()
         body = run.get_body()
         self._subreport_size += len(body)
         if self._subreport_size > MAX_SUBREPORT_BLOCKS:
             raise UserError(self.env._("The subreports of this report are too long. Filter the records, or link them."))
         for inner in body:
+            # What it would repeat on its own pages
+            headers = () if inner.section['type'] == 'page_header' else (*title, *(
+                wrappers[id(header)] for header in (*paginator.get_repeated_headers(inner), *inner.headers)
+            ))
+            paginator.track(inner)
             block = Block({
                 'type': 'table', 'part_of': section['type'], 'height': inner.height, 'elements': inner.section['elements'],
                 'hidden': False, 'background': None, **({'group': section['group']} if 'group' in section else {}),
-            }, inner.height, index, group, headers=headers, run=run, inner=inner, left=element['x'])
+            }, inner.height, index, group, needed=inner.needed, headers=headers, run=run, inner=inner, left=element['x'])
+            wrappers[id(inner)] = block
             blocks.append(block)
             if inner.section['type'] == 'page_header':
-                headers = (block,)
+                title = (block,)
         for block, following in reversed(list(pairwise(blocks))):
             if section_kind(block.inner.section) in ('report_header', 'page_header', 'group_header'):
                 # Not alone at the end of a page
-                block.needed = block.height + max(following.height, following.needed)
+                block.needed = max(block.needed, block.height + max(following.height, following.needed))
         return blocks
 
     def get_body(self):

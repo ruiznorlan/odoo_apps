@@ -6,7 +6,7 @@ from functools import partial
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.fields import Command
+from odoo.fields import Command, Domain
 
 from odoo.addons.emerald_reports.engine import (
     ELEMENT_CONDITIONS,
@@ -19,11 +19,13 @@ from odoo.addons.emerald_reports.engine import (
     ReportRun,
     SqlSource,
     attachment_ids,
+    can_link,
     check_columns,
     check_definition_fields,
     default_definition,
     detect_columns,
     get_credentials,
+    get_field_type,
     get_parameters,
     merge_column,
     normalize_definition,
@@ -172,9 +174,12 @@ class EmeraldReport(models.Model):
             subreports = Report.browse(ids)
             if subreports.exists() != subreports or subreports._filtered_access('read') != subreports:
                 raise ValidationError(self.env._("One of the subreports does not exist, or you cannot open it."))
+            get_type = None
+            if report.source_type != 'sql' or report.sql_column_ids:  # otherwise, they are still unknown
+                get_type = report._make_formulas(normalize_definition(self.env, report.definition)).get_type
             for element in subreport_elements(report.definition):
                 if element['report_id']:
-                    subreports.browse(element['report_id'])._check_links(element['links'])
+                    subreports.browse(element['report_id'])._check_links(element['links'], get_type)
 
     def _get_subreports(self):
         """ Return the reports that this one prints. """
@@ -193,29 +198,42 @@ class EmeraldReport(models.Model):
             'uses_document': report.source_type == 'sql' and bool(report.model_id),
             'parameters': [
                 {'name': parameter['name'], 'label': parameter['label']}
-                for parameter in report.definition.get('parameters', []) if not parameter['range']
+                for parameter in report.definition.get('parameters', []) if not parameter['range'] and not parameter['multiple']
             ],
         } for report in self.search([('id', '!=', self.id)]) if not subreport_elements(report.definition)]
 
-    def _check_links(self, links):
-        """ Check that the report can be printed inside another one, and what it is linked by. """
+    def _check_links(self, links, get_type=None):
+        """ Check that the report can be printed inside another one, and what it is linked by.
+
+        :param get_type: function that returns the type of a value of the other report, if they are known
+        """
         report = self.sudo()
         if subreport_elements(report.definition):
             raise ValidationError(self.env._("“%s” already contains subreports. It cannot be placed in another report.", report.name))
         parameters = {parameter['name']: parameter for parameter in report.definition.get('parameters', [])}
         uses_document = report.source_type == 'sql' and bool(report.model_id)
         for link in links:
-            target = link['target']
+            target, target_type = link['target'], None
             if target == RECORD_TARGET:
                 is_valid = uses_document
             elif target.startswith('?'):
-                is_valid = target[1:] in parameters and not parameters[target[1:]]['range']
+                parameter = parameters.get(target[1:])
+                is_valid = bool(parameter) and not parameter['range'] and not parameter['multiple']
+                if is_valid:
+                    target_type = 'many2one' if parameter['type'] == 'record' else get_field_type(parameters, target[1:])
             else:
                 is_valid = report.source_type == 'model'
                 if is_valid:
-                    resolve_path(self.env[report.model], target)
+                    path = resolve_path(self.env[report.model], target)
+                    is_valid = all(field.store or field.search for field in path)
+                    target_type = path[-1].type
             if not is_valid:
                 raise ValidationError(self.env._("“%(report)s” cannot be linked by “%(target)s”.", report=report.name, target=target))
+            if get_type and not can_link(target, target_type, get_type(link['value'])):
+                raise ValidationError(self.env._(
+                    "“%(value)s” cannot be linked with “%(target)s” of “%(report)s”: they are of different types.",
+                    value=link['value'], target=target, report=report.name,
+                ))
         if uses_document and RECORD_TARGET not in [link['target'] for link in links]:
             raise ValidationError(self.env._("“%s” prints a document: link its document with a field of this report.", report.name))
 
@@ -524,9 +542,10 @@ class EmeraldReport(models.Model):
         if check_report:
             self.check_access('read')
         definition = normalize_definition(self.env, self.sudo().definition if definition is None else definition)
-        return self._make_run(
-            definition, record_ids, check_report, parameters, open_subreport=partial(self._open_subreport, check_report=check_report),
+        open_subreport = self._open_subreport if check_report else partial(
+            self._open_subreport, document=self.env[self.sudo().model].browse(record_ids),
         )
+        return self._make_run(definition, record_ids, check_report, parameters, open_subreport=open_subreport)
 
     def _make_run(self, definition, record_ids, check_report, parameters, **options):
         # Only for the report itself: its data are read as the user
@@ -548,13 +567,41 @@ class EmeraldReport(models.Model):
         if not self.has_access('read'):
             raise UserError(self.env._("You cannot open one of the subreports of this report. Ask for access to it."))
 
-    def _open_subreport(self, report_id, parent, domain, link_paths, parameters, record_id, check_report):
+    def _get_document_target(self, model_name, targets):
+        """ Return what links this subreport with the document of a template, so it only prints what belongs to it.
+
+        :raise ValidationError: if none of the ``targets`` does
+        """
+        report = self.sudo()
+        for target in targets:
+            if report.source_type == 'sql':
+                if target == RECORD_TARGET and report.model == model_name:
+                    return target
+                continue
+            field = self.env[report.model]._fields.get(target)
+            if field and field.store and (
+                (target == 'id' and report.model == model_name) or (field.type == 'many2one' and field.comodel_name == model_name)
+            ):
+                return target
+        raise ValidationError(self.env._(
+            "The subreport “%s” is not linked with the document of the template. It could show data of other documents.", report.name,
+        ))
+
+    def _check_document_subreports(self):
+        """ Check that the subreports of a template only print what belongs to its document. """
+        self.ensure_one()
+        for element in subreport_elements(self.definition):
+            if element['report_id'] and not element['on_demand']:
+                self.browse(element['report_id'])._get_document_target(self.model, [link['target'] for link in element['links']])
+
+    def _open_subreport(self, report_id, parent, domain, link_paths, parameters, record_id, document=None):
         """ Return the :class:`ReportRun` of a report that is printed inside this one. See :class:`Subreport`.
 
-        :param bool check_report: whether the user needs access to it, as to this one
+        :param document: record that is being printed with a template, for whoever can read it. They do not need
+            access to the subreport, and they could be printing it as superuser: it never leaves the document
         """
         report = self.browse(report_id)
-        if check_report:
+        if document is None:
             report._check_subreport_access()
         elif not report.exists():
             raise UserError(self.env._("A subreport of this report no longer exists."))
@@ -563,8 +610,18 @@ class EmeraldReport(models.Model):
         # It could have changed since it was placed
         if subreport_elements(definition):
             raise UserError(self.env._("“%s” already contains subreports. It cannot be placed in another report.", report_sudo.name))
+        if document is not None:
+            target = report._get_document_target(document._name, [RECORD_TARGET] if record_id else link_paths)
+            if target != RECORD_TARGET:
+                domain &= Domain(target, '=', document.id)
+            elif record_id != document.id:
+                raise UserError(self.env._("The subreport “%s” is not of the document that is being printed.", report_sudo.name))
+        record_ids = None
+        if report_sudo.source_type == 'sql' and report_sudo.model_id:
+            # Never the sample, although it was not of documents when it was placed
+            record_ids = [record_id] if record_id else []
         return report._make_run(
-            definition, [record_id] if record_id else None, check_report, parameters,
+            definition, record_ids, document is None, parameters,
             parent=parent, domain=domain if link_paths else None, link_paths=link_paths,
         )
 
@@ -625,6 +682,8 @@ class EmeraldReport(models.Model):
         report_sudo = self.sudo()
         record_id = None
         if report_sudo.model_id:
+            if record_ids is not None and not record_ids:
+                raise UserError(self.env._("There is no document to print."))
             record_id = record_ids[0] if record_ids else report_sudo.sql_sample_id
             if not record_id:
                 raise UserError(self.env._("Open a document and print this report from its Print menu, or choose a sample document."))

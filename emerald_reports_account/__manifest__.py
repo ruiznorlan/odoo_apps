@@ -3,7 +3,7 @@
 
 {
     'name': "Emerald Reports - Invoicing",
-    'version': '1.0.0',
+    'version': '1.1.0',
     'category': 'Productivity',
     'summary': "Use the reports of Emerald Reports as templates of the invoices",
     'description': """

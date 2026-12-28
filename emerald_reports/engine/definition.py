@@ -42,6 +42,8 @@ SUMMARY_SECTIONS = (*GROUP_SECTIONS, 'report_header', 'report_footer')
 OPERATIONS = ('sum', 'count', 'average', 'minimum', 'maximum')
 INTERVALS = ('day', 'week', 'month', 'quarter', 'year')
 DIRECTIONS = ('asc', 'desc')
+# Without meaning outside of a page
+PAGE_SPECIALS = {'page_number', 'page_count', 'page_n_of_m'}
 SPECIAL_FIELDS = (
     'page_number', 'page_count', 'page_n_of_m', 'record_number', 'record_count',
     'print_date', 'print_time', 'report_name', 'company_name', 'user_name', 'group_name',
@@ -572,10 +574,10 @@ class _Normalizer:
                 'message': self._label(alert.get('message')),
             })
             for is_special, name in parse_references(result[-1]['message']):
-                if is_special:
-                    self._special(name, 'detail')
-                else:
+                if not is_special:
                     self._path(name, PREFIXES)
+                elif self._special(name, 'detail') in PAGE_SPECIALS:
+                    raise ValidationError(self.env._("The message of an alert cannot have the number of the page."))
         return result
 
     def _formula(self, text):
@@ -745,7 +747,7 @@ class _Normalizer:
             'links': [{
                 # A field or a parameter of the subreport, or the document of its query
                 'target': self._link_target(self._expect(link, dict).get('target')),
-                'value': self._path(link.get('value'), '@?'),
+                'value': self._path(link.get('value'), '@'),
             } for link in links],
             # Only its text is printed. It is opened with a click
             'on_demand': self._expect(element.get('on_demand', False), bool),
