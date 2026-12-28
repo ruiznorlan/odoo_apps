@@ -32,11 +32,68 @@ IMAGE_TYPES = {'binary'}
 RECORDS_PER_BATCH = 1000
 
 
-class DataSource:
+class Source:
+    """ Where the values of a report come from.
+
+    What :meth:`load` returns behaves as a list of records: a slice with one of them
+    is what :meth:`read` takes, and it is false if there is none.
+    """
+
+    def __init__(self, env):
+        self.env = env
+
+    def check_definition(self, definition):
+        """ Check that the fields of a normalized definition exist and are used properly.
+
+        :raise ValidationError: at the first one that is not right
+        """
+        raise NotImplementedError
+
+    def search_ids(self, data, limit, ids=None):
+        """ Return what identifies each record to print, in order. """
+        raise NotImplementedError
+
+    def load(self, ids, paths):
+        """ Return the given records, ready to read the given fields. """
+        raise NotImplementedError
+
+    def iter_values(self, ids, paths):
+        """ Yield the tuple of values of ``paths`` for each record. """
+        raise NotImplementedError
+
+    def get_type(self, path):
+        raise NotImplementedError
+
+    def read(self, record, path):
+        """ Return the value of a field: ``(amount, currency id)`` if it is monetary. """
+        raise NotImplementedError
+
+    def format(self, path, value, options=None):
+        """ Return a value obtained with :meth:`read` as the text to print. """
+        raise NotImplementedError
+
+    def is_numeric(self, path):
+        return self.get_type(path) in NUMERIC_TYPES
+
+    def format_summary(self, path, operation, value, options=None):
+        """ Return a value calculated by :class:`Grouping` as the text to print. """
+        if operation == 'count':
+            return format_number(self.env, value, 0, options)
+        if operation == 'average' and self.get_type(path) == 'integer':
+            return format_number(self.env, value, 2, options)
+        return self.format(path, value, options)
+
+    def format_integer(self, value):
+        return format_number(self.env, value, 0)
+
+
+class DataSource(Source):
+    """ The records of a model, with the access rights of the user. """
+
     def __init__(self, env, model_name, paths, images=()):
         if model_name not in env:
             raise UserError(env._("The data model of this report is not available."))
-        self.env = env
+        super().__init__(env)
         self.model = env[model_name]
         self.model.check_access('read')
         self._fields = {}
@@ -51,6 +108,9 @@ class DataSource:
             for path, field in self._fields.items()
             if field.type == 'monetary'
         }
+
+    def check_definition(self, definition):
+        check_definition_fields(self.model, definition)
 
     def search_ids(self, data, limit, ids=None):
         """ Return the ids of the records that match the filter, in order.
@@ -107,9 +167,6 @@ class DataSource:
     def get_type(self, path):
         return self._fields[path].type
 
-    def is_numeric(self, path):
-        return self.get_type(path) in NUMERIC_TYPES
-
     def read(self, record, path):
         """ Return the value of ``path``, or ``None`` if there is no related record.
 
@@ -132,17 +189,6 @@ class DataSource:
     def format(self, path, value, options=None):
         """ Return a value obtained with :meth:`read` as the text to print. """
         return '' if value is None else self._formatters[path](value, options)
-
-    def format_summary(self, path, operation, value, options=None):
-        """ Return a value calculated by :class:`Grouping` as the text to print. """
-        if operation == 'count':
-            return format_number(self.env, value, 0, options)
-        if operation == 'average' and self.get_type(path) == 'integer':
-            return format_number(self.env, value, 2, options)
-        return self.format(path, value, options)
-
-    def format_integer(self, value):
-        return format_number(self.env, value, 0)
 
     def _make_formatter(self, field):
         env = self.env

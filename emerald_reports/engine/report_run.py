@@ -23,7 +23,7 @@ from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tools.misc import format_time
 
-from .datasource import DataSource, check_definition_fields
+from .datasource import DataSource
 from .definition import field_paths, image_paths, page_size, summary_specs
 from .formats import NEGATIVE_COLOR, format_day
 from .grouping import Grouping
@@ -50,9 +50,10 @@ class ReportRun:
     """ One execution of a report, for the user and the companies of ``env``.
 
     :param list ids: records to print, all of them by default
+    :param Source source: where to read the values, the records of the model by default
     """
 
-    def __init__(self, env, name, model_name, definition, max_records, ids=None):
+    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None):
         self.env = env
         self.name = name
         self.definition = definition
@@ -63,10 +64,10 @@ class ReportRun:
         self.paths = field_paths(definition)
         self.image_paths = image_paths(definition)
         specs = summary_specs(definition)
-        self.source = DataSource(env, model_name, list(dict.fromkeys(
+        self.source = source or DataSource(env, model_name, list(dict.fromkeys(
             [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs)],
         )), self.image_paths)
-        check_definition_fields(self.source.model, definition)
+        self.source.check_definition(definition)
 
         ids = self.source.search_ids(definition['data'], limit=max_records + 1, ids=ids)
         if len(ids) > max_records:
