@@ -14,6 +14,7 @@ import {
     useProps,
 } from "@odoo/owl";
 import { loadBundle } from "@web/core/assets";
+import { Domain } from "@web/core/domain";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
@@ -22,16 +23,23 @@ import { useService } from "@web/core/utils/hooks";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { getFilterKey, getQuery, readChoices, saveChoices } from "../core/query";
 import { RequestQueue } from "../core/request_queue";
 import { getColors, readDarkMode, saveDarkMode } from "../core/theme";
 import { PiecePanel } from "../panel/piece_panel";
 import { Piece } from "../piece/piece";
+import { FilterBar } from "./filter_bar";
 
 // Small cells, for the pieces to stay almost where they are dropped. The limit of the columns is also in sapphire.piece
 const COLUMNS = 24;
 const ROW_HEIGHT = 20;
 const SIZES = { kpi: { w: 6, h: 7 }, bar: { w: 12, h: 15 }, line: { w: 12, h: 15 }, pie: { w: 8, h: 15 }, table: { w: 8, h: 15 } };
-const SPEC_FIELDS = ["name", "piece_type", "model", "domain", "measure", "groupby", "limit", "sort"];
+const DATA_FIELDS = ["piece_type", "model", "domain", "measure", "groupby", "limit", "sort", "date_field", "compare"];
+const SPEC_FIELDS = ["name", ...DATA_FIELDS];
+
+function pick(values, names) {
+    return Object.fromEntries(names.filter((name) => name in values).map((name) => [name, values[name]]));
+}
 
 /** The first gap where a new piece fits, from top to bottom and from left to right. */
 export function findPlace(pieces, { w, h }) {
@@ -48,18 +56,20 @@ export function findPlace(pieces, { w, h }) {
 
 export class Board extends Component {
     static template = "sapphire_boards.Board";
-    static components = { ControlPanel, Piece, PiecePanel };
+    static components = { ControlPanel, FilterBar, Piece, PiecePanel };
 
     props = useProps(standardActionServiceProps);
     gridRef = signal.ref();
-    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null });
+    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null, choices: null, candidates: [], version: 0 });
     colors = computed(() => getColors(this.state.isDark));
 
     setup() {
         this.orm = useService("orm");
         this.dialog = useService("dialog");
         this.ui = useService("ui");
+        this.action = useService("action");
         this.boardId = this.props.action.context.active_id;
+        this.state.choices = readChoices(this.boardId);
         this.queue = new RequestQueue();
         this.saveMutex = new Mutex();
         this.grid = null;
@@ -72,7 +82,19 @@ export class Board extends Component {
             () => [this.canArrange()],
             (canArrange) => this.grid?.setStatic(!canArrange)
         );
+        useOnChange(
+            () => [this.state.board?.refresh_minutes],
+            (minutes) => this.startRefreshing(minutes)
+        );
+        this.onVisibilityChange = () => this.refreshIfLate();
+        onMounted(() => document.addEventListener("visibilitychange", this.onVisibilityChange));
+        onWillUnmount(() => {
+            document.removeEventListener("visibilitychange", this.onVisibilityChange);
+            clearInterval(this.refreshTimer);
+        });
         this.loadData = (piece) => this.loadPieceData(piece);
+        this.select = (piece, data, row) => this.selectRow(piece, data, row);
+        this.openRecords = (piece, data) => this.openPieceRecords(piece, data);
         this.modify = (piece) => this.openPanel(piece);
         this.remove = (piece) => this.removePiece(piece);
         this.savePiece = (values) => this.storePiece(values);
@@ -86,9 +108,97 @@ export class Board extends Component {
 
     loadPieceData(piece) {
         // By what it shows and not by its id: the pieces that show the same share the answer
-        const { piece_type, model, domain, measure, groupby, limit, sort } = piece;
-        const spec = { piece_type, model, domain, measure, groupby, limit, sort };
-        return this.queue.add(JSON.stringify(spec), () => this.orm.silent.call("sapphire.piece", "preview_data", [spec]));
+        const request = [pick(piece, DATA_FIELDS), this.getPieceQuery(piece).query];
+        return this.queue.add(JSON.stringify(request), () => this.orm.silent.call("sapphire.piece", "preview_data", request));
+    }
+
+    // -------------------------------------------------------------------------
+    // Period and filters
+    // -------------------------------------------------------------------------
+
+    getPieceQuery(piece) {
+        return getQuery(this.state.choices, this.state.board.filters, piece.id);
+    }
+
+    getSelected(piece) {
+        return this.state.choices.clicks.find(({ pieceId }) => pieceId === piece.id);
+    }
+
+    changeChoices(choices) {
+        Object.assign(this.state.choices, choices);
+        saveChoices(this.boardId, this.state.choices);
+    }
+
+    changeValues(filter, values) {
+        this.changeChoices({ values: { ...this.state.choices.values, [getFilterKey(filter)]: values } });
+    }
+
+    /** A click on a group filters the other pieces. Another click on the same group removes the filter. */
+    selectRow(piece, data, row) {
+        const isSame = this.getSelected(piece)?.key === row.key;
+        const clicks = this.state.choices.clicks.filter(({ pieceId }) => pieceId !== piece.id);
+        if (!isSame) {
+            const { model, groupby } = piece;
+            clicks.push({ pieceId: piece.id, model, groupby, key: row.key, label: row.label, groupLabel: data.group_label });
+        }
+        this.changeChoices({ clicks });
+    }
+
+    removeClick(pieceId) {
+        this.changeChoices({ clicks: pieceId ? this.state.choices.clicks.filter((click) => click.pieceId !== pieceId) : [] });
+    }
+
+    async loadCandidates() {
+        this.state.candidates = await this.orm.call("sapphire.board", "get_filter_candidates", [this.boardId]);
+    }
+
+    async changeFilters(filters) {
+        await this.orm.write("sapphire.board", [this.boardId], { filters });
+        const { filters: described } = await this.orm.call("sapphire.board", "get_board", [this.boardId]);
+        this.state.board.filters = described;
+        await this.loadCandidates();
+    }
+
+    openPieceRecords(piece, data) {
+        const selected = this.getSelected(piece);
+        const row = selected && data.rows?.find(({ key }) => key === selected.key);
+        return this.action.doAction({
+            type: "ir.actions.act_window",
+            name: piece.name,
+            res_model: piece.model,
+            views: [
+                [false, "list"],
+                [false, "form"],
+            ],
+            domain: Domain.and([data.domain, row ? row.domain : []]).toList({}),
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Automatic update
+    // -------------------------------------------------------------------------
+
+    startRefreshing(minutes) {
+        clearInterval(this.refreshTimer);
+        this.lastRefresh = Date.now();
+        if (minutes) {
+            this.refreshTimer = setInterval(() => this.refreshIfLate(), 5000);
+        }
+    }
+
+    /** Nobody looks at a hidden tab: it is updated when it is shown again. */
+    refreshIfLate() {
+        const minutes = this.state.board?.refresh_minutes;
+        if (!minutes || document.visibilityState !== "visible" || Date.now() - this.lastRefresh < minutes * 60000) {
+            return;
+        }
+        this.lastRefresh = Date.now();
+        this.state.version++;
+    }
+
+    async changeRefresh(minutes) {
+        await this.orm.write("sapphire.board", [this.boardId], { refresh_minutes: minutes });
+        this.state.board.refresh_minutes = minutes;
     }
 
     // -------------------------------------------------------------------------
@@ -168,11 +278,14 @@ export class Board extends Component {
     }
 
     async storePiece(values) {
-        const spec = Object.fromEntries(SPEC_FIELDS.filter((name) => name in values).map((name) => [name, values[name]]));
+        const spec = pick(values, SPEC_FIELDS);
         if (values.id) {
             await this.orm.write("sapphire.piece", [values.id], spec);
             const { pieces } = this.state.board;
             const index = pieces.findIndex(({ id }) => id === values.id);
+            if (["model", "groupby"].some((name) => pieces[index][name] !== spec[name])) {
+                this.removeClick(values.id);
+            }
             pieces[index] = { ...pieces[index], ...spec };
         } else {
             const place = findPlace(this.state.board.pieces, SIZES[spec.piece_type]);
@@ -180,6 +293,9 @@ export class Board extends Component {
             this.state.board.pieces.push({ id, ...spec, ...place });
         }
         this.openPanel(null);
+        if (this.state.isEditing) {
+            this.loadCandidates();
+        }
     }
 
     removePiece(piece) {
@@ -193,6 +309,7 @@ export class Board extends Component {
                 // Owl removes the element
                 this.grid.removeWidget(item, false);
                 this.state.board.pieces = this.state.board.pieces.filter(({ id }) => id !== piece.id);
+                this.removeClick(piece.id);
                 if (this.state.draft?.id === piece.id) {
                     this.openPanel(null);
                 }
@@ -207,6 +324,9 @@ export class Board extends Component {
 
     toggleEditing() {
         this.state.isEditing = !this.state.isEditing;
+        if (this.state.isEditing) {
+            this.loadCandidates();
+        }
     }
 
     toggleDark() {

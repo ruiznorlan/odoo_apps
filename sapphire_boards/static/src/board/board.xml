@@ -19,6 +19,9 @@
                     <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_add" t-on-click="() => this.openPanel({})">Add piece</button>
                 </t>
             </div>
+            <FilterBar t-if="board.pieces.length" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes"
+                       onPeriod="(period) => this.changeChoices({ period })" onValues="(filter, values) => this.changeValues(filter, values)" onRemoveClick="(pieceId) => this.removeClick(pieceId)"
+                       onChangeFilters="(filters) => this.changeFilters(filters)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)"/>
             <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size.</div>
             <div class="o_sapphire_work">
                 <div class="o_sapphire_scroll">
@@ -32,12 +35,14 @@
                         <div t-foreach="board.pieces" t-as="piece" t-key="piece.id" class="grid-stack-item" t-att-data-id="piece.id"
                              t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" gs-min-w="4" gs-min-h="5">
                             <div class="grid-stack-item-content">
-                                <Piece piece="piece" colors="this.colors()" isEditing="this.state.isEditing" loadData="this.loadData" onModify="this.modify" onRemove="this.remove"/>
+                                <t t-set="request" t-value="this.getPieceQuery(piece)"/>
+                                <Piece piece="piece" query="request.key" filterLabels="request.labels" version="this.state.version" selected="this.getSelected(piece)"
+                                       colors="this.colors()" isEditing="this.state.isEditing" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onModify="this.modify" onRemove="this.remove"/>
                             </div>
                         </div>
                     </div>
                 </div>
-                <PiecePanel t-if="this.state.draft" t-key="this.state.draft.id || 'new'" piece="this.state.draft" sources="board.sources" colors="this.colors()" onSave="this.savePiece" onClose="this.closePanel"/>
+                <PiecePanel t-if="this.state.draft" t-key="this.state.draft.id || 'new'" piece="this.state.draft" query="this.getPieceQuery(this.state.draft).query" sources="board.sources" colors="this.colors()" onSave="this.savePiece" onClose="this.closePanel"/>
             </div>
         </div>
     </t>

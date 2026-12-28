@@ -2,10 +2,11 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
 # Also to archive it: that takes the board away from everyone
 SHARING_FIELDS = {'active', 'owner_id', 'company_id', 'reader_ids', 'reader_group_ids', 'editor_ids', 'editor_group_ids'}
+FILTER_TYPES = ('many2one', 'selection', 'boolean')
 MANAGER_GROUP = 'sapphire_boards.sapphire_boards_group_manager'
 
 
@@ -40,6 +41,25 @@ class SapphireBoard(models.Model):
     )
     piece_ids = fields.One2many('sapphire.piece', 'board_id', string="Pieces", copy=True)
 
+    filters = fields.Json(help="What can be filtered in the whole board: a list with the model and the field of each one.")
+    refresh_minutes = fields.Integer(string="Update every (minutes)", help="0 to update only when the board is opened.")
+
+    _refresh_minutes = models.Constraint(
+        'CHECK (refresh_minutes BETWEEN 0 AND 1440)', "A board is updated at least once a day, or never.",
+    )
+
+    @api.constrains('filters')
+    def _check_filters(self):
+        for board in self:
+            filters = board.filters or []
+            if not isinstance(filters, list) or not all(isinstance(item, dict) and item.keys() == {'model', 'field'} for item in filters):
+                raise ValidationError(self.env._("The filters of the board are not valid."))
+            for item in filters:
+                Model = self.env.get(item['model']) if isinstance(item['model'], str) else None
+                field = Model._fields.get(item['field']) if Model is not None and isinstance(item['field'], str) else None
+                if not field or not field.store or field.type not in FILTER_TYPES:
+                    raise ValidationError(self.env._("The board cannot be filtered by “%s”.", item['field']))
+
     def write(self, vals):
         if not self.env.su and SHARING_FIELDS & vals.keys() and not all(board._can_share() for board in self):
             raise AccessError(self.env._("Only the owner of a board decides who can open it."))
@@ -68,7 +88,61 @@ class SapphireBoard(models.Model):
             'can_share': self._can_share(),
             'sources': self.env['sapphire.piece'].get_sources(),
             'pieces': [piece._get_client_values() for piece in self.piece_ids],
+            'filters': self._describe_filters(self.filters or []),
+            'refresh_minutes': self.refresh_minutes,
         }
+
+    @api.readonly
+    def get_filter_candidates(self):
+        """ Return what the pieces of a board can be filtered by, that is not a filter yet. """
+        self.ensure_one()
+        self.check_access('read')
+        filters = [
+            {'model': name, 'field': group['id']}
+            for name in dict.fromkeys(self.piece_ids.mapped('model'))
+            for group in (self.env['sapphire.piece'].describe_model(name) or {'groups': []})['groups']
+            if group['type'] in FILTER_TYPES and group['id'] not in models.MAGIC_COLUMNS
+        ]
+        # The customer of the orders is also the one of the invoices
+
+        def get_key(item):
+            return (item['relation'], item['field']) if item['relation'] else (item['model'], item['field'])
+
+        known = {get_key(item) for item in self._describe_filters(self.filters or [])}
+        # What the board already shows is what it will most likely be filtered by
+        shown = {(piece.model, piece.groupby) for piece in self.piece_ids}
+        filters.sort(key=lambda item: (item['model'], item['field']) not in shown)
+        candidates = {}
+        for item in self._describe_filters(filters):
+            if get_key(item) not in known:
+                candidates.setdefault(get_key(item), item)
+        labels = [item['label'] for item in candidates.values()]
+        for item in candidates.values():
+            if labels.count(item['label']) > 1:
+                item['label'] = f"{item['label']} ({self.env['ir.model'].sudo()._get(item['model']).name})"
+        return list(candidates.values())
+
+    def _describe_filters(self, filters):
+        """ Return what the client needs to offer some filters, without those that the user cannot read. """
+        result = []
+        for item in filters:
+            Model = self.env.get(item['model'])
+            field = Model is not None and Model._fields.get(item['field'])
+            if not field or not Model.has_access('read') or not Model._has_field_access(field, 'read'):
+                continue
+            options = False
+            if field.type == 'selection':
+                options = [list(option) for option in field._description_selection(self.env)]
+            elif field.type == 'boolean':
+                options = [[True, self.env._("Yes")], [False, self.env._("No")]]
+            result.append({
+                'model': item['model'],
+                'field': item['field'],
+                'label': field._description_string(self.env),
+                'relation': field.type == 'many2one' and field.comodel_name,
+                'options': options,
+            })
+        return result
 
     def save_layout(self, layout):
         """ Store the place of the pieces.

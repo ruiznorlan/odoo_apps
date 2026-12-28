@@ -37,6 +37,7 @@ export class PiecePanel extends Component {
         piece: t.object(),
         sources: t.array(),
         colors: t.object(),
+        query: t.object(),
         onSave: t.function(),
         onClose: t.function(),
     });
@@ -48,7 +49,7 @@ export class PiecePanel extends Component {
         this.keepLastModel = new KeepLast();
         this.pieceTypes = PIECE_TYPES;
         this.state = proxy({
-            spec: { domain: "[]", measure: "__count", groupby: false, limit: 0, sort: "value", piece_type: "kpi", ...this.props.piece },
+            spec: { domain: "[]", measure: "__count", groupby: false, limit: 0, sort: "value", piece_type: "kpi", date_field: false, compare: "previous", ...this.props.piece },
             // The title follows the choices until someone writes one
             hasOwnTitle: Boolean(this.props.piece.name),
             // False if the user cannot read the data
@@ -67,8 +68,8 @@ export class PiecePanel extends Component {
         });
         useOnChange(
             () => {
-                const { model, domain, measure, groupby, limit, sort, piece_type } = this.state.spec;
-                return [model, domain, measure, groupby, limit, sort, piece_type];
+                const { model, domain, measure, groupby, limit, sort, piece_type, date_field, compare } = this.state.spec;
+                return [model, domain, measure, groupby, limit, sort, piece_type, date_field, compare, JSON.stringify(this.props.query)];
             },
             (model) => model && this.preview()
         );
@@ -84,7 +85,7 @@ export class PiecePanel extends Component {
     async selectModel(model) {
         this.state.isChoosingModel = false;
         if (model !== this.state.spec.model) {
-            Object.assign(this.state.spec, { domain: "[]", measure: "__count", groupby: false, piece_type: "kpi", sort: "value" });
+            Object.assign(this.state.spec, { domain: "[]", measure: "__count", groupby: false, piece_type: "kpi", sort: "value", date_field: false, compare: "previous" });
             await this.describe(model);
         }
     }
@@ -104,6 +105,7 @@ export class PiecePanel extends Component {
 
     selectType(type) {
         this.state.spec.piece_type = type;
+        this.state.spec.compare = type === "kpi" ? "previous" : false;
         this.state.spec.sort = this.selectedGroup()?.type === "date" ? "group" : "value";
     }
 
@@ -159,6 +161,17 @@ export class PiecePanel extends Component {
         this.updateTitle();
     }
 
+    selectLimit(ev) {
+        this.state.spec.limit = Number(ev.target.value);
+    }
+
+    mainDateLabel() {
+        const { dates, main_date } = this.state.description;
+        const { groupby } = this.state.spec;
+        const main = groupby && groupby.includes(":") ? groupby.split(":")[0] : main_date;
+        return dates.find(({ id }) => id === main)?.label || main;
+    }
+
     editFilter() {
         this.dialog.add(DomainSelectorDialog, {
             resModel: this.state.spec.model,
@@ -173,7 +186,7 @@ export class PiecePanel extends Component {
         const { id, name, ...spec } = this.state.spec;
         this.state.data = undefined;
         try {
-            this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec]));
+            this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec, this.props.query]));
         } catch (error) {
             this.state.data = { status: "error" };
             throw error;

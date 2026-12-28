@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sapphire_boards.FilterBar">
+        <t t-set="period" t-value="this.props.choices.period"/>
+        <div class="o_sapphire_filters">
+            <label class="o_sapphire_filter">
+                <span>Period</span>
+                <select class="o_sapphire_input o_sapphire_period" t-on-change="(ev) => this.selectPeriod(ev.target.value)">
+                    <option t-foreach="Object.keys(this.periods)" t-as="id" t-key="id" t-att-value="id" t-att-selected="id === period.id" t-out="this.periods[id]"/>
+                </select>
+            </label>
+            <t t-if="period.id === 'custom'">
+                <label class="o_sapphire_filter">
+                    <span>From</span>
+                    <input type="date" class="o_sapphire_input" name="start" t-att-value="period.start || ''" t-att-max="period.stop" t-on-change="(ev) => this.selectDay('start', ev.target.value)"/>
+                </label>
+                <label class="o_sapphire_filter">
+                    <span>To</span>
+                    <input type="date" class="o_sapphire_input" name="stop" t-att-value="period.stop || ''" t-att-min="period.start" t-on-change="(ev) => this.selectDay('stop', ev.target.value)"/>
+                </label>
+            </t>
+            <div t-foreach="this.props.filters" t-as="filter" t-key="filter.model + '.' + filter.field" class="o_sapphire_filter" t-att-data-field="filter.field">
+                <span t-out="filter.label"/>
+                <select t-if="filter.options" class="o_sapphire_input" t-att-aria-label="filter.label" t-on-change="(ev) => this.selectOption(filter, ev.target.value)">
+                    <option value="">All</option>
+                    <option t-foreach="filter.options" t-as="option" t-key="option_index" t-att-value="option_index" t-att-selected="this.getValues(filter).includes(option[0])" t-out="option[1]"/>
+                </select>
+                <div t-else="" class="o_sapphire_input o_sapphire_records_input">
+                    <MultiRecordSelector resModel="filter.relation" resIds="this.getValues(filter)" fieldString="filter.label" placeholder.translate="All" update="(ids) => this.props.onValues(filter, ids)"/>
+                </div>
+                <button t-if="this.props.isEditing" type="button" class="o_sapphire_icon o_sapphire_remove_filter" title="Remove the filter" aria-label="Remove the filter" t-on-click="() => this.removeFilter(filter)">
+                    <i class="oi" data-icon="close" role="img" aria-hidden="true"/>
+                </button>
+            </div>
+            <t t-if="this.props.isEditing">
+                <select t-if="this.props.candidates.length" class="o_sapphire_input o_sapphire_add_filter" aria-label="Add filter" t-on-change="(ev) => this.addFilter(ev)">
+                    <option value="">Add filter...</option>
+                    <option t-foreach="this.props.candidates" t-as="candidate" t-key="candidate_index" t-att-value="candidate_index" t-out="candidate.label"/>
+                </select>
+                <label class="o_sapphire_filter">
+                    <span>Update</span>
+                    <select class="o_sapphire_input o_sapphire_refresh" t-on-change="(ev) => this.selectRefresh(ev)">
+                        <option t-foreach="this.refreshOptions()" t-as="option" t-key="option.value" t-att-value="option.value" t-att-selected="option.value === this.props.refreshMinutes" t-out="option.label"/>
+                    </select>
+                </label>
+            </t>
+            <div t-if="this.props.choices.clicks.length" class="o_sapphire_clicks" role="status">
+                <span>Filtered by</span>
+                <button t-foreach="this.props.choices.clicks" t-as="click" t-key="click.pieceId" type="button" class="o_sapphire_chip" title="Remove" t-on-click="() => this.props.onRemoveClick(click.pieceId)">
+                    <t t-out="click.groupLabel"/>: <t t-out="click.label"/>
+                    <i class="oi" data-icon="close_small" role="img" aria-hidden="true"/>
+                </button>
+                <button t-if="this.props.choices.clicks.length > 1" type="button" class="o_sapphire_link o_sapphire_remove_clicks" t-on-click="() => this.props.onRemoveClick()">Remove all</button>
+            </div>
+            <span t-elif="this.props.canClick and !this.props.isEditing" class="o_sapphire_note">Click on a chart to filter the whole board.</span>
+        </div>
+    </t>
+</templates>

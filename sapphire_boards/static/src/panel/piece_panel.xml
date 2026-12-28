@@ -63,7 +63,7 @@
                     <label>Title <input type="text" class="o_sapphire_input" name="title" t-att-value="spec.name" t-on-input="(ev) => this.onTitleInput(ev)" t-on-change="() => this.onTitleChange()"/></label>
                     <label t-if="spec.groupby">
                         <t t-if="this.selectedGroup()?.type === 'date' and spec.sort === 'group'">Only the last</t><t t-else="">Only the first</t>
-                        <select class="o_sapphire_input" name="limit" t-on-change="(ev) => { spec.limit = Number(ev.target.value); }">
+                        <select class="o_sapphire_input" name="limit" t-on-change="(ev) => this.selectLimit(ev)">
                             <option t-foreach="[0, 3, 5, 10, 20]" t-as="limit" t-key="limit" t-att-value="limit" t-att-selected="limit === spec.limit"><t t-if="limit" t-out="limit"/><t t-else="">All</t></option>
                         </select>
                     </label>
@@ -74,7 +74,21 @@
                             <option value="group" t-att-selected="spec.sort === 'group'">By name or date</option>
                         </select>
                     </label>
-                    <button type="button" class="o_sapphire_button o_sapphire_filter" t-on-click="() => this.editFilter()">
+                    <label t-if="description.dates.length">Date of the period
+                        <select class="o_sapphire_input" name="date_field" t-on-change="(ev) => { spec.date_field = ev.target.value || false; }">
+                            <option value="" t-att-selected="!spec.date_field"><t t-out="this.mainDateLabel()"/> (suggested)</option>
+                            <option t-foreach="description.dates" t-as="date" t-key="date.id" t-att-value="date.id" t-att-selected="date.id === spec.date_field" t-out="date.label"/>
+                            <option value="none" t-att-selected="spec.date_field === 'none'">None: always all of them</option>
+                        </select>
+                    </label>
+                    <label t-if="spec.piece_type === 'kpi' or (spec.piece_type === 'line' and this.selectedGroup()?.type === 'date')">Compare with
+                        <select class="o_sapphire_input" name="compare" t-on-change="(ev) => { spec.compare = ev.target.value || false; }">
+                            <option value="" t-att-selected="!spec.compare">Nothing</option>
+                            <option value="previous" t-att-selected="spec.compare === 'previous'">Previous period</option>
+                            <option value="year" t-att-selected="spec.compare === 'year'">Previous year</option>
+                        </select>
+                    </label>
+                    <button type="button" class="o_sapphire_button o_sapphire_edit_domain" t-on-click="() => this.editFilter()">
                         <t t-if="spec.domain === '[]'">Filter the data</t><t t-else="">Change the filter</t>
                     </button>
                 </details>

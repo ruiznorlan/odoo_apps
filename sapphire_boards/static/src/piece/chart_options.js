@@ -32,7 +32,12 @@ export function getSlices({ rows, total, truncated }) {
     return { slices, others: isWhole ? 0 : total - addUp(slices) };
 }
 
-function getBarOptions(data, colors, categoryAxis, valueAxis) {
+/** The groups that are not the chosen one, if there is one, step back. */
+function getOpacity(row, selected) {
+    return !selected || selected.key === row.key ? 1 : 0.3;
+}
+
+function getBarOptions(data, colors, categoryAxis, valueAxis, selected) {
     return {
         grid: { left: 8, right: 64, top: 4, bottom: 4, containLabel: true },
         yAxis: {
@@ -52,8 +57,10 @@ function getBarOptions(data, colors, categoryAxis, valueAxis) {
                 type: "bar",
                 barMaxWidth: 18,
                 color: colors.series[0],
-                itemStyle: { borderRadius: 4 },
-                data: data.rows.map((row) => row.value),
+                data: data.rows.map((row) => ({
+                    value: row.value,
+                    itemStyle: { borderRadius: 4, opacity: getOpacity(row, selected) },
+                })),
                 label: {
                     show: true,
                     position: "right",
@@ -65,33 +72,45 @@ function getBarOptions(data, colors, categoryAxis, valueAxis) {
     };
 }
 
-function getLineOptions(data, colors, categoryAxis, valueAxis) {
+function getLineOptions(data, colors, categoryAxis, valueAxis, selected) {
+    const previous = data.previous && {
+        type: "line",
+        name: data.previous_label,
+        color: colors.other,
+        lineStyle: { width: 2 },
+        symbol: "none",
+        data: data.previous,
+    };
     return {
-        grid: { left: 8, right: 16, top: 12, bottom: 4, containLabel: true },
+        grid: { left: 8, right: 16, top: previous ? 34 : 12, bottom: 4, containLabel: true },
+        legend: { show: Boolean(previous), top: 0, itemWidth: 16, selectedMode: false, textStyle: { color: colors.muted } },
         xAxis: categoryAxis,
         yAxis: valueAxis,
         series: [
             {
                 type: "line",
+                name: previous ? _t("This period") : undefined,
                 color: colors.series[0],
                 lineStyle: { width: 2.5 },
                 areaStyle: { opacity: 0.1 },
                 symbolSize: 7,
-                showSymbol: data.rows.length <= 40,
-                data: data.rows.map((row) => row.value),
+                showSymbol: data.rows.length <= 40 || Boolean(selected),
+                data: data.rows.map((row) => ({ value: row.value, itemStyle: { opacity: getOpacity(row, selected) } })),
             },
+            ...(previous ? [previous] : []),
         ],
     };
 }
 
-function getPieOptions(data, colors) {
+function getPieOptions(data, colors, categoryAxis, valueAxis, selected) {
     const { slices, others } = getSlices(data);
     const labels = slices.map((row) => row.label);
     // By position, as two groups can have the same name
     const items = slices.map((row, index) => ({
         name: String(index),
         value: row.value,
-        itemStyle: { color: colors.series[index] },
+        row: data.rows.indexOf(row),
+        itemStyle: { color: colors.series[index], opacity: getOpacity(row, selected) },
     }));
     if (others > TOLERANCE) {
         items.push({ name: String(items.length), value: others, itemStyle: { color: colors.other } });
@@ -130,7 +149,7 @@ function getPieOptions(data, colors) {
 }
 
 /** Return the options of ECharts for the data of a piece. */
-export function getChartOptions(type, data, colors, fontFamily) {
+export function getChartOptions(type, data, colors, fontFamily, selected) {
     const axisLine = { lineStyle: { color: colors.line } };
     const categoryAxis = {
         type: "category",
@@ -158,6 +177,6 @@ export function getChartOptions(type, data, colors, fontFamily) {
             textStyle: { color: colors.text },
             valueFormatter: (value) => formatValue(value, data),
         },
-        ...getOptions(data, colors, categoryAxis, valueAxis),
+        ...getOptions(data, colors, categoryAxis, valueAxis, selected),
     };
 }

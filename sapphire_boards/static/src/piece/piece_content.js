@@ -16,6 +16,8 @@ export class PieceContent extends Component {
         title: t.string(),
         data: t.object().optional(),
         colors: t.object(),
+        selected: t.object().optional(),
+        onSelect: t.function().optional(),
     });
 
     formatValue(value, options) {
@@ -26,6 +28,12 @@ export class PieceContent extends Component {
     isWaiting() {
         const { type, data } = this.props;
         return !data || (data.status === "ok" && (type === "kpi" ? data.total === undefined : !data.rows));
+    }
+
+    /** How much a figure changed, in percentage. */
+    getChange() {
+        const { total, previous } = this.props.data;
+        return previous ? Math.round(((total - previous) / Math.abs(previous)) * 100) : null;
     }
 
     isEmpty() {

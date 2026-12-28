@@ -2,12 +2,15 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import ast
+from datetime import date, datetime
 
 from psycopg2 import DataError
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
+
+from .sapphire_piece_filter import DATE_TYPES, NO_DATE, STEPS
 
 COLUMNS = 24
 DEFAULT_LIMIT = 100
@@ -20,11 +23,17 @@ MEASURE_TYPES = ('integer', 'float', 'monetary')
 GROUP_TYPES = ('many2one', 'selection', 'boolean', 'char', 'date', 'datetime')
 TECHNICAL_PREFIXES = ('message_', 'activity_', 'access_', 'my_activity')
 # What the client sends to preview a piece that is not saved
-SPEC_FIELDS = ('piece_type', 'model', 'domain', 'measure', 'groupby', 'limit', 'sort')
+SPEC_FIELDS = ('piece_type', 'model', 'domain', 'measure', 'groupby', 'limit', 'sort', 'date_field', 'compare')
+# The answers of a piece without choices
+EMPTY_SPEC = {
+    'piece_type': 'kpi', 'domain': '[]', 'measure': '__count', 'groupby': False, 'limit': 0, 'sort': 'value',
+    'date_field': False, 'compare': False,
+}
 
 
 class SapphirePiece(models.Model):
     _name = 'sapphire.piece'
+    _inherit = ['sapphire.piece.filter']
     _description = "Sapphire Piece"
     _order = 'board_id, y, x, id'
 
@@ -45,6 +54,11 @@ class SapphirePiece(models.Model):
         [('value', "Highest first"), ('value_asc', "Lowest first"), ('group', "By name or date")],
         required=True, default='value',
     )
+    date_field = fields.Char(
+        string="Date of the period",
+        help="The date that the period of the board filters. Empty for the main one of the data, and “none” for no date.",
+    )
+    compare = fields.Selection([('previous', "Previous period"), ('year', "Previous year")], string="Compare with")
     x = fields.Integer()
     y = fields.Integer()
     w = fields.Integer(default=8)
@@ -55,7 +69,7 @@ class SapphirePiece(models.Model):
         "The piece is outside of the board.",
     )
 
-    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit')
+    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit', 'date_field')
     def _check_spec(self):
         for piece in self:
             piece._check_model_spec(piece._get_spec())
@@ -78,19 +92,22 @@ class SapphirePiece(models.Model):
         return {'id': self.id, 'name': self.name, **self._get_spec(), **{name: self[name] for name in 'xywh'}}
 
     @api.readonly
-    def get_data(self):
-        """ Return the data of a piece with the access rights of who looks at it. """
+    def get_data(self, query=None):
+        """ Return the data of a piece with the access rights of who looks at it.
+
+        :param dict query: the period and the filters of the board, see ``sapphire_piece_filter.py``
+        """
         self.ensure_one()
         self.check_access('read')
-        return self._read_data(self._get_spec())
+        return self._read_data(self._get_spec(), query)
 
     @api.model
     @api.readonly
-    def preview_data(self, spec):
-        """ Return the data of a piece that is not saved yet. """
+    def preview_data(self, spec, query=None):
+        """ Return the data of what a piece shows, that may not be saved yet. """
         self.browse().check_access('read')
-        spec = {'domain': '[]', 'measure': '__count', 'groupby': False, 'limit': 0, 'sort': 'value', 'piece_type': 'kpi', **spec}
-        return self._read_data({name: spec[name] for name in SPEC_FIELDS})
+        spec = EMPTY_SPEC | spec
+        return self._read_data({name: spec[name] for name in SPEC_FIELDS}, query)
 
     @api.model
     @api.readonly
@@ -115,7 +132,7 @@ class SapphirePiece(models.Model):
         Return ``False`` if the user cannot read them, or if their application was removed.
         """
         try:
-            Model = self._check_model_spec({'model': model, 'measure': '__count', 'groupby': False, 'domain': '[]'})
+            Model = self._check_model_spec({**EMPTY_SPEC, 'model': model})
         except ValidationError:
             return False
         if not Model.has_access('read'):
@@ -140,19 +157,21 @@ class SapphirePiece(models.Model):
         groups.sort(key=sort_key)
         measures[1:] = sorted(measures[1:], key=lambda measure: (measure['type'] != 'monetary', measure['label']))
         label = self.env['ir.model'].sudo()._get(model).name
-        return {'label': label, 'measures': measures, 'groups': groups}
+        dates = [{'id': group['id'].partition(':')[0], 'label': group['label']} for group in groups if group['type'] == 'date']
+        return {'label': label, 'measures': measures, 'groups': groups, 'dates': dates, 'main_date': self._get_main_date(Model)}
 
     # -------------------------------------------------------------------------
     # Data
     # -------------------------------------------------------------------------
 
-    def _read_data(self, spec):
+    def _read_data(self, spec, query=None):
         try:
             Model = self._check_model_spec(spec)
             if not Model.has_access('read'):
                 return {'status': 'no_access'}
             with self.env.cr.savepoint(flush=False):
-                return self._read_groups(Model, spec)
+                # The days of the groups and those of the filters have to be the same
+                return self._read_groups(Model.with_context(tz=str(self.env.tz)), spec, query or {})
         except AccessError:
             return {'status': 'no_access'}
         except DataError:
@@ -162,23 +181,61 @@ class SapphirePiece(models.Model):
             # A field that was removed, or a filter that is no longer valid: the rest of the board goes on
             return {'status': 'invalid', 'message': str(error)}
 
-    def _read_groups(self, Model, spec):
-        domain = self._eval_domain(Model, spec['domain'])
+    def _read_groups(self, Model, spec, query):
+        start, stop, step = self._resolve_period(query.get('period'))
+        filters_domain, ignored = self._get_filters_domain(Model, spec, query.get('filters'))
+        every_date = self._eval_domain(Model, spec['domain']) & filters_domain
+        date_path = self._get_date_path(Model, spec)
+        previous = None
+        domain = every_date
+        if date_path:
+            domain &= self._get_range_domain(Model, date_path, start, stop)
+            previous = self._get_previous_range(spec, start, stop, step)
         aggregate, value_type = self._get_aggregate(Model, spec['measure'])
-        result = {'status': 'ok', 'type': value_type}
+        result = {
+            'status': 'ok', 'type': value_type,
+            # To open the records
+            'domain': list(domain),
+            'ignored': ignored,
+            'ignores_period': not date_path and spec['date_field'] != NO_DATE and bool(start or stop),
+        }
         if value_type == 'monetary':
             result['currency_id'] = self.env.company.currency_id.id
         if not spec['groupby']:
             [total] = Model.formatted_read_group(domain, [], [aggregate])
-            return dict(result, total=total[aggregate] or 0, rows=[])
+            result['total'] = total[aggregate] or 0
+            if previous:
+                previous_domain = every_date & self._get_range_domain(Model, date_path, *previous)
+                [total] = Model.formatted_read_group(previous_domain, [], [aggregate])
+                result['previous'] = total[aggregate] or 0
+                result['previous_label'] = self._format_range(*previous)
+            return result
 
         groupby = spec['groupby']
         limit = min(spec['limit'] or DEFAULT_LIMIT, MAX_LIMIT)
         if ':' in groupby:
             # Some write it for "never", and Odoo cannot calculate the end of that year
-            domain &= ~Domain(groupby.partition(':')[0], '>=', '9999-01-01')
+            never = ~Domain(groupby.partition(':')[0], '>=', '9999-01-01')
+            domain &= never
+            every_date &= never
+            result['domain'] = list(domain)
+        result['group_label'] = self._get_field(Model, groupby.partition(':')[0])._description_string(self.env)
         if spec['sort'] == 'group' and ':' in groupby:
-            groups, truncated = self._read_periods(Model, domain, groupby, aggregate, limit)
+            is_period = groupby.partition(':')[0] == date_path
+            tomorrow = fields.Date.context_today(self) + STEPS['day']
+            end = min(stop, max(tomorrow, start)) if start and stop else None
+            groups, truncated = self._read_periods(
+                Model, domain, groupby, aggregate, limit, (start, end) if is_period and end else None,
+            )
+            if previous and is_period and spec['piece_type'] == 'line' and groups and not truncated:
+                # The whole period, side by side with this one
+                step = STEPS['year'] if spec['compare'] == 'year' else step
+                previous = (start - step, stop - step)
+                previous_domain = every_date & self._get_range_domain(Model, date_path, *previous)
+                before, _truncated = self._read_periods(Model, previous_domain, groupby, aggregate, limit, previous)
+                if before:
+                    result['previous'] = [group[aggregate] or 0 for group in before[:len(groups)]]
+                    result['previous_label'] = self._format_range(*previous)
         else:
             order = {
                 'value': f'{aggregate} DESC, {groupby}',
@@ -201,9 +258,10 @@ class SapphirePiece(models.Model):
                 result['total'] = sum(row['value'] for row in result['rows'])
         return result
 
-    def _read_periods(self, Model, domain, groupby, aggregate, limit):
+    def _read_periods(self, Model, domain, groupby, aggregate, limit, bounds=None):
         """ Return the last periods with data, and the empty ones among them: a line would hide them.
 
+        :param bounds: the first day that has to be shown and the one after the last, also if they are empty
         :return: the groups by date, those without a date at the end, and ``'last'`` if there are more periods
         """
         # Two more: the records without a date, and the period that tells that there are more
@@ -214,26 +272,31 @@ class SapphirePiece(models.Model):
         periods = periods[-limit:]
         path, _separator, granularity = groupby.partition(':')
         months = FILLED_GRANULARITIES.get(granularity)
-        # Odoo does not fill the dates of a linked record
-        if months and periods and '.' not in path:
-            first, last = (self._get_month_number(group[groupby][0]) for group in (periods[0], periods[-1]))
-            span = (last - first) // months + 1
+        if months and periods:
+            by_number = {self._get_month_number(group[groupby][0]) // months: group for group in periods}
+            first, last = min(by_number), max(by_number)
+            if bounds and not truncated:
+                first = min(first, self._get_month_number(bounds[0].replace(day=1)) // months)
+                last = max(last, self._get_month_number((bounds[1] - STEPS['day']).replace(day=1)) // months)
             # One wrong date, centuries away, would bury the data among thousands of empty periods
-            if len(periods) < span <= MAX_LIMIT:
-                start = next(leaf for leaf in periods[0]['__extra_domain'] if len(leaf) == 3 and leaf[1] == '>=')
-                periods = Model.with_context(fill_temporal=True).formatted_read_group(
-                    domain & Domain([start]), [groupby], [aggregate], order=groupby,
-                )
+            if len(periods) <= last - first < MAX_LIMIT:
+                date_class = datetime if self._get_field(Model, path).type == 'datetime' else date
+                format_group = Model._web_read_group_groupby_formatter(groupby, [])
+                for number in set(range(first, last + 1)) - by_number.keys():
+                    year, month = divmod(number * months, 12)
+                    value, domain = format_group(date_class(year, month + 1, 1))
+                    by_number[number] = {groupby: value, aggregate: 0, '__extra_domain': list(domain)}
+                periods = [by_number[number] for number in sorted(by_number)]
                 if len(periods) > limit:
                     truncated = 'last'
         return periods[-limit:] + undated, truncated
 
     @api.model
     def _get_month_number(self, start):
-        """ Count the months until the start of a period, that can be the last day of the previous month in UTC. """
+        """ Count the months from year 0 until the start of a period, that in UTC can be the last day of the previous month. """
         # Not read as a date: the years before 1000 come without their zeros
         year, month, day = str(start).split()[0].split('-')
-        return int(year) * 12 + int(month) + (int(day) > 15)
+        return int(year) * 12 + int(month) - 1 + (int(day) > 15)
 
     def _format_group(self, Model, groupby, value):
         """ Return the key and the label of a group: Odoo gives pairs for links and dates, and the bare value otherwise. """
@@ -261,13 +324,15 @@ class SapphirePiece(models.Model):
         Model = self.env.get(model_name) if isinstance(model_name, str) else None
         if Model is None or Model._abstract or Model._transient:
             raise ValidationError(self.env._("The data “%s” is not available.", model_name))
-        limit = spec.get('limit', 0)
-        texts = [spec.get(name, '') for name in ('domain', 'measure', 'groupby', 'sort', 'piece_type')]
+        limit = spec['limit']
+        texts = [value for name, value in spec.items() if name not in ('model', 'limit')]
         if not isinstance(limit, int) or limit < 0 or not all(text is False or isinstance(text, str) for text in texts):
             raise ValidationError(self.env._("The piece has a value that is not valid."))
         self._get_aggregate(Model, spec['measure'])
         if spec['groupby']:
             self._check_groupby(Model, spec['groupby'])
+        if spec['date_field'] and spec['date_field'] != NO_DATE and self._get_field(Model, spec['date_field']).type not in DATE_TYPES:
+            raise ValidationError(self.env._("“%s” is not a date.", spec['date_field']))
         self._eval_domain(Model, spec['domain'])
         return Model
 
@@ -287,7 +352,7 @@ class SapphirePiece(models.Model):
     def _check_groupby(self, Model, groupby):
         path, _separator, granularity = groupby.partition(':')
         field = self._get_field(Model, path)
-        is_date = field.type in ('date', 'datetime')
+        is_date = field.type in DATE_TYPES
         if field.type not in GROUP_TYPES or is_date != (granularity in DATE_GRANULARITIES) or (granularity and not is_date):
             raise ValidationError(self.env._("The data cannot be split by “%s”.", groupby))
 

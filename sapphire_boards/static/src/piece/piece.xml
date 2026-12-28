@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Chart">
-        <div class="o_sapphire_chart" role="img" t-att-aria-label="this.props.label">
+        <div class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect }" t-att-aria-label="this.props.label">
             <div class="o_sapphire_chart_canvas" t-ref="this.rootRef" t-attf-style="min-height: {{ this.minHeight() }}px"/>
         </div>
     </t>
@@ -18,14 +18,24 @@
         <div t-elif="this.props.type === 'table'" class="o_sapphire_rows">
             <table>
                 <tbody>
-                    <tr t-foreach="data.rows" t-as="row" t-key="row_index">
-                        <td t-out="row.label"/>
+                    <tr t-foreach="data.rows" t-as="row" t-key="row_index" t-att-class="{ o_sapphire_selected: this.props.selected and this.props.selected.key === row.key }">
+                        <td>
+                            <button t-if="this.props.onSelect" type="button" class="o_sapphire_row" t-att-aria-pressed="this.props.selected?.key === row.key ? 'true' : 'false'" t-on-click="() => this.props.onSelect(row)" t-out="row.label"/>
+                            <t t-else="" t-out="row.label"/>
+                        </td>
                         <td class="o_sapphire_value" t-out="this.formatValue(row.value)"/>
                     </tr>
                 </tbody>
             </table>
         </div>
-        <Chart t-else="" type="this.props.type" data="data" colors="this.props.colors" label="this.props.title"/>
+        <Chart t-else="" type="this.props.type" data="data" colors="this.props.colors" label="this.props.title" selected="this.props.selected" onSelect="this.props.onSelect"/>
+        <div t-if="this.props.type === 'kpi' and !this.isWaiting() and data.previous_label" class="o_sapphire_note o_sapphire_compare">
+            <t t-set="change" t-value="this.getChange()"/>
+            <t t-if="change !== null">
+                <b t-att-class="{ o_sapphire_up: change > 0, o_sapphire_down: change &lt; 0 }"><t t-if="change > 0">▲</t><t t-elif="change &lt; 0">▼</t> <t t-out="Math.abs(change)"/> %</b>
+            </t>
+            <span t-att-title="data.previous_label"> Before: <t t-out="this.formatValue(data.previous, { short: true })"/> (<t t-out="data.previous_label"/>)</span>
+        </div>
         <div t-if="data and data.truncated and this.props.type !== 'pie'" class="o_sapphire_note">
             <t t-if="data.truncated === 'last'">Only the last <t t-out="data.rows.length"/> are shown.</t>
             <t t-else="">Only the first <t t-out="data.rows.length"/> are shown.</t>
@@ -33,9 +43,12 @@
     </t>
 
     <t t-name="sapphire_boards.Piece">
-        <section class="o_sapphire_piece" t-ref="this.rootRef" t-att-aria-label="this.props.piece.name">
+        <section class="o_sapphire_piece" t-ref="this.rootRef" t-att-class="{ o_sapphire_loading: this.state.isLoading }" t-att-aria-label="this.props.piece.name" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
             <header class="o_sapphire_piece_header">
                 <h2 t-out="this.props.piece.name" t-att-title="this.props.piece.name"/>
+                <button t-if="!this.props.isEditing and this.state.data?.status === 'ok'" type="button" class="o_sapphire_icon o_sapphire_records" title="View records" aria-label="View records" t-on-click="() => this.props.onOpenRecords(this.props.piece, this.state.data)">
+                    <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
+                </button>
                 <t t-if="this.props.isEditing">
                     <button type="button" class="o_sapphire_icon o_sapphire_modify" title="Modify" aria-label="Modify" t-on-click="() => this.props.onModify(this.props.piece)">
                         <i class="oi" data-icon="edit" role="img" aria-hidden="true"/>
@@ -45,7 +58,10 @@
                     </button>
                 </t>
             </header>
-            <PieceContent type="this.props.piece.piece_type" title="this.props.piece.name" data="this.state.data" colors="this.props.colors"/>
+            <PieceContent type="this.props.piece.piece_type" title="this.props.piece.name" data="this.state.data" colors="this.props.colors"
+                          selected="this.props.selected" onSelect="this.props.isEditing ? undefined : (row) => this.select(row)"/>
+            <div t-if="this.ignoredLabels().length" class="o_sapphire_note o_sapphire_ignored">Not filtered by: <t t-out="this.ignoredLabels().join(', ')"/></div>
+            <div t-if="this.state.isOutdated" class="o_sapphire_note" role="status">It could not be updated.</div>
         </section>
     </t>
 </templates>

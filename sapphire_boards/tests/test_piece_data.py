@@ -95,7 +95,7 @@ class TestPieceData(TransactionCase):
             {'name': 'Child', 'parent_id': partner.id} for partner in self.partners[:2]
         ])
         data = self.preview(domain=str([('id', 'in', children.ids)]), groupby='parent_id.create_date:month', sort='group')
-        self.assertEqual([row['value'] for row in data.get('rows', [])], [1, 1])
+        self.assertEqual([row['value'] for row in data['rows']], [1, 0, 0, 1])
 
     def test_records_without_date_go_last(self):
         self.set_dates('2026-01-15', '2026-03-15', None)

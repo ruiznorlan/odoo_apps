@@ -2,6 +2,7 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, onWillUnmount, proxy, signal, t, useEffect, useOnChange, useProps } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { PieceContent } from "./piece_content";
 
@@ -13,12 +14,20 @@ export class Piece extends Component {
         piece: t.object(),
         colors: t.object(),
         isEditing: t.boolean(),
+        // The period and the filters of the board, as text to know when they change
+        query: t.string(),
+        filterLabels: t.array(),
+        // It grows to ask for the data again
+        version: t.number(),
+        selected: t.object().optional(),
         loadData: t.function(),
+        onSelect: t.function(),
+        onOpenRecords: t.function(),
         onModify: t.function(),
         onRemove: t.function(),
     });
     rootRef = signal.ref();
-    state = proxy({ data: undefined, isVisible: false });
+    state = proxy({ data: undefined, isVisible: false, isLoading: false, isOutdated: false });
 
     setup() {
         this.keepLast = new KeepLast();
@@ -39,20 +48,46 @@ export class Piece extends Component {
             }
         });
         useOnChange(
-            () => [this.state.isVisible, this.props.piece],
+            () => [this.state.isVisible, this.props.piece, this.props.query, this.props.version],
             (isVisible) => isVisible && this.load()
         );
         onWillUnmount(() => this.observer.disconnect());
     }
 
     async load() {
-        // What is shown answers to the previous choices
-        this.state.data = undefined;
+        const { piece, query } = this.props;
+        const isUpdate = piece === this.loadedPiece && query === this.loadedQuery;
+        if (piece !== this.loadedPiece) {
+            // What is shown answers to the previous choices
+            this.state.data = undefined;
+        }
+        this.loadedPiece = piece;
+        this.loadedQuery = query;
+        this.state.isLoading = !isUpdate;
         try {
-            this.state.data = await this.keepLast.add(this.props.loadData(this.props.piece));
+            this.state.data = await this.keepLast.add(this.props.loadData(piece));
+            this.state.isOutdated = false;
         } catch (error) {
+            if (isUpdate && this.state.data) {
+                // Without network, a screen on the wall keeps the last figures and says so
+                this.state.isOutdated = true;
+                return;
+            }
             this.state.data = { status: "error" };
             throw error;
+        } finally {
+            this.state.isLoading = false;
         }
+    }
+
+    select(row) {
+        this.props.onSelect(this.props.piece, this.state.data, row);
+    }
+
+    /** The filters of the board that mean nothing in these data. */
+    ignoredLabels() {
+        const { data } = this.state;
+        const labels = (data?.ignored || []).map((index) => this.props.filterLabels[index]).filter(Boolean);
+        return data?.ignores_period ? [_t("Period"), ...labels] : labels;
     }
 }

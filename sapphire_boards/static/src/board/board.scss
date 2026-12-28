@@ -295,3 +295,111 @@
         font-weight: 600;
     }
 }
+
+.o_sapphire_filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 2px 18px 8px;
+    background: var(--Sapphire-background);
+    color: var(--Sapphire-text);
+}
+
+.o_sapphire_filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    > span {
+        color: var(--Sapphire-muted);
+    }
+
+    .o_sapphire_icon {
+        margin: 0;
+    }
+}
+
+.o_sapphire_filters .o_sapphire_input {
+    background: var(--Sapphire-card);
+}
+
+.o_sapphire_records_input {
+    min-width: 180px;
+    max-width: 420px;
+    padding: 3px 10px;
+
+    .o_input,
+    input {
+        border: 0;
+        background: none;
+        color: inherit;
+    }
+
+    // Beside what is already chosen
+    .o_record_autocomplete_with_caret {
+        flex: 1 1 60px;
+        width: auto;
+        min-width: 60px;
+    }
+}
+
+.o_sapphire_clicks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+
+    > span {
+        color: var(--Sapphire-muted);
+    }
+}
+
+.o_sapphire_chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    padding: 4px 8px 4px 12px;
+    background: var(--Sapphire-tint);
+    border: 1px solid var(--Sapphire-main);
+    border-radius: 16px;
+    color: var(--Sapphire-text);
+}
+
+.o_sapphire_clickable div {
+    // ECharts writes its own on the element
+    cursor: pointer !important;
+}
+
+.o_sapphire_row {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+    text-align: left;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.o_sapphire_selected td {
+    background: var(--Sapphire-tint);
+    font-weight: 600;
+}
+
+.o_sapphire_loading > :not(.o_sapphire_piece_header) {
+    opacity: 0.45;
+}
+
+.o_sapphire_compare {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.o_sapphire_up,
+.o_sapphire_down {
+    color: var(--Sapphire-text);
+}
