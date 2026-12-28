@@ -22,7 +22,7 @@ export function getSlices({ rows, total, truncated }) {
 }
 
 /** Also for the pies, that only differ in the hole. */
-export function getSliceOptions(data, { colors, hasLabels, selected }, radius) {
+export function getSliceOptions(data, { colors, hasLabels, selected }, hole) {
     const { slices, others } = getSlices(data);
     const labels = slices.map((row) => row.label);
     // By position, as two groups can have the same name
@@ -51,12 +51,14 @@ export function getSliceOptions(data, { colors, hasLabels, selected }, radius) {
         series: [
             {
                 type: "pie",
-                radius,
+                // The values are written around
+                radius: hasLabels ? [`${hole * 0.7}%`, "52%"] : [`${hole}%`, "74%"],
                 center: ["50%", "44%"],
                 itemStyle: { borderColor: colors.card, borderWidth: 2 },
                 label: {
                     show: hasLabels,
                     color: colors.text,
+                    overflow: "none",
                     formatter: ({ value }) => formatValue(value, data, { short: true }),
                 },
                 labelLine: { show: hasLabels, length: 6, length2: 6 },
@@ -82,6 +84,6 @@ export const SHARES = {
 
 pieceTypes.add(
     "donut",
-    { ...SHARES, label: _t("Donut"), getOptions: (data, context) => getSliceOptions(data, context, ["46%", "74%"]) },
+    { ...SHARES, label: _t("Donut"), getOptions: (data, context) => getSliceOptions(data, context, 46) },
     { sequence: 60 }
 );

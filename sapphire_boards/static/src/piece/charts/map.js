@@ -4,19 +4,50 @@
 import { _t } from "@web/core/l10n/translation";
 import { formatValue } from "../../core/formats";
 import { pieceTypes } from "../piece_types";
-import { getOpacity, getScale, getTextColor, getTooltip } from "./common";
+import { getOpacity, getScale, getTooltip, getValueColor } from "./common";
 
 const MAX_NAMES = 3;
-// The zones of each map that is loaded
+// The zones of each map that is loaded, and the box where each one is: its west, south, east and north
 const zones = {};
 const loading = {};
+// The smallest part of the world that is shown, in degrees, to know which one it is
+const MIN_WIDTH = 70;
+const MIN_HEIGHT = 40;
 // The island of Coco, far away in the ocean, would leave the rest of Costa Rica tiny
-const BOUNDS = {
-    cr: [
-        [-86.1, 11.3],
-        [-82.5, 8],
-    ],
-};
+const COSTA_RICA = [
+    [-86.1, 11.3],
+    [-82.5, 8],
+];
+
+function getBox({ coordinates }) {
+    const points = coordinates.flat(Infinity);
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    points.forEach((value, index) => {
+        const side = index % 2;
+        box[side] = Math.min(box[side], value);
+        box[side + 2] = Math.max(box[side + 2], value);
+    });
+    return box;
+}
+
+/** The part of the map with data: a small country could not be seen in the whole world. */
+function getBounds(map, rows) {
+    if (map === "cr") {
+        return COSTA_RICA;
+    }
+    if (!rows.length) {
+        return;
+    }
+    const boxes = rows.map((row) => zones[map].get(row.code));
+    const [west, south] = [0, 1].map((side) => Math.min(...boxes.map((box) => box[side])));
+    const [east, north] = [2, 3].map((side) => Math.max(...boxes.map((box) => box[side])));
+    const marginX = Math.max(5, (MIN_WIDTH - (east - west)) / 2);
+    const marginY = Math.max(5, (MIN_HEIGHT - (north - south)) / 2);
+    return [
+        [Math.max(-180, west - marginX), Math.min(84, north + marginY)],
+        [Math.min(180, east + marginX), Math.max(-57, south - marginY)],
+    ];
+}
 
 async function loadMap(name) {
     const response = await fetch(`/sapphire_boards/static/lib/maps/${name}.json`);
@@ -25,7 +56,7 @@ async function loadMap(name) {
     }
     const map = await response.json();
     window.echarts.registerMap(name, map);
-    zones[name] = new Set(map.features.map(({ properties }) => properties.name));
+    zones[name] = new Map(map.features.map(({ properties, geometry }) => [properties.name, getBox(geometry)]));
 }
 
 pieceTypes.add(
@@ -54,7 +85,7 @@ pieceTypes.add(
                     {
                         type: "map",
                         map: data.map,
-                        boundingCoords: BOUNDS[data.map],
+                        boundingCoords: getBounds(data.map, rows),
                         left: 4,
                         right: 4,
                         top: 4,
@@ -70,7 +101,7 @@ pieceTypes.add(
                             itemStyle: { opacity: getOpacity(row, selected) },
                             label: {
                                 show: hasLabels,
-                                color: getTextColor(scale.getColor(row.value)),
+                                color: getValueColor(row, scale, context),
                                 formatter: () => formatValue(row.value, data, { short: true }),
                             },
                         })),

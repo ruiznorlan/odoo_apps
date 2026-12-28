@@ -47,6 +47,8 @@ export function getValueAxis(data, colors) {
     return {
         type: "value",
         splitNumber: 3,
+        axisLine: { show: false },
+        axisTick: { show: false },
         splitLine: { lineStyle: { color: colors.line } },
         axisLabel: { color: colors.muted, formatter: (value) => formatValue(value, data, { short: true }) },
     };
@@ -91,7 +93,7 @@ export function getScale(rows, data, { colors, color }) {
                 itemHeight: 90,
                 inRange: { color: this.range },
                 textStyle: { color: colors.muted },
-                formatter: (value) => formatValue(value, data, { short: true }),
+                text: [this.max, this.min].map((value) => formatValue(value, data, { short: true })),
                 ...place,
             };
         },
@@ -107,8 +109,18 @@ export function mixColors(from, to, ratio) {
     return `#${a.map((part, i) => Math.round(part + (b[i] - part) * ratio).toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** The color of the value written on a group of a scale. */
+export function getValueColor(row, scale, { colors, selected }) {
+    return getOpacity(row, selected) < 1 ? colors.muted : getTextColor(scale.getColor(row.value));
+}
+
+/** The values that do not fit in their cell are not written. */
+export function hideIfWider({ rect, labelRect }) {
+    return labelRect.width > rect.width || labelRect.height > rect.height ? { fontSize: 0 } : {};
+}
+
 /** Black or white, the one that is read better on a color. */
-export function getTextColor(background) {
+function getTextColor(background) {
     const [red, green, blue] = readColor(background).map((part) => {
         const share = part / 255;
         return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;

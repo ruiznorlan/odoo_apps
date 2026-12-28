@@ -37,3 +37,42 @@ class TestBoardTour(HttpCase):
         self.start_tour('/odoo/sapphire-boards', 'sapphire_boards_filter', login='sapphire_tour')
         self.assertEqual(board.filters, [{'model': 'res.partner', 'field': 'country_id'}])
         self.assertEqual(board.refresh_minutes, 5)
+
+    def test_piece_types(self):
+        user = new_test_user(self.env, login='sapphire_tour', groups='base.group_user')
+        costa_rica, panama = self.env.ref('base.cr'), self.env.ref('base.pa')
+        partners = self.env['res.partner'].create([
+            {'name': f'Sapphire {index}', 'country_id': country.id, 'function': function, 'color': color}
+            for index, (country, function, color) in enumerate((
+                (costa_rica, 'Miner', 2), (costa_rica, 'Jeweler', 3), (panama, 'Miner', -4),
+            ), 1)
+        ])
+        spec = {'model': 'res.partner', 'domain': str([('id', 'in', partners.ids)])}
+        pairs = {'groupby': 'country_id', 'groupby2': 'function'}
+        pieces = [
+            ('Goal', {'piece_type': 'goal', 'goal': 10, **spec}),
+            ('Donut', {'piece_type': 'donut', 'groupby': 'country_id', **spec}),
+            ('Pie', {'piece_type': 'pie', 'groupby': 'country_id', **spec}),
+            ('Funnel', {'piece_type': 'funnel', 'groupby': 'country_id', **spec}),
+            ('Area', {'piece_type': 'area', 'groupby': 'create_date:month', 'sort': 'group', **spec}),
+            ('Scatter', {'piece_type': 'scatter', 'groupby': 'country_id', 'measure2': 'color:sum', **spec}),
+            ('Heat map', {'piece_type': 'heatmap', **pairs, **spec}),
+            ('Flow', {'piece_type': 'sankey', **pairs, **spec}),
+            ('Map', {'piece_type': 'map', 'groupby': 'country_id', **spec}),
+            ('To do', {'piece_type': 'task'}),
+            ('Negatives', {'piece_type': 'donut', 'groupby': 'country_id', 'measure': 'color:sum', **spec}),
+        ]
+        # Four in each row, low enough for all of them to be on the screen and load
+        board = self.env['sapphire.board'].create({
+            'name': 'Types', 'owner_id': user.id,
+            'piece_ids': [
+                Command.create({'name': name, 'x': index % 4 * 6, 'y': index // 4 * 9, 'w': 6, 'h': 9, **values})
+                for index, (name, values) in enumerate(pieces)
+            ],
+        })
+        self.start_tour('/odoo/sapphire-boards', 'sapphire_boards_types', login='sapphire_tour')
+        goal = board.piece_ids.filtered(lambda piece: piece.name == 'Goal')
+        self.assertEqual(goal.goal, 20)
+        self.assertEqual(goal.options, {'shape': 'gauge'})
+        self.assertRecordValues(board.piece_ids.task_ids, [{'name': 'Call', 'is_done': True, 'done_by_id': user.id}])
+        self.assertEqual(len(board.piece_ids.filtered(lambda piece: piece.piece_type == 'task')), 2)

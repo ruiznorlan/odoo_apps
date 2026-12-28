@@ -508,7 +508,8 @@ class SapphirePiece(models.Model):
                 raise ValidationError(self.env._("Choose how to split the data."))
             self._get_aggregate(Model, spec['measure2'])
         elif piece_type == 'map' and (
-            not spec['groupby'] or ':' in spec['groupby'] or self._get_field(Model, spec['groupby']).comodel_name not in MAPS
+            not spec['groupby'] or ':' in spec['groupby']
+            or getattr(self._get_field(Model, spec['groupby']), 'comodel_name', None) not in MAPS
         ):
             raise ValidationError(self.env._("A map needs the data split by country or by province."))
         if spec['goal_per'] and spec['goal_per'] not in STEPS:

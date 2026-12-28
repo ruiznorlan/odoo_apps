@@ -34,7 +34,7 @@
             </div>
             <div class="o_sapphire_note" t-att-title="this.formatValue(data.goal)">
                 <b t-if="this.percentage() >= 100" class="o_sapphire_goal_reached">✓ Goal reached:</b>
-                <b><t t-out="this.percentage()"/> %</b> of <t t-out="this.formatValue(data.goal, { short: true })"/>
+                <b> <t t-out="this.percentage()"/> %</b> of <t t-out="this.formatValue(data.goal, { short: true })"/>
             </div>
         </div>
     </t>

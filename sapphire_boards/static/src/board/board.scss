@@ -226,6 +226,8 @@
     font-size: clamp(16px, 20cqi, 30px);
     font-weight: 600;
     line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -429,7 +431,7 @@
         text-align: center;
 
         .o_sapphire_kpi {
-            font-size: clamp(16px, 12cqi, 26px);
+            font-size: clamp(14px, 9cqi, 24px);
         }
     }
 }
