@@ -225,3 +225,51 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
         self.start_tour(
             f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_viewer', 'emerald_reports_viewer', login='emerald_designer',
         )
+
+    def create_partners(self, ref):
+        self.env['res.partner'].create([
+            {'name': f"Emerald {color}", 'ref': ref, 'color': color, 'city': f"City {color}"} for color in (1, 7)
+        ])
+
+    def open_designer(self, report, tour):
+        report.definition = {**report.definition, 'data': {'domain': "[('ref', '=', 'compose')]", 'order': []}}
+        self.create_partners('compose')
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer', tour, login='emerald_designer',
+        )
+
+    def test_assistant_tour(self):
+        report = self.create_report()
+        self.open_designer(report, 'emerald_reports_assistant')
+        definition = report.definition
+        self.assertEqual([group['field'] for group in definition['groups']], ['city'])
+        sections = {section['type']: section for section in definition['sections']}
+        self.assertEqual([element['field'] for element in sections['detail']['elements']], ['name', 'color'])
+        for section_type in ('group_footer', 'report_footer'):
+            self.assertEqual({element['type'] for element in sections[section_type]['elements']}, {'summary', 'text'})
+        self.assertEqual(sections['page_header']['background'], '#1E3A5F')
+        texts = self.texts(report.get_page())
+        self.assertCountEqual([text for text in texts if text.startswith("Total") or text == "8"], ["Total City 1", "Total City 7", "Total", "8"])
+
+    def test_labels_tour(self):
+        report = self.create_report()
+        self.open_designer(report, 'emerald_reports_labels')
+        page = report.definition['page']
+        self.assertEqual((page['format'], page['columns']), ('a4', 3))
+        # The whole sheet: 21 labels in a page
+        self.env['res.partner'].create([{'name': f"Label {number}", 'ref': "compose"} for number in range(20)])
+        self.assertEqual(report.get_page()['page_count'], 2)
+        self.env['res.partner'].search([('name', '=', "Label 0")]).unlink()
+        self.assertEqual(report.get_page()['page_count'], 1)
+
+    def test_subreport_tour(self):
+        subreport = self.create_report(detail=(12, [self.element('n', text="In {name}")]))
+        subreport.name = "Contacts of a city"
+        report = self.create_report(detail=(20, [self.element('n', 'field', field='name')]))
+        self.open_designer(report, 'emerald_reports_subreport')
+        element = report.definition['sections'][2]['elements'][1]
+        self.assertEqual(
+            (element['report_id'], element['links'], element['on_demand'], element['text']),
+            (subreport.id, [{'target': 'city', 'value': 'city'}], True, "Contacts of {city}"),
+        )
+        self.assertEqual(report.definition['alerts'], [{'name': "High color", 'condition': '{color} > 5', 'message': "Look at {name}"}])

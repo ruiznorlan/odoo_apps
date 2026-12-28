@@ -56,6 +56,11 @@
                 </button>
             </nav>
             <div class="o_emerald_reports_pages flex-grow-1 overflow-auto p-4" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
+                <div t-foreach="this.state.alerts" t-as="alert" t-key="alert_index" class="o_emerald_reports_alert alert alert-warning d-flex align-items-center gap-2 mx-auto" role="alert">
+                    <i class="oi" data-icon="warning" role="img" aria-hidden="true"/>
+                    <div class="flex-grow-1"><strong t-out="alert.name"/> (<t t-out="alert.count"/>): <t t-out="alert.message"/></div>
+                    <button t-if="alert.ids.length" class="btn btn-sm btn-secondary text-nowrap" t-on-click="() => this.openAlert(alert)">See the records</button>
+                </div>
                 <div t-if="this.state.error" class="alert alert-warning mx-auto" role="alert" t-out="this.state.error"/>
                 <svg t-if="this.state.page" class="o_emerald_reports_page d-block mx-auto shadow" t-att-style="this.getSvgStyle(this.state.page)"
                      t-attf-viewBox="0 0 {{ this.state.page.width }} {{ this.state.page.height }}"

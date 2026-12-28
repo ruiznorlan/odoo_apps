@@ -101,6 +101,7 @@ export const CONDITIONS = {
     underline: { label: _t("Underline"), type: "boolean" },
     new_page_before: { label: _t("New page before"), type: "boolean" },
     new_page_after: { label: _t("New page after"), type: "boolean" },
+    alert: { label: _t("Condition"), type: "boolean" },
 };
 
 /** Formula of a text or of a value typed by the user, according to the type of its field. */

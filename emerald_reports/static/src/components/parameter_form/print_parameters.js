@@ -17,14 +17,15 @@ const getStorageKey = (reportId) => `emerald_reports.parameters.${user.userId}.$
  *
  * @param {number} reportId
  * @param {() => Object | undefined} getDefinition the one that is not saved yet, if any
+ * @param {Object} [initialValues] to use them instead of the last ones, that are kept
  */
-export function useParameters(reportId, getDefinition = () => undefined) {
+export function useParameters(reportId, getDefinition = () => undefined, initialValues = undefined) {
     const orm = useService("orm");
     const state = proxy({ parameters: [], values: {} });
     onWillStart(async () => {
-        let stored = {};
+        let stored = initialValues || {};
         try {
-            stored = JSON.parse(browser.localStorage.getItem(getStorageKey(reportId))) || {};
+            stored = initialValues || JSON.parse(browser.localStorage.getItem(getStorageKey(reportId))) || {};
         } catch {
             // They are only a convenience
         }
@@ -44,6 +45,9 @@ export function useParameters(reportId, getDefinition = () => undefined) {
             )?.label,
         save() {
             const serialized = JSON.stringify(state.values);
+            if (initialValues) {
+                return JSON.parse(serialized);
+            }
             try {
                 browser.localStorage.setItem(getStorageKey(reportId), serialized);
             } catch {

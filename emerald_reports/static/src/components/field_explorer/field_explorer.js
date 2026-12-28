@@ -42,6 +42,7 @@ export class FieldExplorer extends Component {
         { kind: "barcode", label: _t("Barcode"), icon: "barcode" },
         { kind: "chart", label: _t("Chart"), icon: "bar_chart" },
         { kind: "crosstab", label: _t("Cross-tab"), icon: "table_chart" },
+        { kind: "subreport", label: _t("Subreport"), icon: "article" },
     ];
     specials = Object.entries(SPECIAL_FIELDS).map(([name, { label }]) => ({
         kind: "special",

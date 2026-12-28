@@ -3,6 +3,7 @@
 
 import { Component, t, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+import { applyReportStyle, REPORT_STYLES } from "../../core/report_styles";
 
 /** Actions on the selected objects and on the canvas. */
 export class DesignToolbar extends Component {
@@ -10,8 +11,10 @@ export class DesignToolbar extends Component {
 
     props = useProps({
         design: t.object(),
+        onOpenAssistant: t.function(),
     });
 
+    styles = Object.entries(REPORT_STYLES);
     zoomLevels = [50, 75, 100, 125, 150, 200];
 
     /** Rectangles `[x, y, width, height]` of a 16 x 16 icon, as Odoo has none for these */
@@ -38,6 +41,11 @@ export class DesignToolbar extends Component {
 
     get selectionSize() {
         return this.design.selectedElements().length;
+    }
+
+    onStyleChange(ev) {
+        applyReportStyle(this.design, ev.target.value);
+        ev.target.value = "";
     }
 
     onZoomChange(ev) {

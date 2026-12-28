@@ -56,6 +56,8 @@ export const INTERVALS = {
 };
 
 export const MAX_GROUPS = 5;
+/** Must match MAX_ALERTS in engine/definition.py */
+export const MAX_ALERTS = 10;
 
 /** Must match DATE_FORMATS in engine/formats.py. Shown with an example, see the property panel. */
 export const DATE_FORMATS = ["short", "medium", "long", "full", "month_year", "year", "iso"];
@@ -86,8 +88,18 @@ export const CHART_KINDS = {
 /** Objects that summarize the records of their section on their own */
 export const PIVOT_TYPES = ["chart", "crosstab"];
 
-/** Return the fields that a chart or a cross-tab uses. */
-export function getPivotFields({ type, category, series, value, rows, column, values }) {
+/** Objects that take the whole width when they are added */
+const BLOCK_TYPES = [...PIVOT_TYPES, "subreport"];
+const PAGE_SECTIONS = ["page_header", "page_footer"];
+
+/** Must match MAX_COLUMNS in engine/definition.py */
+export const MAX_COLUMNS = 10;
+
+/** Return the fields that an object uses, besides its own one and the ones of its text. */
+export function getOtherFields({ type, category, series, value, rows, column, values, links }) {
+    if (type === "subreport") {
+        return links.map((link) => link.value);
+    }
     if (!PIVOT_TYPES.includes(type)) {
         return [];
     }
@@ -157,6 +169,7 @@ const DEFAULT_HEIGHT = 13;
 const IMAGE_SIZE = 56.69; // 2 cm
 const BOX_WIDTH = 141.73;
 const CHART_HEIGHT = 170;
+const SUBREPORT_HEIGHT = 28.35; // 1 cm
 const GAP = 6;
 
 const DEFAULT_STYLE = {
@@ -191,6 +204,8 @@ export class ReportDesign {
     /** Changes in progress, such as typing a text, are recorded together at the end */
     isChanging = () => false;
     clipboard = [];
+    /** Reports that can be placed in this one, see get_available_subreports in the server */
+    subreports = signal([]);
     /** Fields of the model or columns of the query, to have something to begin with */
     availableFields = [];
 
@@ -204,6 +219,16 @@ export class ReportDesign {
     isDirty = computed(() => this.serialize() !== this.savedDefinition());
 
     contentWidth = computed(() => this.getContentSize(this.state.definition.page).width);
+
+    /** Width of each column of the details. As detail_width in engine/definition.py */
+    detailWidth = computed(() => {
+        const { columns = 1, column_gap: gap = 0 } = this.state.definition.page;
+        return roundPoints((this.contentWidth() - gap * (columns - 1)) / columns);
+    });
+
+    getSectionWidth({ type }) {
+        return type === "detail" ? this.detailWidth() : this.contentWidth();
+    }
 
     selectedSection = computed(() => {
         const selection = this.selection();
@@ -310,14 +335,17 @@ export class ReportDesign {
     updatePage(values) {
         const page = { ...this.state.definition.page, ...values };
         const { width, height } = this.getContentSize(page);
-        if (width < MIN_PRINTABLE_LENGTH || height < MIN_PRINTABLE_LENGTH) {
+        const { columns = 1, column_gap: gap = 0 } = page;
+        const detailWidth = roundPoints((width - gap * (columns - 1)) / columns);
+        if (Math.min(width, detailWidth, height) < MIN_PRINTABLE_LENGTH) {
             return false;
         }
         Object.assign(this.state.definition.page, values);
-        for (const { elements } of this.state.definition.sections) {
+        for (const { type, elements } of this.state.definition.sections) {
+            const available = type === "detail" ? detailWidth : width;
             for (const element of elements) {
-                element.width = Math.min(element.width, width);
-                element.x = roundPoints(Math.min(element.x, width - element.width));
+                element.width = Math.min(element.width, available);
+                element.x = roundPoints(Math.min(element.x, available - element.width));
             }
         }
         return true;
@@ -387,7 +415,7 @@ export class ReportDesign {
                     new RegExp(`(\\{\\s*[${prefix}])${previousName}(?=(\\.(from|to))?\\s*\\})`, "g"),
                     `$1${name}`
                 )
-                .replace(new RegExp(`("field":"[${prefix}])${previousName}(?=(\\.(from|to))?")`, "g"), `$1${name}`);
+                .replace(new RegExp(`("(?:field|value)":"[${prefix}])${previousName}(?=(\\.(from|to))?")`, "g"), `$1${name}`);
         const definition = JSON.parse(replace(this.serialize()));
         definition[NAMED_ITEMS[prefix]].find((item) => item.name === previousName).name = name;
         if (prefix === "?") {
@@ -419,7 +447,7 @@ export class ReportDesign {
 
     /** Whether a part of the definition, as JSON, uses a name. */
     usesName(content, prefix, name) {
-        return new RegExp(`(\\{\\s*|"field":")[${prefix}]${name}(\\.(from|to))?(\\s*\\}|")`).test(content);
+        return new RegExp(`(\\{\\s*|"(?:field|value)":")[${prefix}]${name}(\\.(from|to))?(\\s*\\}|")`).test(content);
     }
 
     removeName(prefix, name) {
@@ -520,6 +548,18 @@ export class ReportDesign {
         return SUMMARY_SECTIONS.includes(type);
     }
 
+    /** Whether an object can be in a section. The subreports are not repeated across the page. */
+    canPlace(element, section) {
+        if (PIVOT_TYPES.includes(element.type)) {
+            return this.canSummarize(section);
+        }
+        if (element.type !== "subreport") {
+            return true;
+        }
+        const hasColumns = section.type === "detail" && this.state.definition.page.columns > 1;
+        return !PAGE_SECTIONS.includes(section.type) && (element.on_demand || !hasColumns);
+    }
+
     /** Return an object and its section. */
     find(elementId) {
         for (const section of this.state.definition.sections) {
@@ -564,14 +604,14 @@ export class ReportDesign {
      * @param {{ x: number, y: number }} [position] next to the last object by default
      */
     addItem(item, sectionKey, position) {
-        const isPivot = PIVOT_TYPES.includes(item.kind);
-        if (isPivot && !this.canSummarize(this.getSection(sectionKey))) {
+        const isBlock = BLOCK_TYPES.includes(item.kind);
+        if (!this.canPlace({ type: item.kind }, this.getSection(sectionKey))) {
             sectionKey = "report_footer";
             position = undefined;
         }
         const section = this.getSection(sectionKey);
         const element = this.createElement(item);
-        if (isPivot && !position) {
+        if (isBlock && !position) {
             // They take the whole width: below the other objects
             const y = Math.max(0, ...section.elements.map((other) => other.y + other.height + GAP));
             section.height = Math.max(section.height, y + element.height);
@@ -587,7 +627,7 @@ export class ReportDesign {
         } else {
             section.elements.push(element);
         }
-        if (element.type === "field" && sectionKey === "detail") {
+        if (element.type === "field" && sectionKey === "detail" && !(this.state.definition.page.columns > 1)) {
             this.addColumnTitle(element, item.label);
         }
         this.select(sectionKey, element.id);
@@ -633,6 +673,9 @@ export class ReportDesign {
             Object.assign(element, { symbology: "qr", text: "{:record_number}", show_text: true });
             Object.assign(element, { width: IMAGE_SIZE, height: IMAGE_SIZE });
             element.style.font_size = 8;
+        } else if (kind === "subreport") {
+            Object.assign(element, { report_id: null, links: [], on_demand: false, text: "" });
+            Object.assign(element, { width: this.contentWidth(), height: SUBREPORT_HEIGHT });
         } else if (PIVOT_TYPES.includes(kind)) {
             this.fillPivot(element);
         }
@@ -734,7 +777,7 @@ export class ReportDesign {
         const { section: origin, element } = this.find(elementId);
         const target = this.getSection(sectionKey);
         const others = this.selectedElements().filter(({ id }) => id !== elementId);
-        if (!this.canSummarize(target) && [element, ...others].some(({ type }) => PIVOT_TYPES.includes(type))) {
+        if ([element, ...others].some((item) => !this.canPlace(item, target))) {
             return;
         }
         const followers = origin === target ? this.getColumns([element, ...others]) : [];
@@ -844,9 +887,10 @@ export class ReportDesign {
     }
 
     placeElement(element, section, { x, y }, excluded = [element]) {
-        element.width = Math.min(element.width, this.contentWidth());
+        const available = this.getSectionWidth(section);
+        element.width = Math.min(element.width, available);
         x = this.getGuide(element, x, excluded)?.x ?? snap(x);
-        element.x = roundPoints(clamp(x, 0, this.contentWidth() - element.width));
+        element.x = roundPoints(clamp(x, 0, available - element.width));
         element.y = roundPoints(clamp(snap(y), 0, Math.max(0, section.height - element.height)));
         this.fitSection(section);
     }
@@ -858,7 +902,7 @@ export class ReportDesign {
         { x = element.x, y = element.y },
         columns = this.getColumns([element])
     ) {
-        element.x = roundPoints(clamp(x, 0, this.contentWidth() - element.width));
+        element.x = roundPoints(clamp(x, 0, Math.max(0, this.getSectionWidth(section) - element.width)));
         element.y = roundPoints(clamp(y, 0, MAX_LENGTH - element.height));
         for (const column of columns) {
             column.x = element.x;
@@ -872,7 +916,7 @@ export class ReportDesign {
         { width = element.width, height = element.height },
         columns = this.getColumns([element])
     ) {
-        element.width = roundPoints(clamp(width, 0.25, this.contentWidth() - element.x));
+        element.width = roundPoints(clamp(width, 0.25, Math.max(0.25, this.getSectionWidth(section) - element.x)));
         element.height = roundPoints(clamp(height, 0.25, MAX_LENGTH - element.y));
         for (const column of columns) {
             column.width = element.width;
@@ -1009,7 +1053,7 @@ export class ReportDesign {
         for (const copied of this.clipboard) {
             const element = { ...JSON.parse(copied.element), id: this.generateId() };
             let section = target || this.getSection(copied.sectionKey) || this.getSection("detail");
-            if (PIVOT_TYPES.includes(element.type) && !this.canSummarize(section)) {
+            if (!this.canPlace(element, section)) {
                 section = this.getSection("report_footer");
             }
             sectionKey = getSectionKey(section);
@@ -1043,7 +1087,7 @@ export class ReportDesign {
         if (element.special === "group_name" && !section.group) {
             element.special = "report_name";
         }
-        if (["text", "barcode"].includes(element.type) && !section.group) {
+        if (["text", "barcode", "subreport"].includes(element.type) && !section.group) {
             element.text = element.text.replaceAll("{:group_name}", "{:report_name}");
         }
         if (["page_header", "page_footer"].includes(section.type)) {

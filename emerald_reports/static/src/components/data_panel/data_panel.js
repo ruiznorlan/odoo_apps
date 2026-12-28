@@ -7,7 +7,8 @@ import { DomainSelector } from "@web/core/domain_selector/domain_selector";
 import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_selector_dialog";
 import { useService } from "@web/core/utils/hooks";
 import { useFieldChooser } from "../column_popover/column_popover";
-import { DATE_TYPES, FIELD_WIDTHS, INTERVALS, isField, MAX_GROUPS, NUMERIC_TYPES } from "../../core/report_design";
+import { AlertDialog } from "../alert_dialog/alert_dialog";
+import { DATE_TYPES, FIELD_WIDTHS, INTERVALS, isField, MAX_ALERTS, MAX_GROUPS, NUMERIC_TYPES } from "../../core/report_design";
 import { ParameterDialog } from "../parameter_dialog/parameter_dialog";
 
 /** Chooses the records of the report: filter, groups and order. */
@@ -17,6 +18,7 @@ export class DataPanel extends Component {
 
     props = useProps({
         design: t.object(),
+        reportId: t.number(),
         resModel: t.string(),
         columns: t.array().optional(),
     });
@@ -24,6 +26,7 @@ export class DataPanel extends Component {
     directionLabels = { asc: _t("Ascending"), desc: _t("Descending") };
     intervals = INTERVALS;
     maxGroups = MAX_GROUPS;
+    maxAlerts = MAX_ALERTS;
 
     setup() {
         this.dialog = useService("dialog");
@@ -197,6 +200,25 @@ export class DataPanel extends Component {
             await this.loadField(field);
             data.order.push({ field, direction: "asc" });
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Alerts
+    // -------------------------------------------------------------------------
+
+    onEditAlert(index) {
+        const { columns, design, reportId, resModel } = this.props;
+        this.dialog.add(AlertDialog, {
+            design,
+            reportId,
+            resModel,
+            columns,
+            alert: this.definition.alerts?.[index],
+            onSave: (alert) => {
+                const alerts = this.definition.alerts || [];
+                this.definition.alerts = alerts.toSpliced(index ?? alerts.length, 1, alert);
+            },
+        });
     }
 
     toggleDirection(item) {

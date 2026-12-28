@@ -366,3 +366,28 @@ $o-emerald-reports-accent: #03af89;
     width: 96px;
     flex-shrink: 0;
 }
+
+.o_emerald_reports_alert {
+    max-width: 900px;
+}
+
+.o_emerald_reports_column {
+    // Where the details are printed again
+    background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(128, 128, 128, 0.18) 6px 7px);
+    border-left: 1px dashed $border-color;
+    top: 0;
+}
+
+.o_emerald_reports_welcome {
+    background-color: rgba(var(--info-rgb), 0.1);
+}
+
+.o_emerald_reports_style > span > span {
+    height: 7px;
+}
+
+.o_emerald_reports_element_subreport {
+    // It has the height of what it prints
+    box-shadow: inset 3px 0 0 var(--info);
+    padding-left: 6px;
+}

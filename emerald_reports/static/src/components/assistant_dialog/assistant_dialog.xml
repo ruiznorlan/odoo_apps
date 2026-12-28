@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.AssistantDialog">
+        <Dialog title.translate="Design Assistant" size="'lg'">
+            <div class="o_emerald_reports_assistant">
+                <div class="d-flex gap-2 mb-3" role="group" aria-label="Type of report">
+                    <button t-foreach="this.kinds" t-as="kind" t-key="kind.name" class="btn btn-secondary flex-fill w-100" t-attf-name="kind_{{ kind.name }}"
+                            t-att-class="{ active: this.state.kind === kind.name }" t-att-aria-pressed="this.state.kind === kind.name ? 'true' : 'false'"
+                            t-on-click="() => this.state.kind = kind.name">
+                        <i class="oi d-block fs-2" t-att-data-icon="kind.icon" role="img" aria-hidden="true"/><strong t-out="kind.label"/>
+                        <span class="d-block small" t-out="kind.help"/>
+                    </button>
+                </div>
+                <t t-if="this.state.kind === 'crosstab'">
+                    <div class="o_emerald_reports_grid gap-3">
+                        <div><div class="small text-muted">Rows</div><FieldButton t-props="this.fieldProps" name="'assistant_row'" field="this.state.row" onSelect="(field) => this.state.row = field"/></div>
+                        <div><div class="small text-muted">Columns, optional</div><FieldButton t-props="this.fieldProps" name="'assistant_column'" field="this.state.column" onSelect="(field) => this.state.column = field"/></div>
+                        <div><div class="small text-muted">Value</div><FieldButton t-props="this.fieldProps" name="'assistant_value'" field="this.state.value" onSelect="(field) => this.onValueSelect(field)"/></div>
+                        <label class="small text-muted">Operation
+                            <select class="form-select form-select-sm" name="assistant_operation" t-on-change="(ev) => this.state.operation = ev.target.value">
+                                <option t-foreach="this.valueOperations" t-as="operation" t-key="operation[0]" t-att-value="operation[0]" t-att-selected="this.state.operation === operation[0]" t-out="operation[1]"/>
+                            </select>
+                        </label>
+                    </div>
+                </t>
+                <div t-else="" class="row">
+                    <div class="col-6">
+                        <h4 class="h6"><t t-if="this.state.kind === 'labels'">Lines of the label</t><t t-else="">Columns</t></h4>
+                        <t t-call="emerald_reports.AssistantDialog.Fields" list="'fields'" max="this.maxFields" hasTotals="this.state.kind === 'list'"/>
+                    </div>
+                    <div t-if="this.state.kind === 'list'" class="col-6">
+                        <h4 class="h6">Grouped by</h4>
+                        <t t-call="emerald_reports.AssistantDialog.Fields" list="'groups'" max="this.maxGroups" hasTotals="false"/>
+                    </div>
+                    <div t-else="" class="col-6">
+                        <h4 class="h6">Sheet</h4>
+                        <select class="form-select form-select-sm mb-2" name="assistant_sheet" aria-label="Sheet" t-on-change="(ev) => this.onSheetChange(ev)">
+                            <option t-foreach="this.sheets" t-as="sheet" t-key="sheet[0]" t-att-value="sheet[0]" t-att-selected="this.state.sheetName === sheet[0]" t-out="sheet[1]"/>
+                            <option value="" t-att-selected="!this.state.sheetName">Other measures</option>
+                        </select>
+                        <div t-if="!this.state.sheetName" class="o_emerald_reports_grid">
+                            <label class="small text-muted">Paper size
+                                <select class="form-select form-select-sm" name="assistant_format" t-on-change="(ev) => this.state.sheet.format = ev.target.value">
+                                    <option t-foreach="this.formats" t-as="format" t-key="format[0]" t-att-value="format[0]" t-att-selected="this.state.sheet.format === format[0]" t-out="format[1].label"/>
+                                </select>
+                            </label>
+                            <label t-foreach="this.measures" t-as="measure" t-key="measure[0]" class="small text-muted"><t t-out="measure[1]"/>
+                                <input type="number" class="form-control form-control-sm" t-attf-name="sheet_{{ measure[0] }}" min="0" t-att-step="measure[2]" t-att-value="this.state.sheet[measure[0]]" t-on-change="(ev) => this.onMeasureChange(ev, measure[0])"/>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <t t-if="this.state.kind !== 'labels'">
+                    <h4 class="h6 mt-3">Style</h4>
+                    <div class="d-flex gap-2" role="group" aria-label="Style">
+                        <button t-foreach="this.styles" t-as="style" t-key="style[0]" class="o_emerald_reports_style btn btn-secondary flex-fill" t-attf-name="style_{{ style[0] }}"
+                                t-att-class="{ active: this.state.style === style[0] }" t-att-aria-pressed="this.state.style === style[0] ? 'true' : 'false'"
+                                t-on-click="() => this.state.style = style[0]">
+                            <span class="d-block border mb-1" aria-hidden="true">
+                                <span t-foreach="[style[1].header, style[1].group, null, style[1].stripe, style[1].total]" t-as="color" t-key="color_index" class="d-block" t-attf-style="background-color: {{ color or '#FFFFFF' }}"/>
+                            </span>
+                            <t t-out="style[1].label"/>
+                        </button>
+                    </div>
+                </t>
+                <p t-if="!this.isEmpty" class="text-warning-emphasis small mt-3 mb-0">It replaces the columns, the groups and the totals of the design. You can undo it.</p>
+                <div t-if="this.state.error" class="text-danger mt-2" role="alert" t-out="this.state.error"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_assistant_apply btn btn-primary" t-on-click="() => this.onClickApply()">Design</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+
+    <t t-name="emerald_reports.AssistantDialog.Fields">
+        <div t-foreach="this.state[list]" t-as="field" t-key="field" class="o_emerald_reports_assistant_field d-flex align-items-center gap-2 mb-1" t-att-data-name="field">
+            <span class="flex-grow-1 text-truncate" t-att-title="field" t-out="this.getLabel(field)"/>
+            <label t-if="hasTotals and this.canSum(field)" class="d-flex align-items-center gap-1 small">
+                <input type="checkbox" class="form-check-input m-0" name="assistant_total" t-att-checked="this.isTotaled(field)" t-on-change="(ev) => this.state.totals[field] = ev.target.checked"/>Total
+            </label>
+            <button t-if="field_index" class="btn btn-sm btn-link p-0" title="Move up" aria-label="Move up" t-on-click="() => this.move(list, field_index)"><i class="oi" data-icon="keyboard_arrow_up" role="img" aria-hidden="true"/></button>
+            <button class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.state[list].splice(field_index, 1)"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+        </div>
+        <button t-if="this.state[list].length &lt; max" class="btn btn-sm btn-secondary w-100" t-attf-name="add_{{ list }}" t-on-click="(ev) => this.onAdd(ev, list)">
+            <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Add a field</button>
+    </t>
+</templates>

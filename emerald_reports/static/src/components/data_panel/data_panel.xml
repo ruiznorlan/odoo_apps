@@ -91,5 +91,17 @@
                 <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Sort by a field
             </button>
         </section>
+        <section class="mb-4">
+            <h3 class="h5">Alerts</h3>
+            <div t-foreach="this.definition.alerts or []" t-as="alert" t-key="alert_index" class="o_emerald_reports_alert_item d-flex align-items-center gap-2 mb-1">
+                <button class="btn btn-sm btn-link p-0 flex-grow-1 text-start text-truncate" t-att-title="alert.condition" t-on-click="() => this.onEditAlert(alert_index)">
+                    <i class="oi me-1" data-icon="warning" role="img" aria-hidden="true"/><t t-out="alert.name"/></button>
+                <button class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.definition.alerts.splice(alert_index, 1)">
+                    <i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+            </div>
+            <button t-if="(this.definition.alerts or []).length &lt; this.maxAlerts" class="o_emerald_reports_add_alert btn btn-sm btn-secondary w-100" t-on-click="() => this.onEditAlert()">
+                <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Warn when a record...
+            </button>
+        </section>
     </t>
 </templates>

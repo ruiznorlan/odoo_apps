@@ -42,12 +42,15 @@ export class ReportPreview extends Component {
         reportId: t.number(),
         /** Unsaved definition to preview, the stored one by default */
         definition: t.object().optional(),
+        /** Records to print, all of them by default */
+        recordIds: t.array().optional(),
+        /** Values of the parameters, the last ones of the user by default */
+        initialValues: t.object().optional(),
         /** Awaited before the download; it cancels the download by returning false */
         beforeDownload: t.function().optional(),
     });
 
     exportFormats = EXPORT_FORMATS;
-    exportActions = exportActions.getEntries();
     zoomLevels = [50, 75, 100, 125, 150, 200];
     state = proxy({
         page: null,
@@ -57,6 +60,7 @@ export class ReportPreview extends Component {
         isDownloading: false,
         showParameters: true,
         groups: [],
+        alerts: [],
         showGroups: false,
         /** Text that has been searched for, where it is and which one is being shown */
         searched: "",
@@ -68,9 +72,14 @@ export class ReportPreview extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.keepLast = new KeepLast();
-        this.parameters = useParameters(this.props.reportId, () => this.props.definition);
+        this.parameters = useParameters(this.props.reportId, () => this.props.definition, this.props.initialValues);
         // After the one of the parameters. The panel is not left waiting for the first page
         onMounted(() => this.applyParameters());
+    }
+
+    /** They work with the whole report. */
+    get exportActions() {
+        return this.props.recordIds ? [] : exportActions.getEntries();
     }
 
     get hasParameters() {
@@ -94,7 +103,7 @@ export class ReportPreview extends Component {
 
     /** Arguments that identify what is being shown. */
     get execution() {
-        return { definition: this.props.definition, parameters: this.values };
+        return { definition: this.props.definition, parameters: this.values, record_ids: this.props.recordIds };
     }
 
     /** The errors are shown in place of the page, to keep the designer usable. */
@@ -110,6 +119,7 @@ export class ReportPreview extends Component {
             this.state.page = page;
             if (withGroups) {
                 this.state.groups = page.groups;
+                this.state.alerts = page.alerts;
             }
         });
     }
@@ -124,6 +134,7 @@ export class ReportPreview extends Component {
                 throw error;
             }
             this.state.page = null;
+            this.state.alerts = [];
             this.state.error = error.data?.message || error.message;
         } finally {
             this.state.isLoading = false;
@@ -190,15 +201,24 @@ export class ReportPreview extends Component {
     // Detail
     // -------------------------------------------------------------------------
 
-    getLinkTitle({ record }) {
+    getLinkTitle({ record, subreport }) {
+        if (subreport) {
+            return _t("Open the subreport");
+        }
         return record ? _t("Open the record") : _t("See the records of this total");
     }
 
-    async openLink({ record, group }) {
+    async openLink({ record, model, group, subreport, index }) {
+        if (subreport) {
+            await this.action.doAction(
+                await this.orm.call("emerald.report", "get_subreport_action", [this.props.reportId, subreport, index], this.execution)
+            );
+            return;
+        }
         if (record) {
             await this.action.doAction({
                 type: "ir.actions.act_window",
-                res_model: this.state.page.model,
+                res_model: model || this.state.page.model,
                 res_id: record,
                 views: [[false, "form"]],
             });
@@ -207,6 +227,20 @@ export class ReportPreview extends Component {
         await this.action.doAction(
             await this.orm.call("emerald.report", "get_group_action", [this.props.reportId, group], this.execution)
         );
+    }
+
+    async openAlert({ name, ids }) {
+        await this.action.doAction({
+            type: "ir.actions.act_window",
+            name,
+            res_model: this.state.page.model,
+            views: [
+                [false, "list"],
+                [false, "form"],
+            ],
+            domain: [["id", "in", ids]],
+            context: { active_test: false, create: false },
+        });
     }
 
     onZoomChange(ev) {
@@ -237,6 +271,7 @@ export class ReportPreview extends Component {
                 url: `/emerald_reports/${this.props.reportId}/${format}`,
                 data: {
                     company_ids: user.activeCompanies.map(({ id }) => id).join(","),
+                    ...(this.props.recordIds && { record_ids: this.props.recordIds.join(",") }),
                     ...(this.values && { parameters: JSON.stringify(this.values) }),
                 },
             })

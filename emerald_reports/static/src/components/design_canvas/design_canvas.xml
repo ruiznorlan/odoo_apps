@@ -34,6 +34,8 @@
                         <div t-else="" class="o_emerald_reports_element_text" t-out="this.getElementLabel(element)"/>
                         <div t-if="this.design.selectedElement() === element" class="o_emerald_reports_handle o_emerald_reports_handle_element"/>
                     </div>
+                    <div t-foreach="this.getOtherColumns(section)" t-as="column" t-key="column_index" class="o_emerald_reports_column position-absolute h-100 pe-none"
+                         t-attf-style="left: {{ this.toCss(column.x) }}; width: {{ this.toCss(column.width) }}"/>
                     <div t-if="this.design.guide() !== null" class="o_emerald_reports_guide" t-attf-style="left: {{ this.toCss(this.design.guide()) }}"/>
                     <div class="o_emerald_reports_handle o_emerald_reports_handle_section" title="Drag to change the height of the section"/>
                 </div>

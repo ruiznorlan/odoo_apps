@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.SubreportPanel">
+        <div class="o_emerald_reports_subreport mb-3">
+            <label class="d-block small text-muted mb-2">Report to print
+                <select class="form-select form-select-sm" name="subreport" t-on-change="(ev) => this.onReportChange(ev)">
+                    <option value="">Choose...</option>
+                    <option t-foreach="this.reports" t-as="report" t-key="report.id" t-att-value="report.id" t-att-selected="this.element.report_id === report.id" t-out="report.name"/>
+                </select>
+            </label>
+            <p t-if="!this.reports.length" class="small text-muted">There are no other reports. Create first the one to print here.</p>
+            <t t-if="this.subreport">
+                <div class="small text-muted">Only the records where</div>
+                <p t-if="!this.element.links.length" class="small mb-2">All of them: it is not linked.</p>
+                <div t-foreach="this.element.links" t-as="link" t-key="link.target" class="o_emerald_reports_link_row border rounded p-2 mb-2">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="flex-grow-1 fw-bold text-truncate" t-att-title="link.target" t-out="this.getTargetLabel(link)"/>
+                        <span class="small text-muted">is</span>
+                        <button class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.element.links.splice(link_index, 1)"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                    </div>
+                    <FieldButton t-props="this.fieldProps" name="'link_value'" field="link.value" onSelect="(field) => link.value = field"/>
+                </div>
+                <t t-if="this.element.links.length &lt; this.maxLinks">
+                    <button t-if="this.subreport.model" class="btn btn-sm btn-secondary w-100 mb-2" name="link_field" t-on-click="(ev) => this.onAddField(ev)">
+                        <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Link by a field</button>
+                    <select t-if="this.targets.length" class="form-select form-select-sm mb-2" name="link_target" aria-label="Link by a parameter" t-on-change="(ev) => this.onAddTarget(ev)">
+                        <option value="">Link by a parameter...</option>
+                        <option t-foreach="this.targets" t-as="target" t-key="target[0]" t-att-value="target[0]" t-out="target[1]"/>
+                    </select>
+                </t>
+            </t>
+            <label class="d-flex align-items-center gap-2 small mb-2">
+                <input type="checkbox" class="form-check-input m-0" name="on_demand" t-att-checked="this.element.on_demand" t-on-change="(ev) => this.onDemandChange(ev)"/>Print only a text, that opens it
+            </label>
+        </div>
+    </t>
+</templates>

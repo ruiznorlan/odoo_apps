@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.AlertDialog">
+        <Dialog title.translate="Alert">
+            <p class="text-muted small">It is shown when the report is opened, if some record meets the condition.</p>
+            <label class="d-block small text-muted mb-3">Name
+                <input type="text" class="form-control" name="alert_name" maxlength="200" autofocus="autofocus" placeholder="e.g. Overdue invoices" t-att-value="this.state.name" t-on-input="(ev) => this.state.name = ev.target.value"/>
+            </label>
+            <div class="small text-muted">Condition</div>
+            <button class="btn btn-secondary w-100 text-start text-truncate font-monospace mb-3" name="alert_condition" t-on-click="() => this.onEditCondition()">
+                <i class="oi me-1" data-icon="functions" role="img" aria-hidden="true"/><t t-if="this.state.condition" t-out="this.state.condition"/><t t-else="">Write the condition...</t></button>
+            <label class="d-block small text-muted">Message, with the data of the first record
+                <textarea class="form-control" name="alert_message" rows="2" maxlength="1000" placeholder="e.g. {name} is late" t-ref="this.messageRef" t-att-value="this.state.message" t-on-input="(ev) => this.state.message = ev.target.value"/>
+            </label>
+            <button class="btn btn-sm btn-secondary mt-1" name="alert_field" t-on-click="(ev) => this.onClickInsertField(ev)">Insert field</button>
+            <div t-if="this.state.error" class="text-danger mt-2" role="alert" t-out="this.state.error"/>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_alert_save btn btn-primary" t-on-click="() => this.onClickSave()">Apply</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:19+0000\n"
-"PO-Revision-Date: 2026-12-28 11:19+0000\n"
+"POT-Creation-Date: 2026-12-28 11:38+0000\n"
+"PO-Revision-Date: 2026-12-28 11:38+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -35,6 +35,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "% of the report"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "%(count)s labels of %(width)s × %(height)s cm (%(paper)s)"
 msgstr ""
 
 #. module: emerald_reports
@@ -111,6 +117,18 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "A detail with several columns cannot contain subreports."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "A field of a subreport can only be linked once."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "A field that is a relation is expected before a parameter of records."
 msgstr ""
@@ -140,6 +158,18 @@ msgstr ""
 #: code:addons/emerald_reports/engine/chart.py:0
 msgid ""
 "A pie chart shows up to %s categories. Show fewer of them, or use bars."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "A report cannot contain itself."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "A report cannot have more than %s alerts."
 msgstr ""
 
 #. module: emerald_reports
@@ -190,6 +220,26 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
+msgid "A subreport cannot be placed in the header nor the footer of the page."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "A subreport of this report no longer exists."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/subreport.py:0
+msgid ""
+"A subreport would have to be executed more than %s times. Link it by a "
+"field, or filter the records."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
 msgid "A text cannot have more than %s characters."
 msgstr ""
 
@@ -218,6 +268,12 @@ msgid "A value for each case"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Across"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model,name:emerald_reports.model_ir_actions_actions
 msgid "Action"
 msgstr ""
@@ -225,6 +281,12 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__active
 msgid "Active"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Add a field"
 msgstr ""
 
 #. module: emerald_reports
@@ -258,8 +320,26 @@ msgid "Add days, weeks, months, quarters or years"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Add the fields to print."
+msgstr ""
+
+#. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_sql_table_view_list
 msgid "After updating or installing modules, to allow their new columns"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+msgid "Alert"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Alerts"
 msgstr ""
 
 #. module: emerald_reports
@@ -330,6 +410,12 @@ msgid "All"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "All of them: it is not linked."
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__group_ids
 msgid "Allowed Groups"
 msgstr ""
@@ -342,7 +428,14 @@ msgid "Amount"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid "An image of the file is not valid."
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/formula_dialog/formula_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
@@ -383,6 +476,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "Ask when opening..."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Assistant"
 msgstr ""
 
 #. module: emerald_reports
@@ -431,6 +530,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Bars"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_styles.js:0
+msgid "Black and white"
 msgstr ""
 
 #. module: emerald_reports
@@ -559,6 +664,13 @@ msgid "Choose a field"
 msgstr ""
 
 #. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_import_view_form
+msgid ""
+"Choose a file exported from the list of reports of another database. Its "
+"reports are always added as new ones."
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/parameters.py:0
 msgid "Choose how “%s” depends on the other parameter."
@@ -583,6 +695,12 @@ msgid "Choose the records."
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Choose the rows and the value."
+msgstr ""
+
+#. module: emerald_reports
 #: model_terms:ir.actions.act_window,help:emerald_reports.emerald_report_sql_table_action
 msgid "Choose the tables that the SQL reports can read"
 msgstr ""
@@ -590,6 +708,7 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
 msgid "Choose..."
 msgstr ""
 
@@ -638,11 +757,24 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/column_popover/column_popover.xml:0
 #: code:addons/emerald_reports/static/src/components/pivot_panel/pivot_panel.xml:0
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__sql_column_ids
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 msgid "Columns"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Columns of the details"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Columns, optional"
 msgstr ""
 
 #. module: emerald_reports
@@ -672,7 +804,9 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.xml:0
+#: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "Condition"
 msgstr ""
 
@@ -714,6 +848,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_styles.js:0
+msgid "Corporate"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Count"
 msgstr ""
@@ -731,6 +871,7 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__create_uid
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__create_uid
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__create_uid
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__create_uid
 msgid "Created by"
 msgstr ""
@@ -738,12 +879,14 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__create_date
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__create_date
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__create_date
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__create_date
 msgid "Created on"
 msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "Cross-tab"
@@ -870,9 +1013,16 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_list
 msgid "Design"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Design Assistant"
 msgstr ""
 
 #. module: emerald_reports
@@ -900,17 +1050,21 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/formula_dialog/formula_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/parameter_form/print_parameters.xml:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_import_view_form
 msgid "Discard"
 msgstr ""
 
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__display_name
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__display_name
 msgid "Display Name"
@@ -929,6 +1083,12 @@ msgid "Distribute vertically"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.js:0
+msgid "Document"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,help:emerald_reports.field_emerald_report__sql_sample_id
 msgid "Document printed in the preview."
 msgstr ""
@@ -940,8 +1100,22 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Down"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
 msgid "Download PDF"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+msgid ""
+"Drag the fields to the sections, or answer a few questions to have a first "
+"design."
 msgstr ""
 
 #. module: emerald_reports
@@ -954,6 +1128,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/design_canvas/design_canvas.xml:0
 msgid "Drag to change the height of the section"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Each record in a label of the sheet"
 msgstr ""
 
 #. module: emerald_reports
@@ -972,6 +1152,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 msgid "Edit filter"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_styles.js:0
+msgid "Emerald"
 msgstr ""
 
 #. module: emerald_reports
@@ -1059,6 +1245,11 @@ msgid "Export"
 msgstr ""
 
 #. module: emerald_reports
+#: model:ir.actions.server,name:emerald_reports.emerald_report_action_export
+msgid "Export the Design"
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
 msgid "Field"
@@ -1074,6 +1265,16 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 msgid "Fields that it filters"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__file
+msgid "File"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__file_name
+msgid "File Name"
 msgstr ""
 
 #. module: emerald_reports
@@ -1210,6 +1411,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Grouped by"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
 msgid "Groups"
@@ -1223,6 +1430,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Height (cm)"
 msgstr ""
@@ -1284,6 +1492,7 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__id
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__id
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__id
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__id
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__id
 msgid "ID"
@@ -1298,6 +1507,25 @@ msgid "Image"
 msgstr ""
 
 #. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_import_view_form
+msgid "Import"
+msgstr ""
+
+#. module: emerald_reports
+#: model:ir.actions.act_window,name:emerald_reports.emerald_report_import_action
+#: model:ir.model,name:emerald_reports.model_emerald_report_import
+#: model:ir.ui.menu,name:emerald_reports.emerald_report_import_menu
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_import_view_form
+msgid "Import Reports"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/wizard/emerald_report_import.py:0
+msgid "Imported Reports"
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/engine/sql_source.py:0
 msgid "In an SQL report, the parameters are used in its query, as :p_name."
@@ -1307,6 +1535,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.js:0
 msgid "In each"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.js:0
+msgid "In several columns, the subreports can only be on demand."
 msgstr ""
 
 #. module: emerald_reports
@@ -1335,6 +1569,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/formula_dialog/formula_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Insert field"
@@ -1359,6 +1594,13 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+msgid ""
+"It is shown when the report is opened, if some record meets the condition."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid ""
 "It must give a color, as \"red\" or \"#C00000\". An empty text keeps the one"
@@ -1367,9 +1609,18 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.js:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.js:0
 msgid "It must give true or false, as in {field} > 100."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid ""
+"It replaces the columns, the groups and the totals of the design. You can "
+"undo it."
 msgstr ""
 
 #. module: emerald_reports
@@ -1398,6 +1649,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Labels"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Landscape"
 msgstr ""
@@ -1417,6 +1674,7 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__write_uid
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__write_uid
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__write_uid
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__write_uid
 msgid "Last Updated by"
 msgstr ""
@@ -1424,6 +1682,7 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__write_date
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__write_date
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__write_date
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__write_date
 msgid "Last Updated on"
 msgstr ""
@@ -1490,6 +1749,36 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Lines of the label"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "Link by a field"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "Link by a parameter"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "Link by a parameter..."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "List"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 msgid ""
 "List of values, one per line. Optionally, with the text to show: value | "
@@ -1512,6 +1801,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/report_design.js:0
 msgid "Maximum"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+msgid "Message, with the data of the first record"
 msgstr ""
 
 #. module: emerald_reports
@@ -1558,6 +1853,13 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Move up"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/formula_dialog/formula_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
@@ -1755,9 +2057,21 @@ msgid "One of the conditions"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "One of the subreports does not exist, or you cannot open it."
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.js:0
 msgid "One of the values of the list is not valid."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "One row per record, with groups and totals"
 msgstr ""
 
 #. module: emerald_reports
@@ -1810,6 +2124,12 @@ msgid "Only the first"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "Only the records where"
+msgstr ""
+
+#. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/models/emerald_report.py:0
 msgid ""
@@ -1832,6 +2152,13 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
+msgid "Open the subreport"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/pivot_panel/pivot_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
 msgid "Operation"
@@ -1854,6 +2181,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Orientation"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Other measures"
 msgstr ""
 
 #. module: emerald_reports
@@ -1903,6 +2236,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Paper size"
 msgstr ""
@@ -1975,6 +2309,12 @@ msgid "Print Time"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "Print only a text, that opens it"
+msgstr ""
+
+#. module: emerald_reports
 #: model:ir.model.fields,help:emerald_reports.field_emerald_report__show_in_print_menu
 msgid "Print the selected records from the Print menu of the data model."
 msgstr ""
@@ -2031,6 +2371,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.js:0
+msgid "Records that the alert looks for"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.js:0
 msgid "Records to take into account"
 msgstr ""
@@ -2056,6 +2402,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.xml:0
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.xml:0
@@ -2063,6 +2410,7 @@ msgstr ""
 #: code:addons/emerald_reports/static/src/components/pivot_panel/pivot_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.xml:0
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
 msgid "Remove"
 msgstr ""
 
@@ -2150,6 +2498,14 @@ msgid "Report saved"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "Report to print"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/controllers/main.py:0
 #: model:ir.actions.act_window,name:emerald_reports.emerald_report_action
 #: model:ir.ui.menu,name:emerald_reports.emerald_report_menu
 msgid "Reports"
@@ -2182,6 +2538,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/pivot_panel/pivot_panel.xml:0
 msgid "Rows"
 msgstr ""
@@ -2268,6 +2625,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
+msgid "See the records"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/report_preview/report_preview.js:0
 msgid "See the records of this total"
 msgstr ""
@@ -2298,6 +2661,12 @@ msgstr ""
 #. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 msgid "Shared among all companies"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Sheet"
 msgstr ""
 
 #. module: emerald_reports
@@ -2357,6 +2726,18 @@ msgstr ""
 #. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__source_type
 msgid "Source"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Space between columns (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
+msgid "Space between them (cm)"
 msgstr ""
 
 #. module: emerald_reports
@@ -2440,6 +2821,44 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/parameters.js:0
 msgid "Start of this year"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/actions/report_designer.xml:0
+msgid "Start with the assistant"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Style"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Style of the report"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
+msgid "Style..."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/field_explorer/field_explorer.js:0
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.js:0
+msgid "Subreport"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_canvas/design_canvas.js:0
+msgid "Subreport: %s"
 msgstr ""
 
 #. module: emerald_reports
@@ -2553,6 +2972,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/definition.py:0
+msgid "The columns of the detail are too narrow."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid "The condition of a running total cannot use other totals."
 msgstr ""
@@ -2609,6 +3034,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
+msgid "The details have a subreport: they can only have one column."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.xml:0
 msgid ""
 "The field decides the type and the list of values. Without fields, the "
@@ -2643,6 +3074,25 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/datasource.py:0
 msgid "The field “%s” has a type that reports cannot print yet."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/wizard/emerald_report_import.py:0
+msgid "The file is too large."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid ""
+"The file was exported by a newer version of the module. Update it first."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid "The file with the reports is damaged."
 msgstr ""
 
 #. module: emerald_reports
@@ -2789,6 +3239,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "The interval must be one of these texts: %s"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "The labels do not fit in the paper. Review the measures."
 msgstr ""
 
 #. module: emerald_reports
@@ -2945,6 +3401,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "The records to print are not valid."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/definition.py:0
 msgid "The report definition is not valid."
 msgstr ""
@@ -3002,6 +3464,14 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid ""
+"The subreports of this report are too long. Filter the records, or link "
+"them."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/models/emerald_report_sql_table.py:0
 msgid "The table of “%s” cannot be used in the reports."
 msgstr ""
@@ -3039,6 +3509,12 @@ msgstr ""
 msgid ""
 "There are %(count)s categories, more than the %(limit)s that a chart can "
 "show. Group the dates by month, or show only the first ones."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
+msgid "There are no other reports. Create first the one to print here."
 msgstr ""
 
 #. module: emerald_reports
@@ -3122,6 +3598,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid "There is no subreport to open."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "These two amounts cannot be operated. Use Amount() to get a number."
 msgstr ""
@@ -3134,8 +3616,20 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/wizard/emerald_report_import.py:0
+msgid "This is not a file with reports. Export it from the list of reports."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "This number is too large."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.js:0
+msgid "This record"
 msgstr ""
 
 #. module: emerald_reports
@@ -3230,8 +3724,17 @@ msgid "Top (cm)"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Top margin (cm)"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #. odoo-python
 #: code:addons/emerald_reports/engine/crosstab.py:0
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+#: code:addons/emerald_reports/static/src/core/report_assistant.js:0
 msgid "Total"
 msgstr ""
 
@@ -3263,6 +3766,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/formula_functions.js:0
 msgid "Totals"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
+msgid "Totals by rows and columns"
 msgstr ""
 
 #. module: emerald_reports
@@ -3300,6 +3809,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Type of code"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
+msgid "Type of report"
 msgstr ""
 
 #. module: emerald_reports
@@ -3357,6 +3872,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.xml:0
 #: code:addons/emerald_reports/static/src/components/pivot_panel/pivot_panel.xml:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
@@ -3383,6 +3899,18 @@ msgstr ""
 #. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 msgid "View Report"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/core/report_styles.js:0
+msgid "Warm"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/data_panel/data_panel.xml:0
+msgid "Warn when a record..."
 msgstr ""
 
 #. module: emerald_reports
@@ -3447,6 +3975,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Width (cm)"
 msgstr ""
@@ -3490,6 +4019,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+msgid "Write the condition..."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/running_total_dialog/running_total_dialog.js:0
 msgid "Write the name and choose the field."
 msgstr ""
@@ -3504,6 +4039,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.js:0
 msgid "Write the name of the parameter."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.js:0
+msgid "Write the name, the condition and the message."
 msgstr ""
 
 #. module: emerald_reports
@@ -3539,6 +4080,13 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/core/parameters.js:0
 msgid "Yesterday"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"You cannot open one of the subreports of this report. Ask for access to it."
 msgstr ""
 
 #. module: emerald_reports
@@ -3606,6 +4154,12 @@ msgid "e.g. Country"
 msgstr ""
 
 #. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+msgid "e.g. Overdue invoices"
+msgstr ""
+
+#. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 msgid "e.g. Sales Order"
 msgstr ""
@@ -3631,6 +4185,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/formula_dialog/formula_dialog.xml:0
 msgid "e.g. margin"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
+msgid "e.g. {name} is late"
 msgstr ""
 
 #. module: emerald_reports
@@ -3662,6 +4222,7 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.js:0
+#: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
 #: code:addons/emerald_reports/static/src/core/parameters.js:0
 msgid "is"
 msgstr ""
@@ -3696,6 +4257,12 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/highlight_dialog/highlight_dialog.js:0
 msgid "less than or equal to"
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-javascript
+#: code:addons/emerald_reports/static/src/components/design_canvas/design_canvas.js:0
+msgid "not chosen"
 msgstr ""
 
 #. module: emerald_reports
@@ -3737,6 +4304,12 @@ msgstr ""
 #. module: emerald_reports
 #. odoo-python
 #: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "“%(report)s” cannot be linked by “%(target)s”."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
 msgid ""
 "“%(report)s” has nothing to print for %(document)s. Review the filter or the"
 " query of the report."
@@ -3744,8 +4317,36 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid ""
+"“%(report)s” uses the model %(model)s, that this database does not have. "
+"Install its application first."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/subreport.py:0
+msgid ""
+"“%(value)s” cannot be linked with “%(target)s”: they are of different types."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/report_run.py:0
 msgid "“%(value)s” is not valid as %(code)s, or does not fit."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"“%s” already contains subreports. It cannot be placed in another report."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/subreport.py:0
+msgid "“%s” cannot be linked with a subreport."
 msgstr ""
 
 #. module: emerald_reports
@@ -3766,6 +4367,12 @@ msgstr ""
 msgid ""
 "“%s” is a view with data of other tables. Allow those tables and use them in"
 " the query."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_transfer.py:0
+msgid "“%s” is an SQL report. Only the SQL designers can import it."
 msgstr ""
 
 #. module: emerald_reports
@@ -3795,6 +4402,18 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid "“%s” prints a document: link its document with a field of this report."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid "“%s” uses totals: it cannot be grouped nor summarized."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/datasource.py:0
+msgid "“%s” uses totals: it cannot be linked with a subreport."
 msgstr ""

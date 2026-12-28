@@ -9,6 +9,7 @@ import {
     DATE_FORMATS,
     FIELD_WIDTHS,
     IMAGE_SOURCES,
+    MAX_COLUMNS,
     PAGE_FORMATS,
     PIVOT_TYPES,
     SPECIAL_FIELDS,
@@ -20,12 +21,13 @@ import { DataPanel } from "../data_panel/data_panel";
 import { FormulaDialog } from "../formula_dialog/formula_dialog";
 import { HighlightDialog } from "../highlight_dialog/highlight_dialog";
 import { PivotPanel } from "../pivot_panel/pivot_panel";
+import { SubreportPanel } from "../subreport_panel/subreport_panel";
 import { fromCm, toCm } from "../../core/units";
 
 /** Edits the selected object or section, or the page when nothing is selected. */
 export class PropertyPanel extends Component {
     static template = "emerald_reports.PropertyPanel";
-    static components = { DataPanel, FileInput, PivotPanel };
+    static components = { DataPanel, FileInput, PivotPanel, SubreportPanel };
 
     props = useProps({
         design: t.object(),
@@ -37,6 +39,7 @@ export class PropertyPanel extends Component {
     imageSources = IMAGE_SOURCES;
     symbologies = Object.entries(BARCODE_SYMBOLOGIES);
     pivotTypes = PIVOT_TYPES;
+    maxColumns = MAX_COLUMNS;
     specialFields = Object.entries(SPECIAL_FIELDS);
     numberOptions = [
         ["thousands", _t("Thousands separator"), true],
@@ -88,6 +91,15 @@ export class PropertyPanel extends Component {
             : this.sectionOptions;
     }
 
+    hasText({ type, on_demand: onDemand }) {
+        return ["text", "barcode"].includes(type) || (type === "subreport" && onDemand);
+    }
+
+    /** The subreports have their own style, unless only their text is printed. */
+    isDrawn({ type, on_demand: onDemand }) {
+        return type !== "subreport" || onDemand;
+    }
+
     canGrow({ type }, section) {
         return ["text", "field"].includes(type) && !["page_header", "page_footer"].includes(section.type);
     }
@@ -132,9 +144,11 @@ export class PropertyPanel extends Component {
     // -------------------------------------------------------------------------
 
     /** Return the properties of an object or a section that can depend on a formula. */
-    getConditions({ type, elements }) {
+    getConditions({ type, elements, on_demand: onDemand }) {
         let names;
-        if (elements) {
+        if (type === "subreport" && !onDemand) {
+            names = ["hidden"];
+        } else if (elements) {
             names = ["page_header", "page_footer"].includes(type)
                 ? ["hidden", "background"]
                 : ["hidden", "background", "new_page_before", "new_page_after"];
@@ -172,8 +186,8 @@ export class PropertyPanel extends Component {
         });
     }
 
-    canHighlight({ type }) {
-        return !["line", "box", "image", "barcode", ...PIVOT_TYPES].includes(type);
+    canHighlight({ type, on_demand: onDemand }) {
+        return (type !== "subreport" || onDemand) && !["line", "box", "image", "barcode", ...PIVOT_TYPES].includes(type);
     }
 
     onClickHighlight(element) {
@@ -298,6 +312,8 @@ export class PropertyPanel extends Component {
                 return _t("Chart");
             case "crosstab":
                 return _t("Cross-tab");
+            case "subreport":
+                return _t("Subreport");
             case "special":
                 return SPECIAL_FIELDS[special].label;
         }
@@ -349,11 +365,24 @@ export class PropertyPanel extends Component {
     }
 
     onMarginChange(ev, margin) {
-        const previous = toCm(this.design.state.definition.page[margin]);
+        const previous = toCm(this.design.state.definition.page[margin] || 0);
         const value = this.readNumber(ev, previous, { max: 10 });
         if (value !== null) {
             this.updatePage(ev, { [margin]: fromCm(value) }, previous);
         }
+    }
+
+    onColumnsChange(ev) {
+        const { columns: previous = 1 } = this.design.state.definition.page;
+        const value = Math.round(this.readNumber(ev, previous, { min: 1, max: MAX_COLUMNS }) ?? previous);
+        const { elements } = this.design.getSection("detail");
+        if (value > 1 && elements.some(({ type, on_demand: onDemand }) => type === "subreport" && !onDemand)) {
+            ev.target.value = previous;
+            this.notification.add(_t("The details have a subreport: they can only have one column."), { type: "warning" });
+            return;
+        }
+        ev.target.value = value;
+        this.updatePage(ev, { columns: value }, previous);
     }
 
     updatePage(ev, values, previous) {

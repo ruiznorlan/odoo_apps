@@ -2,6 +2,7 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, t, useProps } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
 import { BARCODE_SYMBOLOGIES, CHART_KINDS, getSectionKey, OPERATIONS, SPECIAL_FIELDS } from "../../core/report_design";
 import { POINTS_PER_CM } from "../../core/units";
@@ -44,6 +45,10 @@ export class DesignCanvas extends Component {
                 const values = element.values.map((value) => value.label || this.design.getValueLabel(value));
                 return `${fields.map(({ field }) => this.design.getFieldLabel(field)).join(" × ")}: ${values.join(", ")}`;
             }
+            case "subreport": {
+                const name = this.design.subreports().find(({ id }) => id === element.report_id)?.name;
+                return element.on_demand && element.text ? element.text : _t("Subreport: %s", name || _t("not chosen"));
+            }
             case "field":
                 return this.design.fieldLabels[element.field] || element.field;
             case "summary": {
@@ -76,6 +81,13 @@ export class DesignCanvas extends Component {
     /** Return a length of the paper in the current zoom, as CSS. */
     toCss(points) {
         return `${(points * this.design.zoom()) / 100}pt`;
+    }
+
+    /** Return where the other columns of the details go. */
+    getOtherColumns({ type }) {
+        const { columns = 1, column_gap: gap = 0 } = this.design.state.definition.page;
+        const width = this.design.detailWidth();
+        return type === "detail" ? Array.from({ length: columns - 1 }, (_, index) => ({ x: (index + 1) * (width + gap), width })) : [];
     }
 
     getSectionStyle({ height, background }) {

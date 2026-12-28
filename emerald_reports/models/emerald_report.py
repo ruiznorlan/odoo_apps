@@ -123,7 +123,7 @@ class EmeraldReport(models.Model):
             report.sql_warning = '\n'.join(warnings)
 
     def _check_sql_columns(self):
-        check_columns(self.env, self.definition, {column.name: column.type for column in self.sudo().sql_column_ids})
+        check_columns(self.env, normalize_definition(self.env, self.definition), {column.name: column.type for column in self.sudo().sql_column_ids})
 
     @api.constrains('source_type', 'model_id', 'sql_query', 'show_in_print_menu')
     def _check_source(self):
@@ -157,7 +157,7 @@ class EmeraldReport(models.Model):
             if report.model_id and report.model not in self.env:
                 raise ValidationError(self.env._("The data model of this report is not available."))
             if report.model_id:  # otherwise, see _check_source
-                check_definition_fields(self.env[report.model], report.definition)
+                check_definition_fields(self.env[report.model], normalize_definition(self.env, report.definition))
 
     @api.constrains('definition')
     def _check_subreports(self):

@@ -9,13 +9,15 @@ import { useService } from "@web/core/utils/hooks";
 import { ControlPanel } from "@web/search/control_panel/control_panel";
 import { useSetupAction } from "@web/search/action_hook";
 import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { AssistantDialog } from "../components/assistant_dialog/assistant_dialog";
 import { DesignCanvas } from "../components/design_canvas/design_canvas";
 import { DesignToolbar } from "../components/design_toolbar/design_toolbar";
 import { FieldExplorer } from "../components/field_explorer/field_explorer";
 import { PropertyPanel } from "../components/property_panel/property_panel";
 import { ReportPreview } from "../components/report_preview/report_preview";
 import { useResizeHandle } from "../core/draggable";
-import { getPivotFields, isField, ReportDesign } from "../core/report_design";
+import { isEmptyDesign } from "../core/report_assistant";
+import { getOtherFields, isField, ReportDesign } from "../core/report_design";
 import { PIXELS_PER_POINT, POINTS_PER_CM, snap } from "../core/units";
 
 const ARROW_MOVES = {
@@ -42,6 +44,7 @@ export class ReportDesigner extends Component {
 
     setup() {
         this.orm = useService("orm");
+        this.dialog = useService("dialog");
         this.fieldService = useService("field");
         this.notification = useService("notification");
         this.reportId = this.props.action.context.active_id;
@@ -97,6 +100,7 @@ export class ReportDesigner extends Component {
                 ? await this.orm.call("emerald.report", "get_sql_fields", [this.reportId])
                 : undefined;
         this.design = new ReportDesign(report.definition);
+        this.design.subreports.set(await this.orm.call("emerald.report", "get_available_subreports", [this.reportId]));
         await this.loadFormulas(report.definition);
         await this.loadFieldLabels(report);
         this.design.loadNames();
@@ -129,12 +133,20 @@ export class ReportDesigner extends Component {
             ...definition.data.rules.map(({ field }) => field),
             ...definition.running_totals.map(({ field }) => field),
             ...definition.sections.flatMap(({ elements }) =>
-                elements.flatMap((element) => (element.field ? [element.field] : getPivotFields(element)))
+                elements.flatMap((element) => (element.field ? [element.field] : getOtherFields(element)))
             ),
         ];
         await Promise.all(
             [...new Set(paths)].filter(isField).map((path) => this.design.loadField(this.fieldService, model, path))
         );
+    }
+
+    get isEmpty() {
+        return isEmptyDesign(this.design);
+    }
+
+    openAssistant() {
+        this.dialog.add(AssistantDialog, { design: this.design, resModel: this.report.model || "", columns: this.columns });
     }
 
     // -------------------------------------------------------------------------

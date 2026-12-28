@@ -12,6 +12,12 @@ export class ReportViewer extends Component {
     static components = { ControlPanel, ReportPreview };
 
     props = useProps(standardActionServiceProps);
+
+    /** What a subreport on demand is opened with. `null` are all the records. */
+    get options() {
+        const { record_ids: recordIds, parameters } = this.props.action.params || {};
+        return { record_ids: recordIds ?? undefined, parameters };
+    }
 }
 
 registry.category("actions").add("emerald_reports.viewer", ReportViewer);

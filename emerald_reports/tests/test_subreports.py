@@ -2,10 +2,11 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import io
+import json
 
 from openpyxl import load_workbook
 
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, tagged
 
 from .common import EmeraldReportsCommon
@@ -264,3 +265,32 @@ class TestSubreports(EmeraldReportsCommon):
         report = self.make_main(self.subreport())
         with self.assertRaisesRegex(ValidationError, "several columns"):
             report.definition = {**report.definition, 'page': {**report.definition['page'], 'columns': 2}}
+
+    def test_available_subreports(self):
+        main = self.make_main(self.subreport(()))
+        child = self.child.with_user(self.designer)
+        available = {report['id'] for report in main.with_user(self.designer).get_available_subreports()}
+        self.assertIn(self.child.id, available)
+        self.assertNotIn(main.id, available)
+        # It already has one
+        self.assertNotIn(main.id, {report['id'] for report in child.get_available_subreports()})
+        with self.assertRaises(AccessError):
+            main.with_user(self.report_user).get_available_subreports()
+
+    def test_check_the_condition_of_an_alert(self):
+        report = self.create_report()
+        self.assertEqual(report.check_formula(report.definition, '{color} > 5', condition='alert'), {'type': 'boolean'})
+        self.assertIn('error', report.check_formula(report.definition, '{color} +', condition='alert'))
+
+    def test_report_of_a_previous_version(self):
+        """ What was saved without the last options is still valid, also in the other places that read it. """
+        report = self.create_report(detail=(12, [self.element('n', 'field', field='name')]))
+        definition = {key: value for key, value in report.definition.items() if key != 'alerts'}
+        definition['page'] = {key: value for key, value in definition['page'].items() if key not in ('columns', 'column_gap')}
+        self.env.cr.execute("UPDATE emerald_report SET definition = %s WHERE id = %s", [json.dumps(definition), report.id])
+        report.invalidate_recordset()
+        report._check_definition_fields()
+        report._check_subreports()
+        self.assertTrue(report.get_page(with_groups=True)['page_count'])
+        self.assertTrue(self.make_main(self.subreport((), report)).get_page()['page_count'])
+        self.assertTrue(report._export_reports())
