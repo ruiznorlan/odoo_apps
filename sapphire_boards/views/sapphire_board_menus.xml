@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="sapphire_boards_menu_root" name="Sapphire Boards" sequence="181"
+              groups="base.group_user" web_icon="sapphire_boards,static/description/icon.png">
+        <menuitem id="sapphire_board_menu" name="Boards" action="sapphire_board_action" sequence="10"/>
+    </menuitem>
+</odoo>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sapphire_board_view_search" model="ir.ui.view">
+        <field name="name">sapphire.board.view.search</field>
+        <field name="model">sapphire.board</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="owner_id"/>
+                <filter name="my_boards" string="My Boards" domain="[('owner_id', '=', uid)]"/>
+                <separator/>
+                <filter name="inactive" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="sapphire_board_view_list" model="ir.ui.view">
+        <field name="name">sapphire.board.view.list</field>
+        <field name="model">sapphire.board</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="owner_id" widget="many2one_avatar_user"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="sapphire_board_view_form" model="ir.ui.view">
+        <field name="name">sapphire.board.view.form</field>
+        <field name="model">sapphire.board</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. Sales of the year"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="owner_id"/>
+                            <field name="company_id" groups="base.group_multi_company" placeholder="Every company"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Can view">
+                            <field name="reader_ids" string="People" widget="many2many_tags"/>
+                            <field name="reader_group_ids" string="Groups" widget="many2many_tags"/>
+                        </group>
+                        <group string="Can edit">
+                            <field name="editor_ids" string="People" widget="many2many_tags"/>
+                            <field name="editor_group_ids" string="Groups" widget="many2many_tags"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="sapphire_board_action" model="ir.actions.act_window">
+        <field name="name">Boards</field>
+        <field name="res_model">sapphire.board</field>
+        <field name="path">sapphire-boards</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">What do you want to know?</p>
+            <p>Create a board and add the charts that answer it.</p>
+        </field>
+    </record>
+</odoo>

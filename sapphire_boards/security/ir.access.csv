@@ -1,0 +1,10 @@
+id,name,model_id,group_id/id,operation,domain
+sapphire_board_access_read,Sapphire Board: own and shared boards,sapphire.board,base.group_user,r,"['|', '|', '|', '|', ('owner_id', '=', user.id), ('reader_ids', 'in', user.ids), ('reader_group_ids', 'in', user.all_group_ids.ids), ('editor_ids', 'in', user.ids), ('editor_group_ids', 'in', user.all_group_ids.ids)]"
+sapphire_board_access_update,Sapphire Board: editors change the board,sapphire.board,base.group_user,u,"['|', '|', ('owner_id', '=', user.id), ('editor_ids', 'in', user.ids), ('editor_group_ids', 'in', user.all_group_ids.ids)]"
+sapphire_board_access_owner,Sapphire Board: owners create and delete,sapphire.board,base.group_user,cd,"[('owner_id', '=', user.id)]"
+sapphire_board_access_manager,Sapphire Board: administrators manage every board,sapphire.board,sapphire_boards.sapphire_boards_group_manager,crud,
+sapphire_board_access_multi_company,Sapphire Board: multi-company,sapphire.board,,crud,"[('company_id', 'in', company_ids + [False])]"
+sapphire_piece_access_read,Sapphire Piece: pieces of the boards that can be read,sapphire.piece,base.group_user,r,"['|', '|', '|', '|', ('board_id.owner_id', '=', user.id), ('board_id.reader_ids', 'in', user.ids), ('board_id.reader_group_ids', 'in', user.all_group_ids.ids), ('board_id.editor_ids', 'in', user.ids), ('board_id.editor_group_ids', 'in', user.all_group_ids.ids)]"
+sapphire_piece_access_editor,Sapphire Piece: editors change the pieces,sapphire.piece,base.group_user,cud,"['|', '|', ('board_id.owner_id', '=', user.id), ('board_id.editor_ids', 'in', user.ids), ('board_id.editor_group_ids', 'in', user.all_group_ids.ids)]"
+sapphire_piece_access_manager,Sapphire Piece: administrators manage every piece,sapphire.piece,sapphire_boards.sapphire_boards_group_manager,crud,
+sapphire_piece_access_multi_company,Sapphire Piece: multi-company,sapphire.piece,,crud,"[('board_id.company_id', 'in', company_ids + [False])]"

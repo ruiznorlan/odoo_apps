@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_groups_privilege_sapphire_boards" model="res.groups.privilege">
+        <field name="name">Sapphire Boards</field>
+        <field name="sequence">51</field>
+        <field name="category_id" ref="base.module_category_productivity"/>
+    </record>
+
+    <record id="sapphire_boards_group_manager" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="sequence">30</field>
+        <field name="comment">Manage the boards of everyone. Every employee can already create boards and share them.</field>
+        <field name="privilege_id" ref="res_groups_privilege_sapphire_boards"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
+</odoo>
