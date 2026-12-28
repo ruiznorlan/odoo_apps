@@ -321,6 +321,8 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
     def test_user_of_the_templates(self):
         user = self.env.ref('emerald_reports_account.user_template').sudo()
         self.assertFalse(user.active or user.password)
+        with self.assertRaisesRegex(UserError, "cannot be deleted"):
+            user.unlink()
         definition = copy.deepcopy(self.report.definition)
         definition['sections'][2]['elements'].append({
             'id': 'user', 'type': 'special', 'special': 'user_name', 'x': 200, 'y': 0, 'width': 200, 'height': 12, 'style': {},
@@ -368,8 +370,20 @@ class TestInvoiceTemplate(HttpCase, AccountTestInvoicingCommon):
                             change()
             self.assertEqual(template.has_access('write'), allowed)
         # The other reports are still up to the designers
-        other = self.report.sudo(False).with_user(self.designer).copy({'is_invoice_template': False})
+        other = self.report.sudo(False).with_user(self.designer).copy()
+        self.assertFalse(other.is_invoice_template)
         other.name = "Mine"
+        self.assertTrue(self.report.sudo(False).with_user(self.manager).copy().is_invoice_template)
+
+    def test_time_zone_of_the_sender(self):
+        """ The query does not get the one of the technical user. """
+        self.env.user.sudo().tz = 'America/Costa_Rica'
+        with patch.object(type(self.report), '_prepare_run', autospec=True, side_effect=UserError("Stop")) as prepare:
+            with self.assertRaises(UserError):
+                self.render(self.invoices[0], tz=False)
+        env = prepare.call_args.args[0].env
+        self.assertEqual(str(env.tz), 'America/Costa_Rica')
+        self.assertEqual(env.user, self.env.ref('emerald_reports_account.user_template'))
 
     def test_template_of_a_company(self):
         action = self.report.invoice_action_id

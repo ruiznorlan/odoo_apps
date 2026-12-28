@@ -16,7 +16,6 @@ from datetime import date
 from functools import partial
 
 from odoo.exceptions import ValidationError
-from odoo.tools.misc import get_lang
 
 from .formats import DATE_FORMATS, DEFAULT_FORMAT, MAX_DECIMALS, NEGATIVE_FORMATS
 from .formulas import MAX_FORMULA_LENGTH
@@ -401,8 +400,8 @@ class _Normalizer:
             'alerts': self._alerts(definition.get('alerts', [])),
             'sections': [self._section(section) for section in sections],
         }
-        # The one in which its texts are written
-        result['lang'] = self._match(definition.get('lang') or get_lang(self.env).code, LANGUAGE_RE)
+        # The one in which its texts are written, empty if it is unknown
+        result['lang'] = self._match(definition['lang'], LANGUAGE_RE) if definition.get('lang') else ''
         result['translations'] = self._translations(definition.get('translations', {}), result)
         return result
 

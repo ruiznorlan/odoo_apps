@@ -5,6 +5,7 @@
 ### Cambiado
 
 - Solo quien administra la contabilidad puede marcar un reporte como plantilla de factura, o cambiar una plantilla, sus subreportes y sus imágenes.
+- Al duplicar una plantilla sin ese permiso, la copia es un reporte normal.
 - Las plantillas se imprimen con los permisos de un usuario técnico de facturación, sea quien sea quien envíe la factura.
 
 ### Seguridad

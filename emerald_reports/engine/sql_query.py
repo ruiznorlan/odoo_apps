@@ -171,7 +171,7 @@ def run_query(env, query, limit, record_id=None, parameters=()):
         'user_id': str(env.uid),
         'company_ids': ','.join(map(str, env.companies.ids)),
         'lang': get_lang(env).code,
-        'tz': env.user.tz or 'UTC',
+        'tz': str(env.tz),
         'record_id': str(record_id or ''),
     }
     _name, info = connection_info_for(env.cr.dbname)

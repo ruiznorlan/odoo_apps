@@ -241,7 +241,13 @@ class EmeraldReport(models.Model):
 
     def _prepare_create_values(self, vals_list):
         # Once completed with the default values, that may come from the context
-        return [self._normalize_vals(vals) for vals in super()._prepare_create_values(vals_list)]
+        vals_list = [self._normalize_vals(vals) for vals in super()._prepare_create_values(vals_list)]
+        for vals in vals_list:
+            definition = vals.get('definition')
+            if definition and not definition['lang'] and not definition['translations']:
+                # Whoever creates it writes its texts. With translations, it comes from somewhere else
+                vals['definition'] = {**definition, 'lang': get_lang(self.env).code}
+        return vals_list
 
     @api.model_create_multi
     def create(self, vals_list):

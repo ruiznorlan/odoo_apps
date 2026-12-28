@@ -165,7 +165,7 @@ class TestDefinition(EmeraldReportsCommon):
         report = self.env['emerald.report'].create({
             'name': "New", 'model_id': self.env['ir.model']._get_id('res.partner'),
         })
-        self.assertEqual(report.definition, normalize_definition(self.env, default_definition()))
+        self.assertEqual(report.definition, {**normalize_definition(self.env, default_definition()), 'lang': 'en_US'})
 
     def test_default_from_context_is_validated(self):
         reports = self.env['emerald.report'].with_context(default_definition={'version': 2})

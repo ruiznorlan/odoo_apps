@@ -84,6 +84,14 @@ class EmeraldReport(models.Model):
             self._update_invoice_actions()
         return result
 
+    def copy_data(self, default=None):
+        vals_list = super().copy_data(default)
+        if self._get_locked_ids() and 'is_invoice_template' not in (default or {}):
+            # The designers prepare their changes in a copy
+            for vals in vals_list:
+                vals['is_invoice_template'] = False
+        return vals_list
+
     def unlink(self):
         actions_sudo = self.sudo().invoice_action_id
         result = super().unlink()

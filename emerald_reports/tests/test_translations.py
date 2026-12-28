@@ -67,6 +67,16 @@ class TestTranslations(EmeraldReportsCommon):
         self.translate(es_ES={"Customer": "Cliente"})
         self.assertIn("Customer", self.texts(self.get_page('es_CR')))
 
+    def test_unknown_original_language(self):
+        """ The reports of previous versions do not tell their language: it is not the one of whoever opens them. """
+        definition = {**self.report.definition, 'translations': {'es_CR': {"Customer": "Cliente"}}}
+        del definition['lang']
+        self.report.with_context(lang='es_CR').definition = definition
+        self.assertFalse(self.report.definition['lang'])
+        self.env['res.lang']._activate_lang('es_ES')
+        self.assertIn("Cliente", self.texts(self.get_page('es_ES')))
+        self.assertEqual(self.report.copy({'definition': {**definition, 'translations': {}}}).definition['lang'], 'en_US')
+
     def test_codes_of_the_languages(self):
         self.translate(**{'sr@latin': {"Customer": "Kupac"}, 'sr@Cyrl': {"Customer": "Купац"}})
         self.assertEqual(set(self.report.definition['translations']), {'sr@latin', 'sr@Cyrl'})

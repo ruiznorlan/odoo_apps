@@ -15,3 +15,10 @@ class EmeraldReportColumn(models.Model):
         if operation != 'read' and (locked_ids := self.env['emerald.report']._get_locked_ids()):
             domain &= Domain('report_id', 'not in', locked_ids)
         return domain
+
+    def write(self, vals):
+        result = super().write(vals)
+        if 'report_id' in vals:
+            # Neither can they be moved to a template
+            self.check_access('write')
+        return result

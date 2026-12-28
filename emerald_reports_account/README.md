@@ -19,7 +19,9 @@ Desarrollado por Norlan Ruiz con ayuda de inteligencia artificial (Claude Code).
 
 Las plantillas leen los datos con el usuario técnico «Emerald Reports: invoice templates», que el módulo crea archivado y sin contraseña. Tiene los permisos de una persona de facturación. Así la factura sale igual para todos: quien la envía, el portal y los envíos automáticos.
 
-Si una plantilla usa un campo que facturación no puede leer, como los datos privados de un empleado, la factura no se imprime y Odoo muestra el error de acceso. Para permitir más datos, un administrador puede añadir grupos a ese usuario. Hágalo con cuidado: lo que él lea puede acabar en una factura.
+Si una plantilla usa un campo que facturación no puede leer, como los datos privados de un empleado, la factura no se imprime y Odoo muestra el error de acceso. Para permitir más datos, un administrador puede añadir grupos a ese usuario. Hágalo con cuidado: lo que él lea puede acabar en una factura. No lo borre: sin él no se imprimiría ninguna plantilla.
+
+En las consultas SQL, `:user_id` es ese usuario técnico, no quien envía la factura. `:tz` sí es la zona horaria de quien la envía.
 
 ## Qué recibe el cliente
 
