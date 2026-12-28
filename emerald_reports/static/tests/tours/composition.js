@@ -14,6 +14,11 @@ const chooseField = (button, name) => [
 // The helper of the tours cannot focus the elements of an SVG
 const clickInPage = ({ anchor }) => anchor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
+const pressOn = (keys) => async (helpers) => {
+    helpers.anchor.focus();
+    await helpers.press(keys);
+};
+
 registry.category("web_tour.tours").add("emerald_reports_assistant", {
     steps: () => [
         { trigger: ".o_emerald_reports_welcome button", run: "click" },
@@ -48,6 +53,23 @@ registry.category("web_tour.tours").add("emerald_reports_translations", {
         { trigger: ".o_emerald_reports_save:not(:enabled)" },
         { trigger: ".o_emerald_reports_toolbar [name=translate]", run: "click" },
         { trigger: ".o_emerald_reports_translations textarea:first:value(Nom : {name})" },
+    ],
+});
+
+registry.category("web_tour.tours").add("emerald_reports_keyboard", {
+    steps: () => [
+        { trigger: "[data-section=report_header] .o_emerald_reports_section_name", run: pressOn("Enter") },
+        { trigger: "[data-section=report_header] .o_emerald_reports_section_name[aria-pressed=true]" },
+        { trigger: ".o_emerald_reports_item[data-kind=line]", run: pressOn("Enter") },
+        { trigger: `${body("report_header")} .o_emerald_reports_element_line[aria-pressed=true]`, run: pressOn("Shift+ArrowLeft") },
+        { trigger: `${body("report_header")} .o_emerald_reports_element_line`, run: pressOn("Shift+ArrowDown") },
+        { trigger: ".o_emerald_reports_item[data-kind=box]", run: pressOn("Enter") },
+        { trigger: `${body("report_header")} .o_emerald_reports_element_box[aria-pressed=true]`, run: pressOn("Shift+ArrowDown") },
+        { trigger: `${body("report_header")} .o_emerald_reports_element_box`, run: pressOn("ArrowRight") },
+        { trigger: ".o_emerald_reports_save", run: pressOn("Enter") },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+        { trigger: ".o_emerald_reports_tab_preview", run: pressOn("Enter") },
+        { trigger: ".o_emerald_reports_page[role=group][aria-label='Page 1 of 1']" },
     ],
 });
 

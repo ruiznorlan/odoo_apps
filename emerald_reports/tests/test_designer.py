@@ -251,6 +251,17 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
         texts = self.texts(report.get_page())
         self.assertCountEqual([text for text in texts if text.startswith("Total") or text == "8"], ["Total City 1", "Total City 7", "Total", "8"])
 
+    def test_keyboard_tour(self):
+        """ Everything can be done without a mouse. """
+        report = self.create_report(report_header=(60, []))
+        self.open_designer(report, 'emerald_reports_keyboard')
+        box, line = report.definition['sections'][0]['elements']
+        page = report.definition['page']
+        millimeter = 72 / 25.4
+        self.assertAlmostEqual(line['width'], 612 - page['margin_left'] - page['margin_right'] - millimeter, places=1)
+        self.assertEqual(line['height'], 0.75)
+        self.assertAlmostEqual(box['height'], 56.69 + millimeter, places=1)
+
     def test_translations_tour(self):
         self.env['res.lang']._activate_lang('fr_FR')
         # The second one has nothing to translate

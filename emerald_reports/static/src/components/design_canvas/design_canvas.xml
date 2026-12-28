@@ -9,7 +9,7 @@
                  class="o_emerald_reports_section d-flex" t-att-class="{ o_selected: this.isSectionSelected(section), o_emerald_reports_hidden: section.hidden }"
                  t-att-data-section="this.getSectionKey(section)">
                 <button class="o_emerald_reports_section_name btn text-start" t-on-click="() => this.design.select(this.getSectionKey(section))"
-                        t-att-title="this.design.getSectionLabel(section)" t-out="this.design.getSectionLabel(section)"/>
+                        t-att-title="this.design.getSectionLabel(section)" t-att-aria-pressed="this.isSectionSelected(section) ? 'true' : 'false'" t-out="this.design.getSectionLabel(section)"/>
                 <div class="o_emerald_reports_ruler o_emerald_reports_ruler_side" t-attf-style="height: {{ this.toCss(section.height) }}">
                     <span t-foreach="this.getRulerMarks(section.height)" t-as="cm" t-key="cm" t-attf-style="top: {{ cm * this.design.zoom() / 100 }}cm" t-out="cm || ''"/>
                 </div>
@@ -21,7 +21,7 @@
                          t-attf-class="o_emerald_reports_element_{{ element.type }}"
                          t-att-class="{ o_selected: this.design.isSelected(element.id) }"
                          t-att-style="this.getElementStyle(element)" t-att-data-id="element.id" t-att-data-type="element.type"
-                         t-att-aria-label="this.getElementLabel(element) || element.type"
+                         t-att-aria-label="this.getElementLabel(element) || element.type" t-att-aria-pressed="this.design.isSelected(element.id) ? 'true' : 'false'"
                          t-on-pointerdown="(ev) => this.onElementPointerDown(ev, section, element)"
                          t-on-click="(ev) => this.onElementClick(ev, section, element)"
                          t-on-keydown="(ev) => this.onElementKeydown(ev, section, element)">

@@ -861,6 +861,22 @@ export class ReportDesign {
         }
     }
 
+    /** Make the selection a little larger, with its columns, or smaller. The lines keep their thickness. */
+    grow(dx, dy) {
+        const elements = this.selectedElements();
+        // Before changing any of them, as they could match the columns of the others
+        const columns = elements.map((element) => this.getColumns([element], elements));
+        for (const [index, element] of elements.entries()) {
+            const isLine = element.type === "line";
+            const isHorizontal = element.width >= element.height;
+            const values = {
+                ...(dx && !(isLine && !isHorizontal) && { width: element.width + dx }),
+                ...(dy && !(isLine && isHorizontal) && { height: element.height + dy }),
+            };
+            this.resizeElement(element, this.find(element.id).section, values, columns[index]);
+        }
+    }
+
     /**
      * Return where an object sticks to the edges of the others, if it is close to one.
      *

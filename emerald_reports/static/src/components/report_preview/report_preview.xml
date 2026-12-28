@@ -40,7 +40,7 @@
                 </t>
             </div>
             <div class="d-flex flex-grow-1 overflow-hidden">
-            <form t-if="this.hasParameters and this.state.showParameters" class="o_emerald_reports_parameters d-flex flex-column border-end bg-view" aria-label="Parameters"
+            <form t-if="this.hasParameters and this.state.showParameters" class="o_emerald_reports_parameter_panel d-flex flex-column border-end bg-view" aria-label="Parameters"
                   t-on-submit.prevent="() => this.applyParameters()">
                 <div class="flex-grow-1 overflow-auto p-3">
                     <ParameterForm parameters="this.parameters.state.parameters" values="this.parameters.state.values"/>
@@ -62,7 +62,8 @@
                     <button t-if="alert.ids.length" class="btn btn-sm btn-secondary text-nowrap" t-on-click="() => this.openAlert(alert)">See the records</button>
                 </div>
                 <div t-if="this.state.error" class="alert alert-warning mx-auto" role="alert" t-out="this.state.error"/>
-                <svg t-if="this.state.page" class="o_emerald_reports_page d-block mx-auto shadow" t-att-style="this.getSvgStyle(this.state.page)"
+                <span class="visually-hidden" role="status" t-out="this.pageStatus"/>
+                <svg t-if="this.state.page" class="o_emerald_reports_page d-block mx-auto shadow" role="group" t-att-aria-label="this.pageStatus" t-att-style="this.getSvgStyle(this.state.page)"
                      t-attf-viewBox="0 0 {{ this.state.page.width }} {{ this.state.page.height }}"
                      t-att-data-page="this.state.page.number">
                     <t t-foreach="this.state.page.items" t-as="item" t-key="item_index">

@@ -189,6 +189,12 @@ export class ReportPreview extends Component {
         );
     }
 
+    /** Read aloud when the page changes. */
+    get pageStatus() {
+        const { page } = this.state;
+        return page ? _t("Page %(number)s of %(total)s", { number: page.number, total: page.page_count }) : "";
+    }
+
     get searchStatus() {
         const { searched, matches, match } = this.state;
         if (!searched) {

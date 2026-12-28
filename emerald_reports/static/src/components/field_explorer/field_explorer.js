@@ -179,7 +179,8 @@ export class FieldExplorer extends Component {
     onKeydown(ev, item) {
         if (ev.key === "Enter") {
             ev.preventDefault();
-            this.props.onAdd(item);
+            // Without a mouse, the section is chosen before
+            this.props.onAdd(item, this.props.design.selection()?.sectionKey);
         } else if (ev.key === "ArrowRight" && this.canOpen(item) && !item.isOpen) {
             // The designer would also move the selection
             ev.preventDefault();

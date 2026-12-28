@@ -314,7 +314,7 @@ export class ReportDesigner extends Component {
         if (hasSelection && ev.key in ARROW_MOVES) {
             const [dx, dy] = ARROW_MOVES[ev.key];
             const step = POINTS_PER_CM / 10;
-            return () => design.nudge(dx * step, dy * step);
+            return () => (ev.shiftKey ? design.grow(dx * step, dy * step) : design.nudge(dx * step, dy * step));
         }
         return null;
     }
