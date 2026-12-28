@@ -643,7 +643,7 @@ export class ReportDesign {
     fillPivot(element) {
         const used = this.state.definition.sections
             .flatMap(({ elements }) => elements)
-            .filter(({ type, field }) => ["field", "summary"].includes(type) && !["?", "#"].includes(field[0]))
+            .filter(({ type, field }) => ["field", "summary"].includes(type) && !["@", "?", "#"].includes(field[0]))
             .map(({ field }) => field);
         const available = this.availableFields.map(({ name }) => name);
         for (const { name, label, fieldType } of this.availableFields) {

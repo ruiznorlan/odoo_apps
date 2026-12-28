@@ -24,7 +24,8 @@ Conviene saber:
 - **Varias monedas.** No se dibujan importes de distinta moneda en un mismo gráfico: la comparación sería falsa. Filtre una moneda, o agrupe el reporte por moneda y ponga el gráfico en la sección del grupo.
 - **Hasta ocho colores.** Si hay más series, o más porciones en un circular, las de menor importe se reúnen en «Otros».
 - **Meses sin datos.** En un gráfico por fechas ocupan su lugar, con valor cero en las barras.
-- **Circular.** No admite valores negativos.
+- **Circular.** No admite valores negativos. Si pide más de ocho categorías con **Solo los primeros**, se imprime un aviso.
+- **Apiladas.** Solo con **Suma** y **Cuenta**: los promedios de las partes no suman el del total.
 - Al exportar a Excel o Word se incluyen los datos del gráfico en una tabla, no el dibujo.
 
 ## Tablas cruzadas
@@ -57,4 +58,8 @@ Escriba en **Contenido** un texto, con campos entre llaves si los necesita: `{ba
 | EAN-13, EAN-8, UPC-A | Solo números. Si falta el dígito de control, se calcula |
 | ITF | Una cantidad par de números |
 
-Si el valor de un registro no es válido para ese tipo, o el código no cabe con barras legibles, se imprime un aviso en su lugar y el resto del reporte continúa. Deje a los lados el espacio en blanco que ya incluye el código: los lectores lo necesitan.
+Si el valor de un registro no es válido para ese tipo, o el código no cabe con barras legibles, se imprime un aviso en su lugar y el resto del reporte continúa. Los números se codifican sin separador de miles ni símbolo de moneda.
+
+Dibujar un QR largo es lento: con miles de etiquetas, use textos cortos o genere el reporte en segundo plano.
+
+Deje a los lados el espacio en blanco que ya incluye el código: los lectores lo necesitan.

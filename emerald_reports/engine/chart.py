@@ -26,6 +26,7 @@ BASELINE = '#9AA0A6'
 MAX_SERIES = len(PALETTE)
 MAX_CATEGORIES = 200
 MAX_MARKERS = 24
+MAX_VALUE = 1e100  # their sums and proportions can also be calculated
 MAX_BAR = 18  # points
 GAP = 1.5  # between two marks
 STEPS = {'day': {'days': 1}, 'week': {'weeks': 1}, 'month': {'months': 1}, 'quarter': {'months': 3}, 'year': {'years': 1}}
@@ -54,6 +55,9 @@ def make_chart_pivot(source, element, values):
         raise ChartError(env._("The amounts are in several currencies: a chart cannot compare them. Group the report by currency, or filter one of them."))
     pivot = Pivot(source, [category], series, specs, values, MAX_SERIES)
     if element['kind'] == 'pie' and len(pivot.get_leaves()) > MAX_SERIES:
+        if category['limit']:
+            # Joining more of them would show other ones than those that were asked for
+            raise ChartError(env._("A pie chart shows up to %s categories. Show fewer of them, or use bars.", MAX_SERIES))
         sort = {'field': specs[0][0], 'operation': specs[0][1]}
         category = {**category, 'sort': sort, 'direction': 'desc', 'limit': MAX_SERIES - 1, 'others': True}
         pivot = Pivot(source, [category], series, specs, values)
@@ -83,7 +87,8 @@ def make_chart_data(source, element, values):
     leaves = pivot.get_leaves()
     names, rows = [], []
     empty = 0 if spec[1] in ('sum', 'count') else None
-    for group in _fill_dates(leaves, element['category'], pivot.rows):
+    # A pie has no place for what is missing
+    for group in leaves if element['kind'] == 'pie' else _fill_dates(leaves, element['category'], pivot.rows):
         if isinstance(group, str):
             names.append(group)
             rows.append([empty] * max(len(pivot.columns), 1))
@@ -101,6 +106,8 @@ def make_chart_data(source, element, values):
         ))
     if not any(value is not None for row in rows for value in row):
         raise ChartError(env._("There is no data for the chart."))
+    if any(value is not None and not abs(value) < MAX_VALUE for row in rows for value in row):
+        raise ChartError(env._("There are values too large to be drawn."))
     if element['kind'] == 'pie':
         colors = [OTHERS_COLOR if group.key is OTHERS else color for group, color in zip(leaves, PALETTE, strict=False)]
         series = [(names[index], [row[0]], colors[index]) for index, row in enumerate(rows)]
@@ -136,10 +143,10 @@ def _fill_dates(leaves, category, grouping):
     step = relativedelta(**STEPS[category['interval']])
     if (last - first).days > MAX_CATEGORIES * 366:
         return leaves
-    periods, period = [], first
-    while period <= last and len(periods) <= MAX_CATEGORIES:
-        periods.append(period)
-        period = first + step * len(periods)
+    periods = [first]
+    # Without calculating the one after the last: there may be no such year
+    while periods[-1] < last and len(periods) <= MAX_CATEGORIES:
+        periods.append(first + step * len(periods))
     if len(periods) > MAX_CATEGORIES:
         return leaves
     if category['direction'] == 'desc':
@@ -194,7 +201,8 @@ class _Drawing:
         if self.element['legend'] and len(self.data.series) > 1:
             top = self._draw_legend(top)
         is_horizontal = self.element['kind'] == 'horizontal_bar'
-        self.stacked = self.element['stacked'] and len(self.data.series) > 1 and self.element['kind'] != 'line'
+        # The averages of the parts do not add up to the one of the whole
+        self.stacked = self.element['stacked'] and self.element['value']['operation'] in ('sum', 'count') and len(self.data.series) > 1 and self.element['kind'] != 'line'
         ticks, labels = self._make_axis(self.width if is_horizontal else self.height - top)
         if is_horizontal:
             self._draw_horizontal(top, ticks, labels)
@@ -260,8 +268,8 @@ class _Drawing:
     def _make_axis(self, length):
         """ Return the values of the axis, round ones, and their texts. """
         low, high = self._get_limits()
-        if low == high:
-            high = 1
+        if high - low < 1 / MAX_VALUE:
+            low, high = 0, 1
         count = min(max(int(length / (self.size * 4)), 2), 6)
         raw = (high - low) / count
         magnitude = 10 ** math.floor(math.log10(raw))

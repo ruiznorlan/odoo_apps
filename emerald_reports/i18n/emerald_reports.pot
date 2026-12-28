@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:06+0000\n"
-"PO-Revision-Date: 2026-12-28 11:06+0000\n"
+"POT-Creation-Date: 2026-12-28 11:19+0000\n"
+"PO-Revision-Date: 2026-12-28 11:19+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -133,6 +133,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/chart.py:0
 msgid "A pie chart cannot show negative values. Use bars."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/chart.py:0
+msgid ""
+"A pie chart shows up to %s categories. Show fewer of them, or use bars."
 msgstr ""
 
 #. module: emerald_reports
@@ -2572,6 +2579,12 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/engine/report_run.py:0
+msgid "The cross-tabs of this report have too many cells. Filter the records."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/engine/datasource.py:0
 #: code:addons/emerald_reports/engine/report_run.py:0
 #: code:addons/emerald_reports/models/emerald_report.py:0
@@ -3039,6 +3052,12 @@ msgstr ""
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid ""
 "There are two groups by “%s”: a formula cannot know which total to use."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/engine/chart.py:0
+msgid "There are values too large to be drawn."
 msgstr ""
 
 #. module: emerald_reports

@@ -28,8 +28,8 @@ from odoo.exceptions import UserError
 from odoo.tools.misc import format_time
 
 from .barcode import LABELS, BarcodeError, draw_barcode, get_text_baseline
-from .chart import ChartError, draw_chart, draw_message, make_chart_data
-from .crosstab import chart_as_crosstab, make_crosstab
+from .chart import MAX_SERIES, ChartError, draw_chart, draw_message, make_chart_data
+from .crosstab import TooManyCellsError, chart_as_crosstab, make_crosstab
 from .datasource import DataSource, resolve_path
 from .definition import (
     COLOR_RE,
@@ -57,6 +57,7 @@ from .vector import move_items
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
+MAX_TOTAL_CELLS = 200000  # of all the cross-tabs
 INDENT = 12  # points, of the names of a hierarchical group
 SHAPES = ('line', 'box', 'image', 'chart')
 # Without meaning outside of a page
@@ -163,6 +164,7 @@ class ReportRun:
         self._pivot_values = None
         self._charts = {}
         self._chart_tables = {}
+        self._cell_count = 0
         self.has_links = False
         self._group_numbers = {id(group): number for number, group in enumerate(self.grouping.all_groups)}
         self.images = {}  # the ones of the last composed pages, by key
@@ -240,7 +242,7 @@ class ReportRun:
         """
         blocks = [block for page in self.pages for block in page.blocks if not block.is_repeated]
         page_header = self.sections['page_header', None]
-        blocks = [item for block in blocks for item in (block, *self._get_chart_tables(block))]
+        blocks = [item for block in blocks if block.height for item in (block, *self._get_chart_tables(block))]
         position = sum(section_kind(block.section) == 'report_header' for block in blocks)
         if not page_header['hidden'] and page_header['height']:
             blocks.insert(position, Block(page_header, page_header['height'], 0, self.grouping.root))
@@ -485,19 +487,25 @@ class ReportRun:
             if table and group.end > group.start:
                 blocks.extend(self._make_table_blocks(section, table, index, group))
         add_part(others, section['height'] - offset)
+        if section['type'] == 'group_header' and blocks and blocks[0].section['type'] == 'table':
+            # The group begins with a header, even if it is empty: it keeps the group together
+            blocks.insert(0, Block({**section, 'height': 0, 'elements': []}, 0, index, group))
         for position, block in enumerate(blocks):
             block.section['new_page_before'] = section.get('new_page_before', False) and position == 0
             block.section['new_page_after'] = section.get('new_page_after', False) and position == len(blocks) - 1
         return blocks
 
     def _make_table_blocks(self, section, table, index, group, is_chart=False):
-        blocks = []
+        result = []
         for part in make_crosstab(self.source, table, self._get_pivot_values(group), self.content_width):
-            headers = ()
+            blocks, headers = [], ()
+            self._cell_count += sum(len(row.elements) for row in part.rows)
+            if self._cell_count > MAX_TOTAL_CELLS:
+                raise UserError(self.env._("The cross-tabs of this report have too many cells. Filter the records."))
             for row in (*part.headers, *part.rows):
                 is_header = len(headers) < len(part.headers)
                 block = Block({
-                    'type': 'table', 'part_of': section['type'], 'height': row.height, 'elements': row.elements, 'hidden': False,
+                    'type': 'table', 'part_of': section_kind(section), 'height': row.height, 'elements': row.elements, 'hidden': False,
                     'background': section['background'], 'is_chart': is_chart,
                     **({'group': section['group']} if 'group' in section else {}),
                 }, row.height, index, group, headers=() if is_header else headers)
@@ -509,13 +517,15 @@ class ReportRun:
                 blocks[-2].needed = blocks[-2].height + blocks[-1].height
             if headers:
                 # The first ones are not left alone at the end of a page
-                headers[0].needed = sum(header.height for header in headers) + (part.rows[0].height if part.rows else 0)
+                first = blocks[len(headers)] if part.rows else None
+                headers[0].needed = sum(header.height for header in headers) + (max(first.height, first.needed) if first else 0)
                 if not headers[0].section['elements']:
                     # The space between two parts is not repeated
                     for block in blocks:
                         if block.headers == headers:
                             block.headers = headers[1:]
-        return blocks
+            result += blocks
+        return result
 
     def _get_chart_tables(self, block):
         """ Return the blocks with the data of the charts of a section, for the files without the drawing. """
@@ -525,14 +535,24 @@ class ReportRun:
         for element in block.section['elements']:
             if element['type'] != 'chart' or block.is_repeated or block.group.end == block.group.start:
                 continue
+            if 'conditions' in element and self._apply_conditions(element, self._load([block.record]), block.record, block.group) is None:
+                continue
             category = element['category']
             table = chart_as_crosstab(
-                element, element['title'] or self._get_label(category['field']), self._get_label(element['value']['field']),
+                element, element['title'] or self._get_label(category['field']), self._get_label(element['value']['field']), MAX_SERIES,
             )
             if Pivot.find_currencies(self.source, pivot_specs(element), self._get_pivot_values(block.group)) > 1:
                 # The table can have them, but not be sorted by them
                 table['rows'][0].update(sort=None, limit=None)
-            result += self._make_table_blocks(block.section, table, block.record, block.group, is_chart=True)
+            try:
+                result += self._make_table_blocks(block.section, table, block.record, block.group, is_chart=True)
+            except TooManyCellsError as error:
+                # The report has no table: it is not a reason to stop it
+                message = {**element, 'type': 'cell', 'content': {'texts': [str(error)]}}
+                result.append(Block({
+                    'type': 'table', 'part_of': section_kind(block.section), 'height': element['height'], 'elements': [message],
+                    'hidden': False, 'background': None, 'is_chart': True,
+                }, element['height'], block.record, block.group))
         return result
 
     def get_table_cells(self):
@@ -771,12 +791,17 @@ class ReportRun:
             case 'cell':
                 return Content(**element['content'])
             case 'text' | 'barcode':
+                is_code = element['type'] == 'barcode'
+                # A reader must find the number as it is
+                options = {'thousands': False, 'symbol': False} if is_code else None
+
                 def get_value(is_special, name):
                     if is_special:
-                        return self._get_special(name, record, index, group, page)[0]
+                        text, is_number = self._get_special(name, record, index, group, page)
+                        return re.sub(r'\D', '', text) if is_code and is_number else text
                     if name.startswith('#'):
-                        return ' + '.join(source.format(name, value) for value in self.get_running_total(name[1:], index))
-                    return source.format(name, self._read(record, name, index, group)) if record or not is_field(name) else ''
+                        return ' + '.join(source.format(name, value, options) for value in self.get_running_total(name[1:], index))
+                    return source.format(name, self._read(record, name, index, group), options) if record or not is_field(name) else ''
                 return Content([fill_text(element['text'], get_value)])
             case 'field' if element['field'].startswith('#'):
                 path = element['field']

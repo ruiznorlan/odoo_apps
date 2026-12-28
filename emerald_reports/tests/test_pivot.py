@@ -16,7 +16,13 @@ from odoo.addons.emerald_reports.engine.barcode import (
     check_value,
     draw_barcode,
 )
-from odoo.addons.emerald_reports.engine.chart import _fill_dates, make_chart_data
+from odoo.addons.emerald_reports.engine.chart import (
+    ChartData,
+    _fill_dates,
+    draw_chart,
+    make_chart_data,
+)
+from odoo.addons.emerald_reports.engine.datasource import DataSource
 from odoo.addons.emerald_reports.engine.pivot import Pivot
 from odoo.addons.emerald_reports.engine.vector import iter_path, make_path, move_items
 
@@ -163,6 +169,44 @@ class TestPivot(EmeraldReportsCommon):
         self.assertEqual(sum(text.startswith("Extra") and text.endswith("…") for text in texts), 5)
         self.assertFalse([text for text in texts if text.startswith("narily")])
 
+    def test_pie_by_date(self):
+        """ The periods without records have no slice. """
+        self.env.flush_all()
+        for partner, month in zip(self.partners, (1, 3, 6, 6, 12), strict=True):
+            self.env.cr.execute('UPDATE res_partner SET create_date = %s WHERE id = %s', [f'2026-{month:02}-10', partner.id])
+        self.env.invalidate_all()
+        category = {'field': 'create_date', 'interval': 'month'}
+        self.assertEqual(len(self.make_data(self.make_report(self.chart(kind='pie', category=category))).series), 4)
+        self.assertEqual(len(self.make_data(self.make_report(self.chart(category=category))).names), 12)
+
+    def test_pie_with_many_categories(self):
+        self.env['res.partner'].create([{'name': f"P{number}", 'ref': "pivot", 'color': 1} for number in range(10)])
+        data = self.make_data(self.make_report(self.chart(kind='pie', category={'field': 'name'})))
+        self.assertEqual((len(data.names), data.names[-1]), (8, "Others"))
+        report = self.make_report(self.chart(kind='pie', category={'field': 'name', 'limit': 9}))
+        self.assertIn("up to 8 categories", ' '.join(self.texts(report.get_page(1))))
+
+    def test_stacked_averages(self):
+        """ The sum of the averages is not printed as if it were one. """
+        value = {'field': 'color', 'operation': 'average'}
+        texts = self.texts(self.make_report(self.chart(series={'field': 'function'}, value=value, stacked=True, show_values=True)).get_page(1))
+        self.assertNotIn("3.00", texts)
+
+    def test_extreme_values(self):
+        chart = next(
+            element for section in self.make_report(self.chart()).definition['sections'] for element in section['elements'] if element['type'] == 'chart'
+        )
+        self.assertTrue(draw_chart(self.env, chart, ChartData(["a", "b"], [("", [1e-323, 0], '#000000')], str, False), 300, 150))
+        self.patch(DataSource, 'read', lambda source, record, path: 1e200 if path == 'color' else record[path])
+        self.assertIn("too large", ' '.join(self.texts(self.make_report(self.chart()).get_page(1))))
+        category = {'interval': 'year', 'sort': None, 'limit': None, 'direction': 'asc'}
+
+        class Group:
+            def __init__(self, year):
+                self.key = date(year, 1, 1)
+        groups = [Group(9998), Group(9999)]
+        self.assertEqual(_fill_dates(groups, category, None), groups)
+
     def test_missing_dates(self):
         class Grouping:
             groups = [{'interval': 'month'}]
@@ -251,6 +295,25 @@ class TestPivot(EmeraldReportsCommon):
                 split.add(top)
         self.assertTrue(split)
 
+    def test_header_with_the_only_row(self):
+        """ Nor the header at the end of a page. """
+        self.partners[1:].ref = "other"
+        for top in range(620, 700, 4):
+            report = self.make_report(self.element('a', text="Above", height=top), self.crosstab() | {'y': top}, height=top + 30)
+            rows = self.get_rows(report)
+            self.assertIn(len(rows), (1, 4), top)
+
+    def test_keep_together(self):
+        """ Also if the header of the group has nothing above the table. """
+        self.env['res.partner'].create([
+            {'name': f"{job}{number}", 'city': f"{job} {number:02}", 'function': job, 'color': 1, 'ref': "group"} for job in "GH" for number in range(35)
+        ])
+        report = self.make_report(self.crosstab(column=None), height=30, section=('group_header', 'g1'), groups=[{'field': 'function', 'keep_together': True}])
+        report.definition = {**report.definition, 'data': {'domain': "[('ref', '=', 'group')]", 'order': []}}
+        self.assertEqual(report.get_page(1)['page_count'], 2)
+        self.assertFalse([text for text in self.texts(report.get_page(1)) if text.startswith("H")])
+        report._render('xlsx')
+
     def test_wide_crosstab(self):
         """ The columns that do not fit go below, with the rows again. """
         report = self.make_report(self.crosstab(rows=[{'field': 'function', 'label': "Job"}], column={'field': 'name'}, column_width=100, label_width=90) | {'width': 300})
@@ -293,6 +356,44 @@ class TestPivot(EmeraldReportsCommon):
         self.assertEqual(rows[5:], [["Chart", "Cook", "Pilot"], ["Alajuela", 1, 2], ["Cartago", 12], ["None", 16]])
         self.assertIn(b'PK', report._render('docx')[:2])
 
+    def test_export_of_hidden_charts(self):
+        report = self.make_report(self.chart(conditions={'hidden': 'true'}), self.element('a', text="Text", y=160))
+        self.assertEqual(self.get_rows(report), [["Text"]])
+        rows = [row for row in load_workbook(io.BytesIO(report._render('xlsx'))).active.iter_rows(values_only=True) if any(row)]
+        self.assertEqual(len(rows), 1)
+
+    def test_export_of_a_chart_with_too_much_data(self):
+        self.patch(crosstab, 'MAX_CELLS', 3)
+        report = self.make_report(self.chart(series={'field': 'name'}))
+        self.assertIn("too many cells", str(list(load_workbook(io.BytesIO(report._render('xlsx'))).active.iter_rows(values_only=True))))
+        report._render('docx')
+
+    def test_page_header_in_a_file(self):
+        report = self.make_report(
+            self.crosstab(), self.chart() | {'y': 40}, section='report_header', sections={'page_header': (12, [self.element('h', text="Header")])},
+        )
+        rows = [row for row in load_workbook(io.BytesIO(report._render('xlsx'))).active.iter_rows(values_only=True) if any(row)]
+        self.assertEqual(rows[-1][0], "Header")
+
+    # Several currencies
+
+    def test_currencies(self):
+        usd, crc = self.env['res.currency'].with_context(active_test=False).search([('name', 'in', ('USD', 'CRC'))], order='name desc')
+        original_read, original_get_type, original_format = DataSource.read, DataSource.get_type, DataSource.format
+        self.patch(DataSource, 'read', lambda source, record, path: (
+            (record.color, (crc if record.color == 2 else usd).id) if path == 'color' else original_read(source, record, path)
+        ))
+        self.patch(DataSource, 'get_type', lambda source, path: 'monetary' if path == 'color' else original_get_type(source, path))
+        self.patch(DataSource, 'format', lambda source, path, value, options=None: (
+            f'{source.env["res.currency"].browse(value[1]).name} {value[0]}' if path == 'color' else original_format(source, path, value, options)
+        ))
+        self.assertIn("several currencies", ' '.join(self.texts(self.make_report(self.chart()).get_page(1))))
+        texts = self.texts(self.make_report(self.crosstab()).get_page(1))
+        # Alajuela, and the totals of its column, have both
+        self.assertEqual({text: texts.count(text) for text in ("USD 1", "CRC 2", "USD 12", "USD 13", "USD 16", "USD 29")}, {
+            "USD 1": 2, "CRC 2": 4, "USD 12": 2, "USD 13": 1, "USD 16": 3, "USD 29": 1,
+        })
+
     # Bar codes
 
     def test_barcode_values(self):
@@ -325,6 +426,12 @@ class TestPivot(EmeraldReportsCommon):
         # In a file, its value
         sheet = load_workbook(io.BytesIO(report._render('xlsx'))).active
         self.assertEqual(sheet['A1'].value, "A1")
+
+    def test_numbers_in_a_barcode(self):
+        self.partners[0].color = 123456
+        report = self.make_report(self.element('b', 'barcode', text='{color}', symbology='itf', width=200, height=30), section='detail', height=40)
+        texts = self.texts(report.get_page(1))
+        self.assertIn("123456", texts)
 
     def test_paths(self):
         path = make_path([[(0, 0), (1.234, 2)], [(3, 4), (5, 6)]])

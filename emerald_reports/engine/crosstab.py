@@ -49,6 +49,10 @@ class _Line:
     is_total: bool = False
 
 
+class TooManyCellsError(UserError):
+    """ The table is too large. """
+
+
 def make_crosstab(source, element, values, width):
     """ Return the :class:`TablePart` list of a cross-tab.
 
@@ -66,7 +70,7 @@ class _Builder:
         self.style = {**element['style'], 'background': None, 'border_width': 0}
         self.header_style = {**self.style, 'bold': True}
         rows, column = pivot_groups(element)
-        self.pivot = Pivot(source, rows, column, pivot_specs(element), values)
+        self.pivot = Pivot(source, rows, column, pivot_specs(element), values, element.get('max_columns'))
         self.has_columns = bool(column)
         self.width = max(min(element['width'], width - element['x']), MIN_WIDTH)
         self.size = element['style']['font_size']
@@ -82,7 +86,7 @@ class _Builder:
         if (self.has_columns and self.element['row_totals']) or not self.has_columns:
             numbers.append(None)
         if len(lines) * len(numbers) * len(values) > MAX_CELLS:
-            raise UserError(self.env._(
+            raise TooManyCellsError(self.env._(
                 "The cross-tab has too many cells: %(rows)s rows and %(columns)s columns. Filter the records or group the dates by month.",
                 rows=len(lines), columns=len(numbers) * len(values),
             ))
@@ -278,11 +282,11 @@ class _Builder:
             part.headers.append(self._finish_row(cells, total))
 
 
-def chart_as_crosstab(element, label, value_label):
+def chart_as_crosstab(element, label, value_label, max_columns):
     """ Return the cross-tab with the data of a chart, for the files that cannot have the drawing. """
     options = {'label': ''}
     return {
-        **element, 'type': 'crosstab',
+        **element, 'type': 'crosstab', 'max_columns': max_columns,
         'rows': [{**element['category'], 'label': label}],
         'column': {**element['series'], **options} if element['series'] else None,
         'values': [{**element['value'], 'label': value_label, 'format': element['format']}],
