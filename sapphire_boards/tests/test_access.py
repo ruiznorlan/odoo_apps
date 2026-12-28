@@ -65,6 +65,7 @@ class TestAccess(TransactionCase):
                 data = self.as_user(self.board, user).get_board()
                 self.assertFalse(data['can_edit'])
                 self.assertFalse(data['can_share'])
+                self.assertFalse(data['can_delete'])
                 self.assertEqual(self.as_user(self.piece, user).get_data()['status'], 'ok')
                 with self.assertRaises(AccessError):
                     self.as_user(self.board, user).write({'name': 'Changed'})
@@ -123,6 +124,7 @@ class TestAccess(TransactionCase):
     def test_owner_shares_and_deletes(self):
         self.as_user(self.board, self.owner).write({'reader_ids': [Command.link(self.stranger.id)]})
         self.assertEqual(self.as_user(self.board, self.stranger).get_board()['id'], self.board.id)
+        self.assertTrue(self.as_user(self.board, self.owner).get_board()['can_delete'])
         self.as_user(self.board, self.owner).unlink()
         self.assertFalse(self.board.exists())
         self.assertFalse(self.piece.exists())
@@ -138,6 +140,7 @@ class TestAccess(TransactionCase):
         data = self.as_user(self.board, self.manager).get_board()
         self.assertTrue(data['can_edit'])
         self.assertTrue(data['can_share'])
+        self.assertTrue(data['can_delete'])
         self.as_user(self.board, self.manager).write({'name': 'Changed by manager'})
         self.as_user(self.piece, self.manager).write({'name': 'Changed by manager'})
         self.as_user(self.board, self.manager).write({'reader_ids': [Command.link(self.stranger.id)]})

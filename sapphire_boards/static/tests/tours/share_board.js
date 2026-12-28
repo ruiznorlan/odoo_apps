@@ -75,6 +75,9 @@ registry.category("web_tour.tours").add("sapphire_boards_share", {
         { trigger: ".o_sapphire_tv h1:contains(People)" },
         { trigger: ".o_sapphire_tv .o_sapphire_chart svg" },
         { trigger: ".o_sapphire_tv", run: "press Escape" },
-        { trigger: "body:not(:has(.o_sapphire_tv)) .o_sapphire_menu" },
+        { trigger: "body:not(:has(.o_sapphire_tv)) .o_sapphire_menu", run: "click" },
+        { trigger: ".o_sapphire_menu_delete", run: "click" },
+        { trigger: ".modal .btn-primary:contains(Delete)", run: "click" },
+        { content: "The other board is still there", trigger: ".o_sapphire_home_board:contains(Imported)" },
     ],
 });

@@ -96,6 +96,7 @@ class SapphireBoard(models.Model):
             'name': self.name,
             'can_edit': self.has_access('write'),
             'can_share': self._can_share(),
+            'can_delete': self.has_access('unlink'),
             'is_author': self.env.user.has_group(AUTHOR_GROUP),
             'sources': self.env['sapphire.piece'].get_sources(),
             'pieces': [piece._get_client_values() for piece in self.piece_ids],

@@ -12,12 +12,13 @@
                 <button type="button" class="o_sapphire_button o_sapphire_toggle_dark" t-att-aria-pressed="this.state.isDark ? 'true' : 'false'" t-on-click="() => this.toggleDark()">
                     <t t-if="this.state.isDark">Light</t><t t-else="">Dark</t>
                 </button>
-                <Dropdown t-if="board.pieces.length" position="'bottom-end'">
+                <Dropdown t-if="board.pieces.length or board.can_delete" position="'bottom-end'">
                     <button type="button" class="o_sapphire_button o_sapphire_menu">More</button>
                     <t t-set-slot="content">
-                        <DropdownItem class="'o_sapphire_menu_tv'" onSelected="() => this.showOnTv()">Show on a television</DropdownItem>
-                        <DropdownItem class="'o_sapphire_menu_pdf'" onSelected="() => this.print()">Print or save as PDF</DropdownItem>
-                        <DropdownItem class="'o_sapphire_menu_export'" onSelected="() => this.exportBoard()">Export the board to a file</DropdownItem>
+                        <DropdownItem t-if="board.pieces.length" class="'o_sapphire_menu_tv'" onSelected="() => this.showOnTv()">Show on a television</DropdownItem>
+                        <DropdownItem t-if="board.pieces.length" class="'o_sapphire_menu_pdf'" onSelected="() => this.print()">Print or save as PDF</DropdownItem>
+                        <DropdownItem t-if="board.pieces.length" class="'o_sapphire_menu_export'" onSelected="() => this.exportBoard()">Export the board to a file</DropdownItem>
+                        <DropdownItem t-if="board.can_delete" class="'o_sapphire_menu_delete'" onSelected="() => this.deleteBoard()">Delete the board</DropdownItem>
                     </t>
                 </Dropdown>
                 <button t-if="board.can_share" type="button" class="o_sapphire_button o_sapphire_share" t-on-click="() => this.share()">Share</button>

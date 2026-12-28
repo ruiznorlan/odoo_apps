@@ -91,5 +91,5 @@ class TestBoardTour(HttpCase):
         with patch.object(self.env.registry['sapphire.board'], '_get_templates', lambda self: [template]):
             self.start_tour('/odoo/sapphire-boards', 'sapphire_boards_share', login='sapphire_tour')
         boards = self.env['sapphire.board'].search([('owner_id', '=', user.id)], order='id')
-        self.assertRecordValues(boards, [{'name': 'People', 'period': 'year'}, {'name': 'Imported', 'period': 'all'}])
-        self.assertEqual(boards.piece_ids.mapped('name'), ['By country', 'Contacts'])
+        self.assertRecordValues(boards, [{'name': 'Imported', 'period': 'all'}])
+        self.assertEqual(boards.piece_ids.mapped('name'), ['Contacts'])

@@ -455,6 +455,22 @@ export class Board extends Component {
         }
     }
 
+    deleteBoard() {
+        this.dialog.add(ConfirmationDialog, {
+            title: _t("Delete the board?"),
+            body: _t("“%s” and its pieces will be deleted for everyone. The records of Odoo are not touched.", this.state.board.name),
+            confirmLabel: _t("Delete"),
+            confirm: async () => {
+                // There is no place to save any more
+                clearTimeout(this.arrangeTimer);
+                this.arrangeTimer = null;
+                await this.saveMutex.exec(() => this.orm.unlink("sapphire.board", [this.boardId]));
+                await this.action.doAction("sapphire_boards.sapphire_board_action_home", { clearBreadcrumbs: true });
+            },
+            cancel: () => {},
+        });
+    }
+
     showOnTv() {
         this.dialog.add(TvDialog, { boardId: this.boardId });
     }

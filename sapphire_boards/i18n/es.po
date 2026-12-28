@@ -625,6 +625,24 @@ msgid "Day"
 msgstr "Día"
 
 #. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "Delete"
+msgstr "Eliminar"
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.xml:0
+msgid "Delete the board"
+msgstr "Eliminar el tablero"
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid "Delete the board?"
+msgstr "¿Eliminar el tablero?"
+
+#. module: sapphire_boards
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_board__display_name
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece__display_name
 #: model:ir.model.fields,field_description:sapphire_boards.field_sapphire_piece_filter__display_name
@@ -2658,6 +2676,16 @@ msgstr "hasta hoy"
 #: code:addons/sapphire_boards/models/sapphire_board_transfer.py:0
 msgid "“%(name)s” was left out: %(reason)s"
 msgstr "Se omitió “%(name)s”: %(reason)s"
+
+#. module: sapphire_boards
+#. odoo-javascript
+#: code:addons/sapphire_boards/static/src/board/board.js:0
+msgid ""
+"“%s” and its pieces will be deleted for everyone. The records of Odoo are "
+"not touched."
+msgstr ""
+"“%s” y sus piezas se eliminarán para todos. Los registros de Odoo no se "
+"tocan."
 
 #. module: sapphire_boards
 #. odoo-python
