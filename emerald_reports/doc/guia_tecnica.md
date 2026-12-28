@@ -25,26 +25,45 @@ La vista previa compone solo la página pedida. El PDF lee los registros en lote
 - Las condiciones de una sección se evalúan en la primera pasada, porque pueden cambiar la paginación. Las de un objeto, también en la segunda.
 - Una función nueva se añade a `FUNCTIONS`, y a `formula_functions.js` para que aparezca en el editor.
 
+### Parámetros y análisis
+
+- `engine/parameters.py` convierte y comprueba los valores que envía el navegador (`ParameterSet`). Busca los registros con los permisos del usuario, de modo que nadie obtiene el nombre de uno que no puede leer.
+- `make_domain` convierte `data.rules` en un dominio, que se suma al filtro. En una consulta SQL, los valores viajan en una variable de la sesión y se pasan con `USING`.
+- `Grouping` ordena, limita y reúne los grupos en «Otros» después de resumirlos. En un grupo jerárquico, los superiores son grupos que contienen a los demás. Los superiores que el usuario no puede leer se omiten.
+- Los acumulados se calculan al terminar de ordenar, uno por moneda.
+- Prefijos de los nombres: `@` fórmula, `?` parámetro, `#` acumulado. `is_field` distingue los campos reales.
+
 ## Formato de la definición
 
 Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquierda de la sección.
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "page": {
     "format": "letter", "orientation": "portrait",
     "margin_top": 42.52, "margin_right": 42.52, "margin_bottom": 42.52, "margin_left": 42.52
   },
+  "parameters": [
+    {
+      "name": "periodo", "label": "Periodo", "type": "date",
+      "required": true, "multiple": false, "range": true, "options": [],
+      "model": "", "domain": "[]", "parent": "", "parent_field": "",
+      "default": {"from": "month_start", "to": "month_end"}
+    }
+  ],
   "data": {
     "domain": "[('state', '=', 'sale')]",
+    "rules": [{"field": "date_order", "operator": "=", "parameter": "periodo"}],
     "order": [{"field": "date_order", "direction": "asc"}]
   },
   "formulas": [{"name": "vencida", "text": "{invoice_date_due} < Today"}],
+  "running_totals": [{"name": "saldo", "field": "amount_total", "operation": "sum", "reset": "group_1", "condition": ""}],
   "groups": [
     {
       "id": "group_1", "field": "partner_id.country_id", "interval": null,
-      "direction": "asc", "keep_together": false, "repeat_header": true
+      "direction": "desc", "keep_together": false, "repeat_header": true,
+      "sort": {"field": "amount_total", "operation": "sum"}, "limit": 5, "others": true, "hierarchical": false
     }
   ],
   "sections": [
@@ -73,6 +92,9 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `domain` es un texto con un dominio formado solo por literales. Se interpreta sin evaluar código.
 - `groups` va del grupo exterior al interior, con un máximo de cinco. `interval` es `day`, `week`, `month`, `quarter`, `year` o `null`, y solo se admite en fechas.
 - `formulas`: una fórmula se usa donde admite un campo, como `@nombre`: en `field` y en los textos, `{@nombre}`.
+- `parameters` y `running_totals` se usan igual que las fórmulas: `?nombre` y `#nombre`. Un parámetro solo puede depender de otro anterior.
+- `sort` ordena los grupos por un resumen, y `null` por su valor. `limit` y `others` muestran los primeros y reúnen el resto.
+- `percent_of`, opcional en un resumen, es `report` o el `id` de un grupo superior.
 - `conditions`, opcional en objetos y secciones, asocia una propiedad con el texto de una fórmula: `{"color": "If {@vencida} Then \"red\""}`. Las admitidas están en `ELEMENT_CONDITIONS` y `SECTION_CONDITIONS`.
 - `sections` contiene siempre todas las secciones, en este orden: `report_header`, `page_header`, un `group_header` por grupo, `detail`, un `group_footer` por grupo en orden inverso, `report_footer` y `page_footer`. Las de grupo llevan su `id` en `group`. El ejemplo muestra solo una.
 - `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box` o `image`.
@@ -96,6 +118,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `engine/sql_query.py` ejecuta la consulta con el usuario de PostgreSQL de la sección `[emerald_reports]` de la configuración, en una conexión de un solo uso, de solo lectura y sin `commit`. La abre como cursor desde un bloque PL/pgSQL: PostgreSQL rechaza así varias sentencias. No se usa `SET ROLE`, porque la propia consulta podría deshacerlo.
 - Antes de cada consulta se comprueba que ese usuario no sea superusuario, no pertenezca a otros roles y no pueda escribir.
 - Los valores como `:record_id` se pasan con `USING`; nunca forman parte del texto.
+- Los valores de los parámetros se comprueban en el servidor: tipo, lista de valores, filtro y permisos. La lista que ofrece el navegador es solo una ayuda.
 - Los errores de PostgreSQL se registran en el log y no se encadenan (`from None`): Odoo envía la traza al navegador, y mostraría la consulta.
 - `emerald.report.sql.table` concede `SELECT` columna por columna. Excluye los campos con `groups`, los de nombre sospechoso (`token`, `password`...) los modelos de `FORBIDDEN_MODELS` y las vistas, que leen con los permisos de su dueño. `_register_hook` repite los permisos cuando se actualizan módulos.
 - `_render_document(record_id)` imprime un documento sin comprobar el acceso al reporte, pero sí al documento. Lo usa `emerald_reports_account` para las plantillas de factura.
@@ -123,7 +146,7 @@ Un reporte muy grande también debe terminar dentro de los límites `limit_time_
 | `static/src/core/report_design.js` | Estado del reporte y operaciones sobre él |
 | `static/src/core/fonts.scss` | Carga en el navegador la misma letra que incrusta el PDF |
 
-Los formatos de papel y de fecha, los campos especiales, las operaciones, los intervalos y las condiciones están declarados tanto en `engine/definition.py` como en `report_design.js`: hay que cambiarlos en ambos.
+Los formatos de papel y de fecha, los tipos de parámetro y las fechas relativas, los campos especiales, las operaciones, los intervalos y las condiciones están declarados tanto en `engine/definition.py` como en `report_design.js` o `parameters.js`: hay que cambiarlos en ambos.
 
 ## Tests
 

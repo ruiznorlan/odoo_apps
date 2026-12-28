@@ -19,6 +19,8 @@ Después se usa como un campo más: arrástrela a una sección, insértela en un
 |---|---|
 | Campo, también de un registro relacionado | `{amount_total}`, `{partner_id.country_id}` |
 | Otra fórmula | `{@margen}` |
+| [Parámetro](parametros.md) | `{?minimo}`, `{?periodo.from}`, `{state} In {?estados}` |
+| Acumulado | `{#saldo}` |
 | Campo especial | `{:record_number}`, `{:record_count}`, `{:group_name}`, `{:report_name}`, `{:company_name}`, `{:user_name}` |
 | Número, texto | `1500.50`, `"Pendiente"` |
 | Verdadero, falso, vacío | `True`, `False`, `Null` |

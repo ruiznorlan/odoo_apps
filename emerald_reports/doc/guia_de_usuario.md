@@ -118,7 +118,7 @@ Para imprimir una llave, escríbala dos veces: `{{`.
 
 Haga clic en el fondo gris del diseñador, sin nada seleccionado, para ver estas opciones a la derecha.
 
-**Filtro.** Pulse **Editar filtro** y añada reglas, como en las listas de Odoo. Las fechas pueden ser relativas, como «hoy» o los últimos seis meses, y se calculan cada vez que se abre el reporte. No se admiten expresiones de Python, como `uid`.
+**Filtro.** Pulse **Editar filtro** y añada reglas, como en las listas de Odoo. Las fechas pueden ser relativas, como «hoy» o los últimos seis meses, y se calculan cada vez que se abre el reporte. No se admiten expresiones de Python, como `uid`. Para que cada persona elija qué ver, use [parámetros](parametros.md).
 
 **Grupos.** Pulse **Agrupar por un campo** y elija el campo. Se crean el encabezado del grupo, con su nombre, y el pie, vacío.
 
@@ -128,7 +128,17 @@ Haga clic en el fondo gris del diseñador, sin nada seleccionado, para ver estas
 - **Mantener junto en una página** pasa el grupo a la página siguiente si no cabe en la actual. Si es más alto que una página, se divide.
 - **Repetir encabezado en cada página** lo vuelve a imprimir cuando el grupo continúa.
 
-**Orden de los registros.** Pulse **Ordenar por un campo**. Se aplica dentro de cada grupo. Solo admite campos del propio modelo.
+### Los mejores, los demás y las jerarquías
+
+![Mejores clientes](../static/description/img/15_analisis.png)
+
+- **Orden:** los grupos se ordenan por su valor o por un total, como la suma de las ventas. Si los importes están en varias monedas no se pueden comparar: agrupe antes por moneda o filtre una.
+- **Solo los primeros:** muestra únicamente esa cantidad de grupos. Los totales del reporte pasan a ser los de los grupos que se ven, salvo que marque **El resto junto, como «Otros»**.
+- **Jerárquico, con subtotales:** disponible si agrupa por una relación con niveles, como las categorías de producto. Cada nivel contiene los inferiores y suma lo de todos ellos.
+
+### Orden de los registros
+
+Pulse **Ordenar por un campo**. Se aplica dentro de cada grupo. Solo admite campos del propio modelo.
 
 ## Fórmulas y formato condicional
 
@@ -150,6 +160,10 @@ También puede arrastrar un campo a un encabezado o pie, de grupo o de reporte, 
 | Cuenta | Todos. Cuenta los registros con valor; el cero es un valor |
 
 **Varias monedas.** Los importes se resumen por separado y ocupan una línea por moneda. No se convierten ni se suman entre sí. La sección crece para mostrarlas todas.
+
+**Porcentajes.** En una suma o un conteo, cambie **Importe** por el porcentaje sobre el reporte o sobre un grupo superior.
+
+**Acumulados.** En el explorador, pulse **+** junto a **Acumulados**. Elija el campo, la operación, en qué grupo vuelve a empezar y, si quiere, qué registros se tienen en cuenta. Arrástrelo al detalle o a un pie: muestra lo acumulado hasta ese punto. En textos y fórmulas es `{#nombre}`.
 
 ## Vista previa y PDF
 
@@ -254,7 +268,8 @@ Quien envía la factura no necesita permisos en Emerald Reports.
 
 ## Límites de esta versión
 
-- Sin parámetros. El filtro es el mismo para todas las personas.
+- Sin gráficos ni tablas cruzadas.
+- Las respuestas a los parámetros se recuerdan en cada navegador, no en el servidor.
 - No se pueden imprimir imágenes SVG, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
 - La letra incluida cubre alfabetos latino, griego y cirílico, no árabe, chino ni emojis.
 - Un reporte admite hasta 50.000 registros. El administrador puede cambiarlo; vea la [guía técnica](guia_tecnica.md#configuración).

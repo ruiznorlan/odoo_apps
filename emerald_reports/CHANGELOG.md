@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.5.0] - 2026-12-28
+
+Parámetros y análisis.
+
+### Añadido
+
+- Parámetros que se preguntan al abrir o imprimir el reporte: texto, número, fecha, sí o no y registros. Pueden ser obligatorios, rangos, listas o de varios valores, y tener fechas relativas como valor inicial.
+- Parámetros que dependen de otro, como los estados de un país.
+- Parámetros en filtros, fórmulas, textos y consultas SQL.
+- Grupos ordenados por un total, limitados a los primeros y con el resto en «Otros».
+- Grupos jerárquicos, con los subtotales de cada nivel.
+- Porcentaje de un resumen sobre el reporte o sobre un grupo superior.
+- Acumulados, con condición y con reinicio en un grupo.
+
+### Cambiado
+
+- La definición de los reportes pasa a la versión 5. Los reportes existentes se actualizan solos.
+
 ## [1.4.0] - 2026-12-28
 
 Fórmulas y formato condicional.
