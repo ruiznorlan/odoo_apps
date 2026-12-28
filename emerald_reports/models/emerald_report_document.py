@@ -7,11 +7,13 @@ with the permissions of the same user, and only the administrators can choose an
 """
 
 from odoo import SUPERUSER_ID, api, fields, models
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
 ADMIN_GROUP = 'base.group_system'
 DOCUMENT_PREFIX = 'emerald_reports.document_'
+# Odoo builds them with several records, or with the original files
+NOT_REPLACEABLE = ('hr_expense.report_expense', 'account.report_original_vendor_bill')
 
 
 class EmeraldReport(models.Model):
@@ -58,10 +60,16 @@ class EmeraldReport(models.Model):
             user = report.document_user_id
             if not user or user.id == SUPERUSER_ID or not user._is_internal():
                 raise ValidationError(self.env._("Choose the internal user whose permissions are used to print the document."))
+            if report.company_id and report.company_id not in user.company_ids:
+                raise ValidationError(self.env._(
+                    "%(user)s does not have access to the company %(company)s.", user=user.name, company=report.company_id.name,
+                ))
             report._check_document_subreports()
             if action := report.replaced_action_id:
                 if action.model != report.model or action.report_type != 'qweb-pdf' or action.report_name.startswith(DOCUMENT_PREFIX):
                     raise ValidationError(self.env._("“%s” is not a PDF of Odoo of the same data model.", action.name))
+                if action.report_name in NOT_REPLACEABLE:
+                    raise ValidationError(self.env._("“%s” cannot be replaced: Odoo prints it with several documents or files.", action.name))
                 if report.active and self.search_count([
                     ('replaced_action_id', '=', action.id), ('company_id', '=', report.company_id.id), ('id', '!=', report.id), ('active', '=', True),
                 ], limit=1):
@@ -130,6 +138,9 @@ class EmeraldReport(models.Model):
             if not report.is_document or not report.active:
                 report.document_action_id.unlink()
                 continue
+            if report.document_action_id.model not in (False, report.model):
+                # Who had chosen it, as an email template, would print a record of another model
+                report.document_action_id.unlink()
             standard = self.env['ir.actions.report']._get_standard_action(report.model)
             values = {
                 'model': report.model,
@@ -154,10 +165,10 @@ class EmeraldReport(models.Model):
     # -------------------------------------------------------------------------
 
     def _get_for_document(self, record):
-        """ Return which of these reports prints a record: the one of its company, or the shared one. """
+        """ Return which of these reports prints a record: the one of its company, of the nearest parent, or the shared one. """
         companies = record.company_id if 'company_id' in record._fields else self.env.company
         reports = self.filtered(lambda report: not report.company_id or report.company_id in companies.parent_ids)
-        return reports.sorted(lambda report: not report.company_id)[:1]
+        return reports.sorted(lambda report: len(report.company_id.parent_ids), reverse=True)[:1]
 
     def _render_official(self, record, file_format='pdf'):
         """ Return what Odoo prints as the document of a record.
@@ -166,6 +177,8 @@ class EmeraldReport(models.Model):
         the company of the document and the language of its contact.
         """
         self.ensure_one()
+        # With the companies of whoever prints it, that can be others
+        self._check_documents(record.ids)
         report_sudo, record_sudo = self.sudo(), record.sudo()
         reader = report_sudo.document_user_id
         company = record_sudo.company_id if 'company_id' in record._fields else record_sudo.env['res.company']
@@ -180,6 +193,13 @@ class EmeraldReport(models.Model):
             ))
         contact = record._fields.get('partner_id')
         lang = record_sudo.partner_id.lang if contact and contact.comodel_name == 'res.partner' else False
-        return self.with_context(
+        report = self.with_user(reader).with_context(
             allowed_company_ids=company.ids, lang=lang or self.env.lang, tz=self.env.context.get('tz') or self.env.user.tz,
-        )._render_document(record.id, reader=reader, file_format=file_format)
+        )
+        if not record.with_env(report.env).has_access('read'):
+            raise UserError(self.env._(
+                "“%(report)s” is printed with the permissions of %(user)s, who cannot read this document. "
+                "An administrator can choose another user in the report.",
+                report=report_sudo.name, user=reader.name,
+            ))
+        return report._render_document(record.id, user_name=self.env.user.name, file_format=file_format)

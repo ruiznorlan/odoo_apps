@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:54+0000\n"
-"PO-Revision-Date: 2026-12-28 13:54+0000\n"
+"POT-Creation-Date: 2026-12-28 14:12+0000\n"
+"PO-Revision-Date: 2026-12-28 14:12+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -65,6 +65,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/formula_source.py:0
 msgid "%(title)s: “%(name)s” already uses totals."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid "%(user)s does not have access to the company %(company)s."
 msgstr ""
 
 #. module: emerald_reports
@@ -1096,6 +1102,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_report__display_name
+#: model:ir.model.fields,field_description:emerald_reports.field_ir_model__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -1535,6 +1542,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__id
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__id
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_report__id
+#: model:ir.model.fields,field_description:emerald_reports.field_ir_model__id
 msgid "ID"
 msgstr ""
 
@@ -1868,6 +1876,7 @@ msgid "Minute"
 msgstr ""
 
 #. module: emerald_reports
+#: model:ir.model,name:emerald_reports.model_ir_model
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__model_id
 msgid "Model"
 msgstr ""
@@ -4525,7 +4534,7 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
-#: code:addons/emerald_reports/models/emerald_report.py:0
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
 msgid ""
 "“%(report)s” is printed with the permissions of %(user)s, who cannot read "
 "this document. An administrator can choose another user in the report."
@@ -4579,6 +4588,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/emerald_reports/engine/subreport.py:0
 msgid "“%s” cannot be linked with a subreport."
+msgstr ""
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid ""
+"“%s” cannot be replaced: Odoo prints it with several documents or files."
 msgstr ""
 
 #. module: emerald_reports

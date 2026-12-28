@@ -3,6 +3,7 @@
 
 import copy
 import io
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -13,6 +14,7 @@ from odoo.tools import BinaryBytes, mute_logger
 from odoo.tools.pdf import PdfFileReader
 
 from .common import EmeraldReportsCommon
+from odoo.addons.base.models.ir_actions_report import IrActionsReport
 from odoo.addons.emerald_reports import uninstall_hook
 
 
@@ -92,6 +94,76 @@ class TestDocuments(HttpCase, DocumentsCommon):
         self.assertEqual([reports._get_for_document(partner) for partner in self.partners], [self.report, shared])
         with self.assertRaisesRegex(AccessError, "does not have access to the company Two"):
             shared._render_official(self.partners[1])
+
+    def test_company_nearest(self):
+        """ A branch prints its own one, and not the one of its parent. """
+        parent = self.env['res.company'].create({'name': "Parent"})
+        branch = self.env['res.company'].create({'name': "Branch", 'parent_id': parent.id})
+        self.reader.company_ids += parent + branch
+        self.report.write({'company_id': parent.id, 'name': "A"})
+        other = self.create_document('res.partner', replaced_action_id=self.action.id, company_id=branch.id)
+        other.name = "Z"
+        reports = self.env['ir.actions.report']._get_emerald_reports(self.action)
+        for company, expected in ((parent, self.report), (branch, other)):
+            self.partners[0].company_id = company
+            self.assertEqual(reports._get_for_document(self.partners[0]), expected)
+        with self.assertRaisesRegex(ValidationError, "does not have access to the company Other"):
+            other.company_id = self.env['res.company'].create({'name': "Other"})
+
+    def test_companies_together(self):
+        """ The documents of the other companies are printed too, although Odoo cannot separate them. """
+        company = self.env['res.company'].create({'name': "One"})
+        self.reader.company_ids += company
+        self.admin.company_ids += company
+        third = self.env['res.partner'].create({'name': "Third"})
+        self.partners[0].company_id = company
+        self.report.company_id = company
+        standard = self.report.sudo()._render_official(self.partners[0])
+
+        def prepare_streams(_actions, _report_ref, _data, res_ids=None):
+            return {res_ids[0] if len(res_ids) == 1 else False: {'stream': io.BytesIO(standard), 'attachment': None}}
+        records = self.partners[1] + self.partners[0] + third
+        actions = self.env['ir.actions.report'].with_user(self.admin).with_context(allowed_company_ids=(self.env.company + company).ids)
+        with patch.object(IrActionsReport, '_render_qweb_pdf_prepare_streams', prepare_streams):
+            streams = actions._render_qweb_pdf_prepare_streams(self.action.report_name, {}, records.ids)
+            self.assertEqual(list(streams), records.ids)
+            # As Odoo does, the repeated ones are printed twice
+            streams = actions._render_qweb_pdf_prepare_streams(self.action.report_name, {}, records.ids + third.ids)
+        self.assertEqual(list(streams), [False])
+        self.assertEqual(len(PdfFileReader(streams[False]['stream']).pages), 4)
+
+    def test_repeated(self):
+        self.assertEqual(self.print_text(self.action, self.env['res.partner'].browse(self.partners[0].ids * 2)).count("<Ana>"), 2)
+
+    def test_user_of_another_company(self):
+        """ Who prints a record without company does not need the ones of the chosen user. """
+        company = self.env['res.company'].create({'name': "One"})
+        user = new_test_user(self.env, 'emerald_other', groups='base.group_user', company_id=company.id, company_ids=[Command.set(company.ids)])
+        self.assertIn("<Ana>", self.print_text(self.action, self.partners[0], user=user))
+
+    def test_archived(self):
+        self.report.active = False
+        self.assertIn("Standard", self.print_text(self.action, self.partners[0], active_test=False))
+
+    def test_change_of_model(self):
+        """ Who had chosen the report does not print the records of another model. """
+        report = self.create_document('res.partner', is_document=True)
+        action = report.document_action_id
+        report.model_id = self.env['ir.model']._get('res.country')
+        self.assertFalse(action.exists())
+        self.assertEqual(report.document_action_id.model, 'res.country')
+
+    def test_removed_action(self):
+        self.action.unlink()
+        self.assertFalse(self.report.replaced_action_id or self.report.document_user_id)
+
+    def test_removed_model(self):
+        """ As when its application is uninstalled. """
+        model = self.env['ir.model'].create({'name': "Emerald", 'model': 'x_emerald'})
+        report = self.create_document('x_emerald', text="Hello", is_document=True)
+        action = report.document_action_id
+        model.unlink()
+        self.assertFalse(report.exists() or action.exists())
 
     def test_own_action(self):
         self.report.with_user(self.admin).write({'replaced_action_id': False, 'is_document': True, 'document_user_id': self.reader.id})
@@ -239,6 +311,10 @@ class TestDocuments(HttpCase, DocumentsCommon):
                 self.report.with_user(self.admin).replaced_action_id = action
         with self.assertRaisesRegex(ValidationError, "already replaces"):
             self.create_document('res.partner', replaced_action_id=self.action.id)
+        with self.assertRaisesRegex(ValidationError, "cannot be replaced"):
+            self.action.report_name = 'hr_expense.report_expense'
+            self.report.with_user(self.admin).replaced_action_id = self.action
+            self.report._check_document()
         child = self.create_report(detail=(12, [self.element('t', text="Inside")]))
         with self.assertRaisesRegex(ValidationError, "not linked with the document"):
             self.report.definition = self.definition(detail=(20, [

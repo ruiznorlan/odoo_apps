@@ -143,6 +143,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `models/emerald_report_document.py` guarda qué reportes son documentos y `models/ir_actions_report.py` los imprime. No depende de ningún modelo: recibe el de la acción y los ids.
 - Se engancha en `_render_qweb_pdf_prepare_streams`, por donde pasan todos los PDF. Los módulos que lo completan, como los que añaden el XML a la factura, siguen actuando sobre el resultado.
 - **Usar como documento de Odoo** crea una `ir.actions.report` propia, con nombre `emerald_reports.document_<id>`. `_get_standard_action` busca el PDF principal de Odoo del modelo, para las proformas y el portal.
+- `NOT_REPLACEABLE` son los PDF de Odoo que no se pueden sustituir, porque juntan varios registros o archivos: el informe de gastos y las facturas de proveedor originales.
 - `is_invoice_report` es el único campo de otra aplicación que se usa. Se copia del PDF de Odoo solo si existe.
 - Los tests de `TestDocumentsOfApps` se omiten si no están instalados `account`, `sale` o `project`.
 
@@ -162,8 +163,8 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - Los valores de los parámetros se comprueban en el servidor: tipo, lista de valores, filtro y permisos. La lista que ofrece el navegador es solo una ayuda.
 - Los errores de PostgreSQL se registran en el log y no se encadenan (`from None`): Odoo envía la traza al navegador, y mostraría la consulta.
 - `emerald.report.sql.table` concede `SELECT` columna por columna. Excluye los campos con `groups`, los de nombre sospechoso (`token`, `password`...) los modelos de `FORBIDDEN_MODELS` y las vistas, que leen con los permisos de su dueño. `_register_hook` repite los permisos cuando se actualizan módulos.
-- `_render_document(record_id, reader=None)` imprime un documento sin comprobar el acceso al reporte, pero sí al documento. Quien lo llame como superusuario, o por otra persona, debe indicar en `reader` con qué usuario se leen los datos: si no, quien diseñó el reporte imprimiría lo que lee quien lo abre.
-- Los documentos de Odoo se imprimen siempre con `document_user_id`, nunca como superusuario. Sus campos tienen `groups='base.group_system'`, y `_access_domain` impide cambiar el reporte, sus subreportes, columnas e imágenes a los demás.
+- `_render_document(record_id)` imprime un documento sin comprobar el acceso al reporte, pero sí al documento. No debe llamarse como superusuario: quien diseñó el reporte imprimiría datos que no puede leer.
+- Los documentos de Odoo se imprimen con `_render_official`. Comprueba que quien imprime puede leer el documento y después lee los datos con `document_user_id`, nunca como superusuario. Sus campos tienen `groups='base.group_system'`, y `_access_domain` impide cambiar el reporte, sus subreportes, columnas e imágenes a los demás.
 - Topes contra el abuso: `MAX_FILLED_LENGTH` limita un texto con sus campos ya sustituidos, y `context.shared` evita calcular varias veces lo que comparan `Select` e `in`.
 - Límites: `emerald_reports.max_records` y `emerald_reports.sql_timeout` (30 segundos), en los parámetros del sistema.
 - Los tests de SQL se omiten si el usuario de solo lectura no está configurado.

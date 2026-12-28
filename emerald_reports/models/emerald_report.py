@@ -510,25 +510,17 @@ class EmeraldReport(models.Model):
             return render_pdf(self._iter_sql_runs(record_ids, parameters))
         return render_pdf([self._prepare_run(record_ids=record_ids, parameters=parameters)])
 
-    def _render_document(self, record_id, reader=None, file_format='pdf'):
+    def _render_document(self, record_id, user_name=None, file_format='pdf'):
         """ Return the PDF, or the web page, of one document, for whoever can read it.
 
         The access to the report is not checked: the caller has decided to print with it,
         as when it is what Odoo prints for that model.
 
-        :param reader: user whose access is applied to the data, the current one by default. Whoever wrote the
-            report could otherwise print what only the one who opens it can read
+        :param user_name: who prints it, when its data are read as another user
         """
         self.ensure_one()
         self._check_documents([record_id])
-        report = self.with_user(reader) if reader else self
-        if reader and not report.env[self.sudo().model].browse(record_id).has_access('read'):
-            raise UserError(self.env._(
-                "“%(report)s” is printed with the permissions of %(user)s, who cannot read this document. "
-                "An administrator can choose another user in the report.",
-                report=self.sudo().name, user=reader.sudo().name,
-            ))
-        run = report._prepare_run(record_ids=[record_id], check_report=False, user_name=self.env.user.name)
+        run = self._prepare_run(record_ids=[record_id], check_report=False, user_name=user_name)
         if not run.record_count:
             # Otherwise the customer would get a blank page
             raise UserError(self.env._(

@@ -14,6 +14,14 @@ from .emerald_report_document import DOCUMENT_PREFIX
 class IrActionsReport(models.Model):
     _inherit = 'ir.actions.report'
 
+    def unlink(self):
+        if 'emerald_reports' not in self.pool.uninstalling_modules:
+            # Not left to the database: the user of the document is no longer needed
+            self.env['emerald.report'].sudo().with_context(active_test=False).search(
+                [('replaced_action_id', 'in', self.ids)],
+            ).replaced_action_id = False
+        return super().unlink()
+
     @api.model
     def _get_standard_action(self, model_name):
         """ Return the main PDF of Odoo of a model, if it has any. """
@@ -24,9 +32,10 @@ class IrActionsReport(models.Model):
     @api.model
     def _get_emerald_reports(self, action):
         """ Return the reports that are printed with an action, of any company, as superuser. """
-        return self.env['emerald.report'].sudo().search(
+        reports = self.env['emerald.report'].sudo().with_context(active_test=True)
+        return reports.search(
             Domain('document_action_id', '=', action.id) | Domain('replaced_action_id', '=', action.id),
-        ) if action else self.env['emerald.report'].sudo()
+        ) if action else reports
 
     @api.model
     def _use_standard(self, action, data):
@@ -65,10 +74,17 @@ class IrActionsReport(models.Model):
             if report and not (attachment and action.attachment_use):
                 content = report.sudo(self.env.su)._render_official(record)
                 streams[record.id] = {'stream': io.BytesIO(content), 'attachment': attachment}
-        # The ones of other companies, and the ones that are already saved
-        if others := [res_id for res_id in res_ids if res_id not in streams]:
-            streams.update(super()._render_qweb_pdf_prepare_streams(report_ref, data, res_ids=others))
-        return OrderedDict((res_id, streams[res_id]) for res_id in dict.fromkeys(res_ids) if res_id in streams)
+        if not streams:
+            return super()._render_qweb_pdf_prepare_streams(report_ref, data, res_ids=res_ids)
+        # The ones of other companies, and the ones that are already saved. One by one: Odoo cannot always separate them
+        for res_id in dict.fromkeys(res_ids):
+            if res_id not in streams:
+                [streams[res_id]] = super()._render_qweb_pdf_prepare_streams(report_ref, data, res_ids=[res_id]).values()
+        if len(res_ids) != len(streams):
+            # As Odoo does with the repeated ones
+            merged = self._merge_pdfs([io.BytesIO(streams[res_id]['stream'].getvalue()) for res_id in res_ids])
+            return {False: {'stream': merged, 'attachment': None}}
+        return OrderedDict((res_id, streams[res_id]) for res_id in res_ids)
 
     @api.model
     def _render_qweb_html(self, report_ref, docids, data=None):

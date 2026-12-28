@@ -337,6 +337,8 @@ Lo configura un administrador de Odoo en la ficha del reporte, en **Documento de
 
 Elija en **Imprimir con los permisos de** a alguien que pueda leer esos documentos en todas las empresas que los usan, y no más datos de los necesarios.
 
+Si un documento no se puede imprimir, porque esa persona no puede leerlo o porque el filtro del reporte lo excluye, Odoo muestra el motivo y no lo envía. En los envíos automáticos de facturas, eso detiene también las demás del mismo lote, igual que un error en una plantilla de Odoo. Pruebe el reporte con varias facturas antes de activarlo y evite los filtros.
+
 ## Límites de esta versión
 
 - Las respuestas a los parámetros se recuerdan en cada navegador, no en el servidor.

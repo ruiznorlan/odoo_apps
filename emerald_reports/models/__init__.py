@@ -9,4 +9,5 @@ from . import (
     emerald_report_transfer,
     ir_actions,
     ir_actions_report,
+    ir_model,
 )
