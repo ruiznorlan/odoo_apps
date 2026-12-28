@@ -2,7 +2,7 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
-## [1.1.0] - Sin publicar
+## [1.1.0] - 2026-12-27
 
 Grupos, subtotales, filtro y orden.
 
