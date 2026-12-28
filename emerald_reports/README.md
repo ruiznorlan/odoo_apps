@@ -15,6 +15,8 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - Subtotales y totales generales, con una línea por moneda: colones y dólares nunca se mezclan.
 - Secciones que se ocultan, cambian de página, alternan color o crecen con el texto.
 - Arrastrar, mover, alinear y redimensionar campos, textos, líneas, cuadros, imágenes y campos especiales, como «Página N de M». Todo se puede deshacer.
+- [Fórmulas](doc/formulas.md) con condiciones, totales y unas cincuenta funciones, sin ejecutar código.
+- Formato condicional: colores, negrita, ocultar o cambiar de página según los datos.
 - Textos con campos dentro, y formatos de número y fecha.
 - Impresión de los registros seleccionados desde el menú **Imprimir** de cualquier modelo.
 - Reportes a partir de consultas SQL de solo lectura, también para imprimir un documento concreto. Requieren [una configuración previa](doc/guia_de_usuario.md#reportes-sql).
@@ -23,7 +25,7 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - PDF idéntico a la vista previa.
 - Cada persona ve solo los datos que ya puede leer en Odoo.
 
-Todavía no hay fórmulas ni parámetros: están en la [hoja de ruta](#hoja-de-ruta).
+Todavía no hay parámetros ni gráficos: están en la [hoja de ruta](#hoja-de-ruta).
 
 ## Instalación
 
@@ -37,6 +39,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 ## Documentación
 
 - [Guía de usuario](doc/guia_de_usuario.md)
+- [Fórmulas y condiciones](doc/formulas.md)
 - [Guía técnica](doc/guia_tecnica.md)
 - [Cambios](CHANGELOG.md)
 
@@ -47,7 +50,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 | 0 y 1 | Diseñador básico, vista previa y PDF | Hecho en 1.0.0 |
 | 2 | Filtro, orden, grupos, subtotales, diseñador completo, imágenes, formatos y menú Imprimir | Hecho en 1.1.0 y 1.2.0 |
 | 3 | Reportes a partir de consultas SQL de solo lectura y plantillas de factura | Hecho en 1.3.0 |
-| 4 | Fórmulas y formato condicional | Pendiente |
+| 4 | Fórmulas y formato condicional | Hecho en 1.4.0 |
 | 5 | Parámetros, Top N y totales acumulados | Pendiente |
 | 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Pendiente |
 | 7 | Tablas cruzadas, gráficos y códigos de barras | Pendiente |

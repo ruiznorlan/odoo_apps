@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.4.0] - 2026-12-28
+
+Fórmulas y formato condicional.
+
+### Añadido
+
+- Fórmulas con operadores, condiciones, totales y unas cincuenta funciones de texto, número y fecha. No ejecutan código. Se usan como un campo más: en objetos, textos, grupos y resúmenes.
+- Editor de fórmulas en el diseñador, que las comprueba y señala el error.
+- Formato condicional de los objetos: ocultar, colores, negrita, cursiva y subrayado.
+- Condiciones en las secciones: ocultar, fondo y página nueva.
+- **Resaltar**: reglas de formato sin escribir fórmulas.
+
+### Cambiado
+
+- La definición de los reportes pasa a la versión 4. Los reportes existentes se actualizan solos.
+
 ## [1.3.0] - 2026-12-28
 
 Reportes a partir de consultas SQL.

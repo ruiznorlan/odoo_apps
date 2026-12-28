@@ -17,13 +17,21 @@ registros (ORM) ───────────── DataSource ─┘       
 
 La vista previa compone solo la página pedida. El PDF lee los registros en lotes de 1000 y vacía la caché del ORM entre uno y otro.
 
+### Fórmulas
+
+- `engine/formulas.py` analiza el texto con una gramática propia y lo convierte en funciones de Python ya comprobadas. Nunca usa `eval` ni busca atributos con nombres escritos por el usuario. Los tipos se comprueban al analizar.
+- `engine/formula_source.py` reúne las fórmulas del reporte (`FormulaSet`), rechaza las circulares y las ofrece como campos de otro origen de datos (`FormulaSource`). El resto del motor no las distingue de un campo.
+- Las fórmulas con totales se calculan después de agrupar, con un `FormulaContext` que conoce el registro, su grupo y los resúmenes.
+- Las condiciones de una sección se evalúan en la primera pasada, porque pueden cambiar la paginación. Las de un objeto, también en la segunda.
+- Una función nueva se añade a `FUNCTIONS`, y a `formula_functions.js` para que aparezca en el editor.
+
 ## Formato de la definición
 
 Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquierda de la sección.
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "page": {
     "format": "letter", "orientation": "portrait",
     "margin_top": 42.52, "margin_right": 42.52, "margin_bottom": 42.52, "margin_left": 42.52
@@ -32,6 +40,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
     "domain": "[('state', '=', 'sale')]",
     "order": [{"field": "date_order", "direction": "asc"}]
   },
+  "formulas": [{"name": "vencida", "text": "{invoice_date_due} < Today"}],
   "groups": [
     {
       "id": "group_1", "field": "partner_id.country_id", "interval": null,
@@ -63,6 +72,8 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 
 - `domain` es un texto con un dominio formado solo por literales. Se interpreta sin evaluar código.
 - `groups` va del grupo exterior al interior, con un máximo de cinco. `interval` es `day`, `week`, `month`, `quarter`, `year` o `null`, y solo se admite en fechas.
+- `formulas`: una fórmula se usa donde admite un campo, como `@nombre`: en `field` y en los textos, `{@nombre}`.
+- `conditions`, opcional en objetos y secciones, asocia una propiedad con el texto de una fórmula: `{"color": "If {@vencida} Then \"red\""}`. Las admitidas están en `ELEMENT_CONDITIONS` y `SECTION_CONDITIONS`.
 - `sections` contiene siempre todas las secciones, en este orden: `report_header`, `page_header`, un `group_header` por grupo, `detail`, un `group_footer` por grupo en orden inverso, `report_footer` y `page_footer`. Las de grupo llevan su `id` en `group`. El ejemplo muestra solo una.
 - `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box` o `image`.
 - `text` puede contener `{ruta.del.campo}` y `{:campo_especial}`. `{{` y `}}` son llaves literales. Lo interpreta `engine/references.py`.
@@ -112,7 +123,7 @@ Un reporte muy grande también debe terminar dentro de los límites `limit_time_
 | `static/src/core/report_design.js` | Estado del reporte y operaciones sobre él |
 | `static/src/core/fonts.scss` | Carga en el navegador la misma letra que incrusta el PDF |
 
-Los formatos de papel y de fecha, los campos especiales, las operaciones y los intervalos están declarados tanto en `engine/definition.py` como en `report_design.js`: hay que cambiarlos en ambos.
+Los formatos de papel y de fecha, los campos especiales, las operaciones, los intervalos y las condiciones están declarados tanto en `engine/definition.py` como en `report_design.js`: hay que cambiarlos en ambos.
 
 ## Tests
 

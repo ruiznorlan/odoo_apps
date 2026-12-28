@@ -130,6 +130,10 @@ Haga clic en el fondo gris del diseñador, sin nada seleccionado, para ver estas
 
 **Orden de los registros.** Pulse **Ordenar por un campo**. Se aplica dentro de cada grupo. Solo admite campos del propio modelo.
 
+## Fórmulas y formato condicional
+
+Para calcular valores nuevos, como un porcentaje o un tramo de días, o cambiar el color de un dato según su valor, consulte [Fórmulas y condiciones](formulas.md).
+
 ## Subtotales y totales
 
 ![Subtotales](../static/description/img/07_subtotales.png)
@@ -250,7 +254,7 @@ Quien envía la factura no necesita permisos en Emerald Reports.
 
 ## Límites de esta versión
 
-- Sin fórmulas ni parámetros. El filtro es el mismo para todas las personas.
+- Sin parámetros. El filtro es el mismo para todas las personas.
 - No se pueden imprimir imágenes SVG, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
 - La letra incluida cubre alfabetos latino, griego y cirílico, no árabe, chino ni emojis.
 - Un reporte admite hasta 50.000 registros. El administrador puede cambiarlo; vea la [guía técnica](guia_tecnica.md#configuración).

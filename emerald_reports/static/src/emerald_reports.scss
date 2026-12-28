@@ -33,7 +33,8 @@ $o-emerald-reports-accent: #03af89;
         gap: 6px;
     }
 
-    .o_emerald_reports_special_list {
+    .o_emerald_reports_special_list,
+    .o_emerald_reports_formula_list {
         max-height: 220px;
     }
 }
@@ -288,4 +289,9 @@ $o-emerald-reports-accent: #03af89;
 .o_emerald_reports_columns {
     max-height: 300px;
     min-width: 180px;
+}
+
+.o_emerald_reports_formula_dialog select {
+    // The options are much longer than their title
+    max-width: 135px;
 }
