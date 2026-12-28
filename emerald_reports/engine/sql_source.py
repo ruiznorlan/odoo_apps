@@ -3,9 +3,11 @@
 
 """Values of a report that come from an SQL query."""
 
+import re
 import unicodedata
 from dataclasses import dataclass
 
+from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 
 from .datasource import Source, check_attachments, check_operations
@@ -13,6 +15,8 @@ from .definition import field_paths, image_paths, summary_specs
 from .formats import format_day, format_moment, format_number
 from .sql_query import run_query
 
+# Names that a definition can use
+COLUMN_NAME_RE = re.compile(r'[A-Za-z_]\w*', re.ASCII)
 # Types that the designer can choose for a column, by the one of PostgreSQL
 COMPATIBLE_TYPES = {
     'integer': ('integer', 'float', 'monetary', 'char'),
@@ -43,6 +47,11 @@ class SqlSource(Source):
         found, self._rows = run_query(env, query, max_records + 1, record_id)
         self._positions = {name: position for position, (name, _type) in enumerate(found)}
         self._columns = {name: merge_column(name, found_type, columns.get(name)) for name, found_type in found}
+        self._currencies = {}
+        types = dict(found)
+        for column in self._columns.values():
+            if column.type == 'monetary' and types.get(column.currency_column, 'integer') != 'integer':
+                raise UserError(env._("The column “%s” must be the id of a currency.", column.currency_column))
 
     def check_definition(self, definition):
         check_columns(self.env, definition, {name: column.type for name, column in self._columns.items()})
@@ -80,7 +89,7 @@ class SqlSource(Source):
                     return value, record[0][self._positions[column.currency_column]] or False
                 return value, self.env.company.currency_id.id
             case 'date' if hasattr(value, 'hour'):
-                return value.date()
+                return fields.Datetime.context_timestamp(self.env.user, value).date()
             case 'char':
                 return str(value)
         return value
@@ -95,8 +104,7 @@ class SqlSource(Source):
             case 'float':
                 return format_number(env, value, 2, options)
             case 'monetary':
-                currency = env['res.currency'].browse(value[1] or ()).exists()
-                return format_number(env, value[0], 2, options, currency)
+                return format_number(env, value[0], 2, options, self._get_currency(value[1]))
             case 'boolean':
                 return env._("Yes") if value else env._("No")
             case 'date':
@@ -104,6 +112,12 @@ class SqlSource(Source):
             case 'datetime':
                 return format_moment(env, value, options)
         return value
+
+    def _get_currency(self, currency_id):
+        """ Return a currency, checking only once that the id of the query exists. """
+        if currency_id not in self._currencies:
+            self._currencies[currency_id] = self.env['res.currency'].browse(currency_id or ()).exists()
+        return self._currencies[currency_id]
 
 
 def merge_column(name, found_type, column):
@@ -139,6 +153,11 @@ def detect_columns(env, query, record_id=None, limit=100):
     columns, rows = run_query(env, query, limit, record_id)
     if not columns:
         raise UserError(env._("The query returns no column."))
+    for name, _type in columns:
+        if not COLUMN_NAME_RE.fullmatch(name):
+            raise UserError(env._(
+                "Rename the column “%s” with AS: use only letters without accents, digits and underscores.", name,
+            ))
     return columns, len(rows)
 
 

@@ -51,10 +51,12 @@ class ReportRun:
 
     :param list ids: records to print, all of them by default
     :param Source source: where to read the values, the records of the model by default
+    :param image_env: environment that reads the uploaded images, ``env`` by default
     """
 
-    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None):
+    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_env=None):
         self.env = env
+        self.image_env = image_env or env
         self.name = name
         self.definition = definition
         self.sections = {
@@ -417,7 +419,7 @@ class ReportRun:
             if element['source'] == 'company_logo':
                 content = self.env.company.logo
             else:
-                attachment = self.env['ir.attachment'].browse(element['attachment_id'] or ()).exists()
+                attachment = self.image_env['ir.attachment'].browse(element['attachment_id'] or ()).exists()
                 # The definition could have been stored before the check of its attachments
                 content = attachment.raw if attachment.res_model == 'emerald.report' else None
             self._fixed_images[element['id']] = make_image(content, *size)

@@ -6,20 +6,25 @@ import re
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import SQL
+from odoo.tools.sql import TableKind, table_kind
 
 from odoo.addons.emerald_reports.engine.sql_query import get_credentials
 
 # Models with credentials or with contents that their own access rules protect
 FORBIDDEN_MODELS = {
-    'auth.oauth.provider', 'auth.passkey.key', 'auth_totp.device', 'fetchmail.server', 'ir.attachment',
-    'ir.config_parameter', 'ir.logging', 'ir.mail_server', 'mail.mail', 'mail.message', 'mail.push.device',
-    'payment.provider', 'payment.token', 'res.device', 'res.device.log', 'res.users.apikeys',
+    'auth.oauth.provider', 'auth.passkey.key', 'auth_totp.device', 'bus.bus', 'certificate.key', 'fetchmail.server',
+    'ir.attachment', 'ir.config_parameter', 'ir.logging', 'ir.mail_server', 'l10n_eg_edi.thumb.drive', 'mail.mail',
+    'mail.message', 'mail.message.translation', 'mail.push', 'mail.push.device', 'mail.scheduled.message',
+    'payment.provider', 'payment.token', 'res.device', 'res.device.log', 'res.session', 'res.users.apikeys',
     'res.users.deletion', 'res.users.identitycheck', 'res.users.log', 'res.users.settings',
 }
 ALLOWED_COLUMNS = {
     'res.users': {'id', 'partner_id', 'company_id', 'active'},
 }
-SECRET_NAME_RE = re.compile(r'passw|secret|token|api_?key|private_key|credential|signature|certificate')
+SECRET_NAME_RE = re.compile(
+    r'passw|secret|token|api_?key|private_key|consumer_key|credential|signature|certificate|webhook|session_id'
+    r'|(^|_)pin$|^uuid$',
+)
 
 
 class EmeraldReportSqlTable(models.Model):
@@ -60,6 +65,20 @@ class EmeraldReportSqlTable(models.Model):
             model = self.env.get(table.model_id.model)
             if model is None or model._abstract or model._transient or table.model_id.model in FORBIDDEN_MODELS:
                 raise ValidationError(self.env._("The table of “%s” cannot be used in the reports.", table.model_id.name))
+            kind = table_kind(self.env.cr, model._table)
+            if kind is None:
+                raise ValidationError(self.env._("“%s” has no table in the database.", table.model_id.name))
+            if kind != TableKind.Regular:
+                # A view reads with the privileges of its owner, even the tables that are never allowed
+                raise ValidationError(self.env._(
+                    "“%s” is a view with data of other tables. Allow those tables and use them in the query.", table.model_id.name,
+                ))
+
+    def _register_hook(self):
+        super()._register_hook()
+        if self.pool.updated_modules:
+            # They can have new columns, or columns that now are only for certain groups
+            self._apply_privileges()
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -116,8 +135,10 @@ class EmeraldReportSqlTable(models.Model):
             table.model: self.env[table.model]
             for table in self.sudo().search([])
             if table.model in self.env and table.model not in FORBIDDEN_MODELS
+            and table_kind(cr, self.env[table.model]._table) == TableKind.Regular
         }
         relations = set()
+        model_tables = {model._table for model in self.env.values()}
         for model in models_by_name.values():
             cr.execute(SQL("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = %s", model._table))
             existing = {name for [name] in cr.fetchall()}
@@ -129,7 +150,7 @@ class EmeraldReportSqlTable(models.Model):
             relations.update(
                 field.relation for field in model._fields.values()
                 if field.type == 'many2many' and field.store and field.relation and not field.groups
-                and field.comodel_name in models_by_name
+                and field.comodel_name in models_by_name and field.relation not in model_tables
             )
         for relation in sorted(relations):
             cr.execute(SQL("GRANT SELECT ON %s TO %s", SQL.identifier(relation), role))

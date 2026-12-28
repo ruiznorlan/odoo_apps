@@ -29,8 +29,12 @@ class EmeraldReportColumn(models.Model):
 
     _name_uniq = models.Constraint('UNIQUE(report_id, name)', "The query returns two columns with the same name.")
 
-    @api.constrains('currency_column', 'report_id')
+    @api.constrains('currency_column', 'type', 'report_id')
     def _check_currency_column(self):
-        for column in self.filtered('currency_column'):
+        for column in self.report_id.sql_column_ids.filtered('currency_column'):
             if column.currency_column not in column.report_id.sql_column_ids.mapped('name'):
                 raise ValidationError(self.env._("The query does not return the column “%s”.", column.currency_column))
+            if any(
+                other.type != 'integer' for other in column.report_id.sql_column_ids if other.name == column.currency_column
+            ):
+                raise ValidationError(self.env._("The column “%s” must be the id of a currency.", column.currency_column))

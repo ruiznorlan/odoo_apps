@@ -10,6 +10,7 @@ import psycopg2
 from psycopg2 import sql
 
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.http.dispatcher import serialize_exception
 from odoo.sql_db import connection_info_for
 from odoo.tests import HttpCase, new_test_user, tagged
 from odoo.tools.pdf import PdfFileReader
@@ -21,6 +22,7 @@ from odoo.addons.emerald_reports.engine import (
     normalize_definition,
 )
 from odoo.addons.emerald_reports.engine.sql_query import run_query
+from odoo.addons.emerald_reports.models.emerald_report_sql_table import SECRET_NAME_RE
 
 SQL_QUERY = 'odoo.addons.emerald_reports.engine.sql_query'
 COUNTRIES = "SELECT id, code, name, phone_code, currency_id FROM res_country WHERE code IN ('CR', 'PA', 'NI') ORDER BY code"
@@ -99,7 +101,7 @@ class TestSqlQuery(SqlCommon):
         self.assertEqual(rows[0][0], self.sql_designer.id)
         self.assertEqual(rows[0][1], str(self.sql_designer.company_id.id))
         self.assertEqual(rows[0][4:6], (7, 1))
-        self.assertEqual(rows[0][7], '1, 2')
+        self.assertEqual(rows[0][6:], (':user_id', '1, 2'))
         # A value is never part of the text of the query
         self.sql_designer.tz = 'America/Costa_Rica'
         with patch(f'{SQL_QUERY}.get_lang') as get_lang:
@@ -110,6 +112,21 @@ class TestSqlQuery(SqlCommon):
         self.assertEqual(get_parameters("SELECT :lang, a::tz -- :record_id\n /* :user_id */ WHERE x = ANY(:company_ids)"), {
             'lang', 'company_ids',
         })
+        for text in (
+            "'ref :record_id'", "'it''s :record_id'", r"E'it\'s :record_id'", '"a :record_id"', "$$ :record_id $$",
+            "$a$ $$ :record_id $a$", "/* /* */ :record_id */ 1", "/* :record_id", "a::record_id",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(get_parameters(f"SELECT {text}"))
+        for text in ("'--', :record_id", "'/*', :record_id", "/* ' */ :record_id", "E'\\\\', :record_id", "$1$ :record_id"):
+            with self.subTest(text=text):
+                self.assertEqual(get_parameters(f"SELECT {text}"), {'record_id'})
+
+    def test_strange_values(self):
+        _columns, [row] = self.run_query("SELECT 'NaN'::float8 AS a, '-inf'::float8 AS b, 'NaN'::numeric AS c")
+        self.assertEqual(row, (None, None, None))
+        with self.assertRaisesRegex(UserError, "a date that cannot be printed"):
+            self.run_query("SELECT DATE '0044-03-15 BC' AS a")
 
     def test_abuse(self):
         for query in (
@@ -170,7 +187,14 @@ class TestSqlQuery(SqlCommon):
     def test_details_only_for_designers(self):
         with self.assertRaises(UserError) as error:
             run_query(self.env(user=self.report_user), "SELECT secret_name FROM res_country", 1)
-        self.assertNotIn('secret_name', str(error.exception))
+        # Odoo also sends the traceback to the browser
+        self.assertNotIn('secret_name', str(serialize_exception(error.exception)))
+        with (
+            patch(f'{SQL_QUERY}.psycopg2.connect', side_effect=psycopg2.OperationalError("secret_host")),
+            self.assertLogs(SQL_QUERY, 'WARNING'), self.assertRaises(UserError) as error,
+        ):
+            run_query(self.env(user=self.report_user), "SELECT 1 AS a", 1)
+        self.assertNotIn('secret_host', str(serialize_exception(error.exception)))
 
 
 @tagged('post_install', '-at_install')
@@ -208,6 +232,34 @@ class TestSqlTables(SqlCommon):
         for model in ('ir.config_parameter', 'ir.attachment', 'res.users.apikeys', 'ir.mail_server'):
             with self.subTest(model=model), self.assertRaises(ValidationError):
                 self.env['emerald.report.sql.table'].create({'model_id': self.env['ir.model']._get_id(model)})
+
+    def test_views(self):
+        self.env.cr.execute("ALTER TABLE res_partner_industry RENAME TO emerald_industry")
+        values = {'model_id': self.env['ir.model']._get_id('res.partner.industry')}
+        with self.assertRaisesRegex(ValidationError, "has no table"):
+            self.env['emerald.report.sql.table'].create(values)
+        self.env.cr.execute("CREATE VIEW res_partner_industry AS SELECT * FROM emerald_industry")
+        with self.assertRaisesRegex(ValidationError, "is a view"):
+            self.env['emerald.report.sql.table'].create(values)
+
+    def test_secret_names(self):
+        for name in ('webhook_url', 'pin', 'device_pin', 'uuid', 'access_token', 'session_identifier'):
+            self.assertTrue(SECRET_NAME_RE.search(name), name)
+        for name in ('name', 'shipping_id', 'opinion', 'l10n_mx_edi_cfdi_uuid'):
+            self.assertFalse(SECRET_NAME_RE.search(name), name)
+
+    def test_updated_modules(self):
+        """ After an update, the permissions follow the fields. """
+        tables = self.env['emerald.report.sql.table']
+        tables.create({'model_id': self.env['ir.model']._get_id('res.partner')})
+        self.assertTrue(self.can_read('res_partner', 'ref'))
+        self.patch(self.env['res.partner']._fields['ref'], 'groups', 'base.group_system')
+        self.patch(self.registry, 'updated_modules', [])
+        tables._register_hook()
+        self.assertTrue(self.can_read('res_partner', 'ref'))
+        self.patch(self.registry, 'updated_modules', ['base'])
+        tables._register_hook()
+        self.assertFalse(self.can_read('res_partner', 'ref'))
 
     def test_access(self):
         for user in (self.report_user, self.designer):
@@ -257,6 +309,46 @@ class TestSqlReport(SqlCommon):
         self.assertIn("2,001", total)
         with self.assertRaises(ValidationError):
             report.sql_column_ids[0].currency_column = 'other'
+        report.sql_column_ids[0].currency_column = 'currency'
+        with self.assertRaisesRegex(ValidationError, "id of a currency"):
+            report.sql_column_ids[1].type = 'char'
+        # Another query, not tested yet
+        report.sql_query = "SELECT 1000.5 AS amount, 'CRC' AS currency"
+        with self.assertRaisesRegex(UserError, "id of a currency"):
+            report.get_page()
+        report.action_test_query()
+        self.assertFalse(report.sql_column_ids[0].currency_column)
+
+    def test_amounts_check_each_currency_once(self):
+        report = self.create_sql_report(
+            "SELECT n + 0.5 AS amount, c.currency_id AS currency FROM res_country c, generate_series(1, 40) n WHERE code = 'CR'",
+            {'detail': (12, [self.element('n', 'field', field='amount')])},
+        )
+        report.sql_column_ids[0].write({'type': 'monetary', 'currency_column': 'currency'})
+        source = report._make_sql_source(100)
+        source.format('amount', (1, self.costa_rica.currency_id.id))
+        with self.assertQueryCount(0):
+            for number in range(20):
+                source.format('amount', (number, self.costa_rica.currency_id.id))
+
+    def test_day_of_a_moment(self):
+        """ In the time zone of the user, as when the hour is printed. """
+        self.sql_designer.tz = 'America/Costa_Rica'
+        report = self.create_sql_report(
+            "SELECT TIMESTAMP '2026-02-02 02:00:00' AS moment", {'detail': (12, [self.element('n', 'field', field='moment')])},
+        )
+        report.sql_column_ids.type = 'date'
+        self.assertEqual(self.texts(report.get_page()), ["02/01/2026"])
+
+    def test_names_of_the_columns(self):
+        for query in ('SELECT 1 AS "Año"', 'SELECT 1 AS "Total Amount"', "SELECT 1"):
+            with self.subTest(query=query), self.assertRaisesRegex(UserError, "Rename the column"):
+                self.create_sql_report(query)
+
+    def test_sample_of_another_model(self):
+        report = self.create_document_report()
+        report.model_id = self.env['ir.model']._get('res.partner')
+        self.assertFalse(report.sql_sample_id)
 
     def test_test_query_keeps_the_choices(self):
         report = self.create_sql_report()

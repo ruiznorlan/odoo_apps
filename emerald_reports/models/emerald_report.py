@@ -148,6 +148,11 @@ class EmeraldReport(models.Model):
         if 'source_type' in vals and any(report.source_type != vals['source_type'] for report in self):
             # Also keeps the designers from turning their reports into SQL ones
             raise UserError(self.env._("The source of a report cannot be changed. Create another one."))
+        if 'model_id' in vals and 'sql_sample_id' not in vals:
+            # The sample is a document of the previous model
+            self.sudo().filtered(
+                lambda report: report.sql_sample_id and report.model_id.id != vals['model_id'],
+            ).sql_sample_id = False
         result = super().write(self._normalize_vals(vals))
         if not vals.keys().isdisjoint(('show_in_print_menu', 'name', 'active', 'model_id')):
             self._update_print_actions()
@@ -289,6 +294,16 @@ class EmeraldReport(models.Model):
             return render_pdf(self._iter_sql_runs(record_ids))
         return render_pdf([self._prepare_run(record_ids=record_ids)])
 
+    def _render_document(self, record_id):
+        """ Return the PDF of one document, for whoever can read it.
+
+        The access to the report is not checked: the caller has decided to print with it,
+        as when it is the template of the invoices.
+        """
+        self.ensure_one()
+        self._check_documents([record_id])
+        return render_pdf([self._prepare_run(record_ids=[record_id], check_report=False)])
+
     def _iter_sql_runs(self, record_ids):
         """ Yield one run per document, each one with its own page numbers. """
         self.check_access('read')
@@ -304,20 +319,24 @@ class EmeraldReport(models.Model):
 
     def _check_documents(self, record_ids):
         """ The query ignores the access rights, so they are checked on the documents. """
-        documents = self.env[self.model].browse(record_ids)
+        documents = self.env[self.sudo().model].browse(record_ids)
         if documents.exists() != documents:
             raise UserError(self.env._("Some of the documents to print no longer exist."))
         documents.check_access('read')
 
-    def _prepare_run(self, definition=None, record_ids=None):
-        self.check_access('read')
-        definition = normalize_definition(self.env, self.definition if definition is None else definition)
+    def _prepare_run(self, definition=None, record_ids=None, check_report=True):
+        if check_report:
+            self.check_access('read')
+        # Only for the report itself: its data are read as the user
+        report_sudo = self.sudo()
+        definition = normalize_definition(self.env, report_sudo.definition if definition is None else definition)
         max_records = self.env['ir.config_parameter'].sudo().get_int(
             'emerald_reports.max_records', DEFAULT_MAX_RECORDS,
         )
-        source = self._make_sql_source(max_records, record_ids) if self.source_type == 'sql' else None
+        source = self._make_sql_source(max_records, record_ids) if report_sudo.source_type == 'sql' else None
         return ReportRun(
-            self.env, self.name, self.model, definition, max_records, None if source else record_ids, source,
+            self.env, report_sudo.name, report_sudo.model, definition, max_records,
+            None if source else record_ids, source, image_env=self.env if check_report else report_sudo.env,
         )
 
     # -------------------------------------------------------------------------
@@ -328,7 +347,7 @@ class EmeraldReport(models.Model):
         # Who can open the report can run its query, but not read it
         report_sudo = self.sudo()
         record_id = None
-        if self.model_id:
+        if report_sudo.model_id:
             record_id = record_ids[0] if record_ids else report_sudo.sql_sample_id
             if not record_id:
                 raise UserError(self.env._("Open a document and print this report from its Print menu, or choose a sample document."))
@@ -355,16 +374,18 @@ class EmeraldReport(models.Model):
                 raise UserError(self.env._("There is no document to test the query with."))
             self._check_documents([self.sql_sample_id])
         found, count = detect_columns(self.env, self.sql_query, self.sql_sample_id if self.model_id else None)
+        types = dict(found)
+        # First, as the others are updated one by one
+        self.sql_column_ids.filtered(
+            lambda column: column.currency_column and types.get(column.currency_column) != 'integer',
+        ).currency_column = False
         columns = {column.name: column for column in self.sql_column_ids}
         names = [name for name, _type in found]
         commands = [Command.unlink(column.id) for name, column in columns.items() if name not in names]
         for sequence, (name, found_type) in enumerate(found):
             if column := columns.get(name):
                 kept = merge_column(name, found_type, Column(name, column.type))
-                currency = column.currency_column if column.currency_column in names else False
-                commands.append(Command.update(column.id, {
-                    'sequence': sequence, 'type': kept.type, 'currency_column': currency,
-                }))
+                commands.append(Command.update(column.id, {'sequence': sequence, 'type': kept.type}))
             else:
                 commands.append(Command.create({
                     'sequence': sequence, 'name': name, 'type': found_type,

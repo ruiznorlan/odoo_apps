@@ -14,6 +14,8 @@ itself can restore it. What protects the database is, in this order:
 """
 
 import configparser
+import logging
+import math
 import re
 from contextlib import closing
 from datetime import UTC, date, datetime
@@ -26,15 +28,26 @@ from odoo.sql_db import connection_info_for
 from odoo.tools import config
 from odoo.tools.misc import get_lang
 
+_logger = logging.getLogger(__name__)
+
 CONFIG_SECTION = 'emerald_reports'
 DEFAULT_TIMEOUT = 30  # seconds
 MAX_QUERY_LENGTH = 50000
 
 # Values that a query can use, in the order of the statement below
 PARAMETERS = ('user_id', 'company_ids', 'lang', 'tz', 'record_id')
-# Not preceded by a colon, as the casts, nor by a name, as the slices
-PARAMETER_RE = re.compile(rf"(?<![:\w]):({'|'.join(PARAMETERS)})\b")
-COMMENT_RE = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
+# What can contain a colon that is not a parameter goes first: texts, quoted names and comments
+TOKEN_RE = re.compile(rf"""
+      --[^\n]*
+    | (?<![\w$])[eE]'(?:[^'\\]|\\.|'')*'
+    | '[^']*'
+    | "[^"]*"
+    | (?<![\w$])\$(?P<tag>(?:[^\W\d]\w*)?)\$.*?\$(?P=tag)\$
+    | (?P<comment>/\*)
+    # Not preceded by a colon, as the casts, nor by a name, as the slices
+    | (?<![:\w]):(?P<parameter>{'|'.join(PARAMETERS)})\b
+""", re.DOTALL | re.VERBOSE)
+COMMENT_LIMIT_RE = re.compile(r"/\*|\*/")
 
 OPEN_CURSOR = """
     DO $emerald$
@@ -87,8 +100,33 @@ def get_credentials():
 
 
 def get_parameters(query):
-    """ Return the names of the values used by a query, except those in comments. """
-    return set(PARAMETER_RE.findall(COMMENT_RE.sub(' ', query or '')))
+    """ Return the names of the values used by a query, except those in texts and comments. """
+    return {match['parameter'] for match in _iter_parameters(query or '')}
+
+
+def _iter_parameters(query):
+    position = 0
+    while match := TOKEN_RE.search(query, position):
+        position = match.end()
+        if match['parameter']:
+            yield match
+        elif match['comment']:
+            # PostgreSQL allows comments inside comments
+            depth = 1
+            while depth and (limit := COMMENT_LIMIT_RE.search(query, position)):
+                depth += 1 if limit[0] == '/*' else -1
+                position = limit.end()
+            if depth:
+                return
+
+
+def _number_parameters(query):
+    """ Return the query with the parameters as PostgreSQL expects them: ``$1``, ``$2``... """
+    parts, position = [], 0
+    for match in _iter_parameters(query):
+        parts += query[position:match.start()], f"${PARAMETERS.index(match['parameter']) + 1}"
+        position = match.end()
+    return ''.join([*parts, query[position:]])
 
 
 def run_query(env, query, limit, record_id=None):
@@ -104,7 +142,7 @@ def run_query(env, query, limit, record_id=None):
         raise UserError(env._("The SQL reports are not configured in this server. Ask your administrator."))
     timeout = max(1, env['ir.config_parameter'].sudo().get_int('emerald_reports.sql_timeout', DEFAULT_TIMEOUT))
     values = {
-        'query': PARAMETER_RE.sub(lambda match: f'${PARAMETERS.index(match[1]) + 1}', query),
+        'query': _number_parameters(query),
         'user_id': str(env.uid),
         'company_ids': ','.join(map(str, env.companies.ids)),
         'lang': get_lang(env).code,
@@ -116,7 +154,9 @@ def run_query(env, query, limit, record_id=None):
     try:
         connection = psycopg2.connect(**info)
     except psycopg2.OperationalError as error:
-        raise UserError(env._("The user of the SQL reports cannot connect to the database. Ask your administrator.")) from error
+        # Without the original error, here and below: Odoo sends it to the browser, with the server or the query
+        _logger.warning("The user of the SQL reports cannot connect: %s", error)
+        raise UserError(env._("The user of the SQL reports cannot connect to the database. Ask your administrator.")) from None
     # Closed without a commit. It is not reused, as a query can change its session
     with closing(connection):
         connection.set_session(readonly=True)
@@ -132,10 +172,13 @@ def run_query(env, query, limit, record_id=None):
             cursor.execute("FETCH FORWARD %s FROM emerald_rows", [limit])
             columns = [(column.name, TYPES_BY_OID.get(column.type_code, 'char')) for column in cursor.description]
             rows = cursor.fetchall()
-        except errors.QueryCanceled as error:
-            raise UserError(env._("The query takes more than %s seconds, the limit set by the administrator.", timeout)) from error
+        except errors.QueryCanceled:
+            raise UserError(env._("The query takes more than %s seconds, the limit set by the administrator.", timeout)) from None
         except psycopg2.Error as error:
-            raise UserError(_get_message(env, error)) from error
+            _logger.info("The query of an SQL report has failed: %s", error)
+            raise UserError(_get_message(env, error)) from None
+        except (ValueError, OverflowError):
+            raise UserError(env._("The query returns a date that cannot be printed.")) from None
     if len({name for name, _type in columns}) != len(columns):
         raise UserError(env._("The query returns two columns with the same name. Rename one of them with AS."))
     lang = values['lang']
@@ -160,6 +203,8 @@ def _get_message(env, error):
 def _convert(value, lang):
     """ Return a value of PostgreSQL as the reports expect it. """
     match value:
+        case float() if not math.isfinite(value):
+            return None
         case None | bool() | int() | float() | str():
             return value
         case datetime():

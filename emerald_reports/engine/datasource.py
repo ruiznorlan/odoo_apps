@@ -242,7 +242,7 @@ def resolve_path(model, path, types=SUPPORTED_TYPES):
 def check_attachments(env, definition):
     if ids := attachment_ids(definition):
         # The users of the report could not read the attachments of other documents
-        attachments = env['ir.attachment'].browse(ids).exists()
+        attachments = env['ir.attachment'].sudo().browse(ids).exists()
         if any(attachment.res_model != 'emerald.report' for attachment in attachments):
             raise ValidationError(env._("The image does not belong to a report. Upload it again."))
 
