@@ -5,6 +5,7 @@ import { Component, onWillUnmount, proxy, signal, t, useEffect, useOnChange, use
 import { _t } from "@web/core/l10n/translation";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { PieceContent } from "./piece_content";
+import { pieceTypes } from "./piece_types";
 
 export class Piece extends Component {
     static template = "sapphire_boards.Piece";
@@ -80,6 +81,10 @@ export class Piece extends Component {
         } finally {
             this.state.isLoading = false;
         }
+    }
+
+    hasRecords() {
+        return this.state.data?.status === "ok" && pieceTypes.get(this.props.piece.piece_type).source !== "own";
     }
 
     select(row) {

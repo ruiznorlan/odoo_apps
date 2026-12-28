@@ -8,26 +8,27 @@ import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_se
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useService } from "@web/core/utils/hooks";
 import { PieceContent } from "../piece/piece_content";
+import { DATA_FIELDS, pick, pieceTypes, suggestType } from "../piece/piece_types";
 
 const DEFAULT_BARS = 10;
 const VISIBLE_GROUPS = 7;
 const VISIBLE_MEASURES = 5;
 
-export const PIECE_TYPES = {
-    kpi: _t("Indicator"),
-    bar: _t("Bars"),
-    line: _t("Lines"),
-    pie: _t("Pie"),
-    table: _t("Table"),
+const EMPTY_SPEC = {
+    piece_type: "kpi",
+    model: false,
+    domain: "[]",
+    measure: "__count",
+    groupby: false,
+    limit: 0,
+    sort: "value",
+    date_field: false,
+    compare: "previous",
+    groupby2: false,
+    measure2: false,
+    goal: 0,
+    goal_per: false,
 };
-
-/** The chart that usually answers best, by the type of what splits the data. */
-export function suggestType(group) {
-    if (!group) {
-        return "kpi";
-    }
-    return { date: "line", boolean: "pie" }[group.type] || "bar";
-}
 
 export class PiecePanel extends Component {
     static template = "sapphire_boards.PiecePanel";
@@ -47,9 +48,8 @@ export class PiecePanel extends Component {
         this.dialog = useService("dialog");
         this.keepLast = new KeepLast();
         this.keepLastModel = new KeepLast();
-        this.pieceTypes = PIECE_TYPES;
         this.state = proxy({
-            spec: { domain: "[]", measure: "__count", groupby: false, limit: 0, sort: "value", piece_type: "kpi", date_field: false, compare: "previous", ...this.props.piece },
+            spec: { ...EMPTY_SPEC, options: {}, ...this.props.piece },
             // The title follows the choices until someone writes one
             hasOwnTitle: Boolean(this.props.piece.name),
             // False if the user cannot read the data
@@ -62,16 +62,13 @@ export class PiecePanel extends Component {
         });
         onWillStart(async () => {
             const model = this.props.piece.model || this.props.sources[0]?.model;
-            if (model) {
+            if (model && !this.isOwn()) {
                 await this.describe(model);
             }
         });
         useOnChange(
-            () => {
-                const { model, domain, measure, groupby, limit, sort, piece_type, date_field, compare } = this.state.spec;
-                return [model, domain, measure, groupby, limit, sort, piece_type, date_field, compare, JSON.stringify(this.props.query)];
-            },
-            (model) => model && this.preview()
+            () => [JSON.stringify([pick(this.state.spec, DATA_FIELDS), this.props.query])],
+            () => this.state.spec.model && this.preview()
         );
     }
 
@@ -85,9 +82,29 @@ export class PiecePanel extends Component {
     async selectModel(model) {
         this.state.isChoosingModel = false;
         if (model !== this.state.spec.model) {
-            Object.assign(this.state.spec, { domain: "[]", measure: "__count", groupby: false, piece_type: "kpi", sort: "value", date_field: false, compare: "previous" });
+            Object.assign(this.state.spec, EMPTY_SPEC);
             await this.describe(model);
         }
+    }
+
+    /** Pieces with contents of their own, that do not need data of Odoo. */
+    selectOwn(type) {
+        this.state.isChoosingModel = false;
+        this.state.description = null;
+        Object.assign(this.state.spec, EMPTY_SPEC, { piece_type: type, compare: false });
+        this.updateTitle();
+    }
+
+    ownTypes() {
+        return pieceTypes.getEntries().filter(([, { source }]) => source === "own");
+    }
+
+    isOwn() {
+        return this.definition().source === "own";
+    }
+
+    definition() {
+        return pieceTypes.get(this.state.spec.piece_type);
     }
 
     selectMeasure(measure) {
@@ -104,9 +121,56 @@ export class PiecePanel extends Component {
     }
 
     selectType(type) {
-        this.state.spec.piece_type = type;
-        this.state.spec.compare = type === "kpi" ? "previous" : false;
-        this.state.spec.sort = this.selectedGroup()?.type === "date" ? "group" : "value";
+        const { spec, description } = this.state;
+        const { needs, hasLimit } = pieceTypes.get(type);
+        spec.piece_type = type;
+        spec.compare = type === "kpi" ? "previous" : false;
+        spec.sort = this.selectedGroup()?.type === "date" ? "group" : "value";
+        if (hasLimit === false) {
+            spec.limit = 0;
+        }
+        if (needs !== "groupby2") {
+            spec.groupby2 = false;
+        } else if (!spec.groupby2) {
+            const others = this.otherGroups();
+            spec.groupby2 = (others.find((group) => group.type !== "date") || others[0]).id;
+        }
+        if (needs !== "measure2") {
+            spec.measure2 = false;
+        } else if (!spec.measure2) {
+            spec.measure2 = (description.measures.find(({ id }) => id !== spec.measure) || description.measures[0]).id;
+        }
+    }
+
+    otherGroups() {
+        return this.state.description.groups.filter(({ id }) => id !== this.state.spec.groupby);
+    }
+
+    hasOption(name) {
+        return this.definition().options.includes(name);
+    }
+
+    /** Only what someone chose is stored: the rest follows its type. */
+    setOption(name, value) {
+        const { [name]: _previous, ...options } = this.state.spec.options || {};
+        this.state.spec.options = value === undefined ? options : { ...options, [name]: value };
+    }
+
+    getOption(name) {
+        return this.state.spec.options?.[name];
+    }
+
+    hasLabels() {
+        return this.getOption("labels") ?? Boolean(this.definition().hasLabels);
+    }
+
+    selectGoal(ev) {
+        // Empty or half written: no goal
+        this.state.spec.goal = ev.target.valueAsNumber || 0;
+    }
+
+    canCompare() {
+        return Boolean(this.definition().canCompare?.(this.selectedGroup()));
     }
 
     selectedGroup() {
@@ -118,7 +182,21 @@ export class PiecePanel extends Component {
     }
 
     availableTypes() {
-        return this.state.spec.groupby ? ["bar", "line", "pie", "table"] : ["kpi"];
+        const { groupby, piece_type } = this.state.spec;
+        const group = this.selectedGroup();
+        const { groups, measures } = this.state.description;
+        return pieceTypes.getEntries().filter(([type, { source, needs, isOffered }]) => {
+            if (type === piece_type) {
+                return true;
+            }
+            if (!groupby) {
+                return source === "total";
+            }
+            if ((needs === "groupby2" && groups.length < 2) || (needs === "measure2" && measures.length < 2)) {
+                return false;
+            }
+            return source === "rows" && Boolean(group) && (!isOffered || isOffered(group));
+        });
     }
 
     visibleGroups() {
@@ -141,7 +219,14 @@ export class PiecePanel extends Component {
     }
 
     updateTitle() {
-        if (this.state.hasOwnTitle || !this.state.description) {
+        if (this.state.hasOwnTitle) {
+            return;
+        }
+        if (this.isOwn()) {
+            this.state.spec.name = this.definition().label.toString();
+            return;
+        }
+        if (!this.state.description) {
             return;
         }
         const { description, spec } = this.state;
@@ -183,7 +268,7 @@ export class PiecePanel extends Component {
     }
 
     async preview() {
-        const { id, name, ...spec } = this.state.spec;
+        const spec = pick(this.state.spec, DATA_FIELDS);
         this.state.data = undefined;
         try {
             this.state.data = await this.keepLast.add(this.orm.call("sapphire.piece", "preview_data", [spec, this.props.query]));

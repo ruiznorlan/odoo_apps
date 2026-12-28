@@ -25,7 +25,7 @@ registry.category("web_tour.tours").add("sapphire_boards_create", {
         { trigger: ".o_sapphire_edit", run: "click" },
         { trigger: ".o_sapphire_arranging .o_sapphire_tidy", run: "click" },
         { content: "Modify and save", trigger: ".grid-stack-item:has(.o_sapphire_chart) .o_sapphire_modify", run: "click" },
-        { trigger: ".o_sapphire_step_type [data-value=pie]", run: "click" },
+        { trigger: ".o_sapphire_step_type [data-value=donut]", run: "click" },
         { trigger: ".o_sapphire_save", run: "click" },
         { trigger: ".o_sapphire_board:not(:has(.o_sapphire_panel)) .grid-stack .o_sapphire_chart svg" },
         { content: "Removing a piece also closes its panel", trigger: ".grid-stack-item:has(.o_sapphire_kpi) .o_sapphire_modify", run: "click" },

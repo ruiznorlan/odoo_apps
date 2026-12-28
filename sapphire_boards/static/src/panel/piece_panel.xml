@@ -12,7 +12,8 @@
             </header>
             <div class="o_sapphire_preview">
                 <h3 t-out="spec.name || ''"/>
-                <PieceContent t-if="spec.model" type="spec.piece_type" title="spec.name || ''" data="this.state.data" colors="this.props.colors"/>
+                <PieceContent t-if="spec.model" type="spec.piece_type" title="spec.name || ''" data="this.state.data" colors="this.props.colors" options="spec.options"/>
+                <div t-elif="this.isOwn()" class="o_sapphire_message">Add the piece and write its tasks on the board.</div>
                 <div t-else="" class="o_sapphire_message">Choose the data to start.</div>
             </div>
             <fieldset class="o_sapphire_step_model">
@@ -24,12 +25,15 @@
                             t-on-click="() => { this.state.isChoosingModel = !this.state.isChoosingModel; }">
                         <t t-if="this.isOtherModel() and description" t-out="description.label"/><t t-else="">Other data...</t>
                     </button>
+                    <button t-foreach="this.ownTypes()" t-as="own" t-key="own[0]" type="button" class="o_sapphire_option" t-att-data-value="own[0]"
+                            t-att-aria-pressed="own[0] === spec.piece_type ? 'true' : 'false'" t-on-click="() => this.selectOwn(own[0])" t-out="own[1].label"/>
                 </div>
                 <div t-if="this.state.isChoosingModel" class="o_sapphire_input mt-2">
                     <ModelSelector onModelSelected="(model) => this.selectModel(model.technical)" autofocus="true" placeholder.translate="Search by name"/>
                 </div>
             </fieldset>
-            <t t-if="description">
+            <label t-if="this.isOwn()" class="o_sapphire_field">Title <input type="text" class="o_sapphire_input" name="title" t-att-value="spec.name" t-on-input="(ev) => this.onTitleInput(ev)" t-on-change="() => this.onTitleChange()"/></label>
+            <t t-if="description and !this.isOwn()">
                 <fieldset class="o_sapphire_step_measure">
                     <legend>2. What do you want to measure?</legend>
                     <div class="o_sapphire_options">
@@ -52,22 +56,64 @@
                 <fieldset class="o_sapphire_step_type">
                     <legend>Show as</legend>
                     <div class="o_sapphire_options">
-                        <button t-foreach="this.availableTypes()" t-as="type" t-key="type" type="button" class="o_sapphire_option" t-att-data-value="type"
-                                t-att-aria-pressed="type === spec.piece_type ? 'true' : 'false'" t-on-click="() => this.selectType(type)">
-                            <t t-out="this.pieceTypes[type]"/><t t-if="type === this.suggestedType()"> (suggested)</t>
+                        <button t-foreach="this.availableTypes()" t-as="entry" t-key="entry[0]" type="button" class="o_sapphire_option" t-att-data-value="entry[0]"
+                                t-att-aria-pressed="entry[0] === spec.piece_type ? 'true' : 'false'" t-on-click="() => this.selectType(entry[0])">
+                            <t t-out="entry[1].label"/><t t-if="entry[0] === this.suggestedType()"> (suggested)</t>
                         </button>
                     </div>
+                    <label t-if="this.definition().needs === 'groupby2'" class="o_sapphire_field">And by
+                        <select class="o_sapphire_input" name="groupby2" t-on-change="(ev) => { spec.groupby2 = ev.target.value; }">
+                            <option t-foreach="this.otherGroups()" t-as="group" t-key="group.id" t-att-value="group.id" t-att-selected="group.id === spec.groupby2" t-out="group.label"/>
+                        </select>
+                    </label>
+                    <label t-if="this.definition().needs === 'measure2'" class="o_sapphire_field">Against
+                        <select class="o_sapphire_input" name="measure2" t-on-change="(ev) => { spec.measure2 = ev.target.value; }">
+                            <option t-foreach="description.measures" t-as="measure" t-key="measure.id" t-att-value="measure.id" t-att-selected="measure.id === spec.measure2" t-out="measure.label"/>
+                        </select>
+                    </label>
+                    <t t-if="this.definition().needs === 'goal'">
+                        <label class="o_sapphire_field">Goal
+                            <input type="number" min="0" step="any" class="o_sapphire_input" name="goal" t-att-value="spec.goal || ''" t-on-change="(ev) => this.selectGoal(ev)"/>
+                        </label>
+                        <label class="o_sapphire_field">For
+                            <select class="o_sapphire_input" name="goal_per" t-on-change="(ev) => { spec.goal_per = ev.target.value || false; }">
+                                <option value="" t-att-selected="!spec.goal_per">Any period</option>
+                                <option value="day" t-att-selected="spec.goal_per === 'day'">Each day</option>
+                                <option value="month" t-att-selected="spec.goal_per === 'month'">Each month</option>
+                                <option value="quarter" t-att-selected="spec.goal_per === 'quarter'">Each quarter</option>
+                                <option value="year" t-att-selected="spec.goal_per === 'year'">Each year</option>
+                            </select>
+                        </label>
+                    </t>
                 </fieldset>
                 <details class="o_sapphire_more">
                     <summary>More options</summary>
                     <label>Title <input type="text" class="o_sapphire_input" name="title" t-att-value="spec.name" t-on-input="(ev) => this.onTitleInput(ev)" t-on-change="() => this.onTitleChange()"/></label>
-                    <label t-if="spec.groupby">
+                    <label t-if="this.hasOption('shape')">Shape
+                        <select class="o_sapphire_input" name="shape" t-on-change="(ev) => this.setOption('shape', ev.target.value)">
+                            <option value="bar" t-att-selected="this.getOption('shape') !== 'gauge'">Bar</option>
+                            <option value="gauge" t-att-selected="this.getOption('shape') === 'gauge'">Gauge</option>
+                        </select>
+                    </label>
+                    <div t-if="this.hasOption('color')" class="o_sapphire_field" role="group" aria-label="Color">Color
+                        <span class="o_sapphire_colors">
+                            <button t-foreach="this.props.colors.series" t-as="color" t-key="color_index" type="button" t-att-data-value="color_index" t-attf-style="background: {{ color }}" t-attf-title="Color {{ color_index + 1 }}" t-attf-aria-label="Color {{ color_index + 1 }}"
+                                    t-att-aria-pressed="(this.getOption('color') || 0) === color_index ? 'true' : 'false'" t-on-click="() => this.setOption('color', color_index || undefined)"/>
+                        </span>
+                    </div>
+                    <label t-if="this.hasOption('labels')">Write the values
+                        <input type="checkbox" name="labels" t-att-checked="this.hasLabels()" t-on-change="(ev) => this.setOption('labels', ev.target.checked)"/>
+                    </label>
+                    <label t-if="this.hasOption('unit')">Unit
+                        <input type="text" class="o_sapphire_input" name="unit" maxlength="20" placeholder="kg, hours..." t-att-value="this.getOption('unit') || ''" t-on-change="(ev) => this.setOption('unit', ev.target.value.trim() || undefined)"/>
+                    </label>
+                    <label t-if="spec.groupby and this.definition().hasLimit !== false">
                         <t t-if="this.selectedGroup()?.type === 'date' and spec.sort === 'group'">Only the last</t><t t-else="">Only the first</t>
                         <select class="o_sapphire_input" name="limit" t-on-change="(ev) => this.selectLimit(ev)">
                             <option t-foreach="[0, 3, 5, 10, 20]" t-as="limit" t-key="limit" t-att-value="limit" t-att-selected="limit === spec.limit"><t t-if="limit" t-out="limit"/><t t-else="">All</t></option>
                         </select>
                     </label>
-                    <label t-if="spec.groupby">Order
+                    <label t-if="spec.groupby and this.definition().hasLimit !== false and this.definition().needs !== 'measure2'">Order
                         <select class="o_sapphire_input" name="sort" t-on-change="(ev) => { spec.sort = ev.target.value; }">
                             <option value="value" t-att-selected="spec.sort === 'value'">Highest first</option>
                             <option value="value_asc" t-att-selected="spec.sort === 'value_asc'">Lowest first</option>
@@ -81,7 +127,7 @@
                             <option value="none" t-att-selected="spec.date_field === 'none'">None: always all of them</option>
                         </select>
                     </label>
-                    <label t-if="spec.piece_type === 'kpi' or (spec.piece_type === 'line' and this.selectedGroup()?.type === 'date')">Compare with
+                    <label t-if="this.canCompare()">Compare with
                         <select class="o_sapphire_input" name="compare" t-on-change="(ev) => { spec.compare = ev.target.value || false; }">
                             <option value="" t-att-selected="!spec.compare">Nothing</option>
                             <option value="previous" t-att-selected="spec.compare === 'previous'">Previous period</option>
@@ -95,7 +141,7 @@
             </t>
             <footer>
                 <button type="button" class="o_sapphire_button" t-on-click="() => this.props.onClose()">Cancel</button>
-                <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_save" t-att-disabled="!description or this.state.isSaving" t-on-click="() => this.save()">
+                <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_save" t-att-disabled="(!description and !this.isOwn()) or this.state.isSaving" t-on-click="() => this.save()">
                     <t t-if="spec.id">Save</t><t t-else="">Add to the board</t>
                 </button>
             </footer>

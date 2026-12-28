@@ -1,8 +1,79 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Chart">
-        <div class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect }" t-att-aria-label="this.props.label">
+        <div t-if="this.hasFailed()" class="o_sapphire_message">The map could not be loaded.</div>
+        <div t-else="" class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect }" t-att-aria-label="this.props.label">
             <div class="o_sapphire_chart_canvas" t-ref="this.rootRef" t-attf-style="min-height: {{ this.minHeight() }}px"/>
+        </div>
+        <div t-if="this.note()" class="o_sapphire_note" t-out="this.note()"/>
+    </t>
+
+    <t t-name="sapphire_boards.Figure">
+        <t t-set="data" t-value="this.props.data"/>
+        <div class="o_sapphire_kpi" t-att-title="this.formatValue(data.total)" t-out="this.formatValue(data.total, { short: true })"/>
+        <div t-if="data.previous_label" class="o_sapphire_note o_sapphire_compare">
+            <t t-set="change" t-value="this.getChange()"/>
+            <t t-if="change !== null">
+                <b t-att-class="{ o_sapphire_up: change > 0, o_sapphire_down: change &lt; 0 }"><t t-if="change > 0">▲</t><t t-elif="change &lt; 0">▼</t> <t t-out="Math.abs(change)"/> %</b>
+            </t>
+            <span t-if="data.comparable !== data.total"> Until today: <t t-out="this.formatValue(data.comparable, { short: true })"/>.</span>
+            <span t-att-title="data.previous_label"> Before: <t t-out="this.formatValue(data.previous, { short: true })"/> (<t t-out="data.previous_label"/>)</span>
+        </div>
+    </t>
+
+    <t t-name="sapphire_boards.Goal">
+        <t t-set="data" t-value="this.props.data"/>
+        <div class="o_sapphire_goal" t-att-class="{ o_sapphire_goal_gauge: this.props.options.shape === 'gauge' }">
+            <svg t-if="this.props.options.shape === 'gauge'" viewBox="0 0 120 66" aria-hidden="true">
+                <path d="M10 60 A50 50 0 0 1 110 60" pathLength="100"/>
+                <path t-if="this.filled()" d="M10 60 A50 50 0 0 1 110 60" pathLength="100" t-attf-stroke-dasharray="{{ this.filled() }} 100" t-attf-style="stroke: {{ this.color() }}"/>
+            </svg>
+            <div class="o_sapphire_kpi" t-att-title="this.formatValue(data.total)" t-out="this.formatValue(data.total, { short: true })"/>
+            <div t-if="this.props.options.shape !== 'gauge'" class="o_sapphire_goal_bar" aria-hidden="true">
+                <div t-attf-style="width: {{ this.filled() }}%; background: {{ this.color() }}"/>
+            </div>
+            <div class="o_sapphire_note" t-att-title="this.formatValue(data.goal)">
+                <b t-if="this.percentage() >= 100" class="o_sapphire_goal_reached">✓ Goal reached:</b>
+                <b><t t-out="this.percentage()"/> %</b> of <t t-out="this.formatValue(data.goal, { short: true })"/>
+            </div>
+        </div>
+    </t>
+
+    <t t-name="sapphire_boards.Rows">
+        <div class="o_sapphire_rows">
+            <table>
+                <tbody>
+                    <tr t-foreach="this.props.data.rows" t-as="row" t-key="row_index" t-att-class="{ o_sapphire_selected: this.isSelected(row) }">
+                        <td>
+                            <button t-if="this.props.onSelect" type="button" class="o_sapphire_row" t-att-aria-pressed="this.isSelected(row) ? 'true' : 'false'" t-on-click="() => this.props.onSelect(row)" t-out="row.label"/>
+                            <t t-else="" t-out="row.label"/>
+                        </td>
+                        <td class="o_sapphire_value" t-out="this.formatValue(row.value)"/>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </t>
+
+    <t t-name="sapphire_boards.Tasks">
+        <t t-set="data" t-value="this.props.data"/>
+        <div class="o_sapphire_tasks">
+            <div t-if="!data.tasks.length" class="o_sapphire_message">There are no tasks yet.</div>
+            <ul t-else="">
+                <li t-foreach="data.tasks" t-as="task" t-key="task.id" t-att-class="{ o_sapphire_done: task.is_done }">
+                    <label>
+                        <input type="checkbox" t-att-checked="task.is_done" t-att-disabled="this.isBusy()" t-on-change="(ev) => this.setDone(task, ev.target.checked)"/>
+                        <span><t t-out="task.name"/><small t-if="task.done_note" t-out="task.done_note"/></span>
+                    </label>
+                    <button t-if="data.can_edit" type="button" class="o_sapphire_icon o_sapphire_remove_task" title="Remove the task" aria-label="Remove the task" t-att-disabled="this.isBusy()" t-on-click="() => this.remove(task)">
+                        <i class="oi" data-icon="close" role="img" aria-hidden="true"/>
+                    </button>
+                </li>
+            </ul>
+            <form t-if="data.can_edit" t-on-submit="(ev) => this.add(ev)">
+                <input type="text" name="name" class="o_sapphire_input" placeholder="Add a task" aria-label="Add a task" autocomplete="off"/>
+                <button type="submit" class="o_sapphire_button" t-att-disabled="this.isBusy()">Add</button>
+            </form>
         </div>
     </t>
 
@@ -13,31 +84,9 @@
         <div t-elif="data.status === 'invalid'" class="o_sapphire_message"><t t-out="data.message"/></div>
         <div t-elif="data.status !== 'ok'" class="o_sapphire_message">The data could not be loaded.</div>
         <div t-elif="this.isEmpty()" class="o_sapphire_message">There are no data to show.</div>
-        <div t-elif="this.hasNegativeSlices()" class="o_sapphire_message">Some values are negative, and a pie cannot show them. Choose bars or a table.</div>
-        <div t-elif="this.props.type === 'kpi'" class="o_sapphire_kpi" t-att-title="this.formatValue(data.total)" t-out="this.formatValue(data.total, { short: true })"/>
-        <div t-elif="this.props.type === 'table'" class="o_sapphire_rows">
-            <table>
-                <tbody>
-                    <tr t-foreach="data.rows" t-as="row" t-key="row_index" t-att-class="{ o_sapphire_selected: this.props.selected and this.props.selected.key === row.key }">
-                        <td>
-                            <button t-if="this.props.onSelect" type="button" class="o_sapphire_row" t-att-aria-pressed="this.props.selected?.key === row.key ? 'true' : 'false'" t-on-click="() => this.props.onSelect(row)" t-out="row.label"/>
-                            <t t-else="" t-out="row.label"/>
-                        </td>
-                        <td class="o_sapphire_value" t-out="this.formatValue(row.value)"/>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <Chart t-else="" type="this.props.type" data="data" colors="this.props.colors" label="this.props.title" selected="this.props.selected" onSelect="this.props.onSelect"/>
-        <div t-if="this.props.type === 'kpi' and !this.isWaiting() and data.previous_label" class="o_sapphire_note o_sapphire_compare">
-            <t t-set="change" t-value="this.getChange()"/>
-            <t t-if="change !== null">
-                <b t-att-class="{ o_sapphire_up: change > 0, o_sapphire_down: change &lt; 0 }"><t t-if="change > 0">▲</t><t t-elif="change &lt; 0">▼</t> <t t-out="Math.abs(change)"/> %</b>
-            </t>
-            <span t-if="data.comparable !== data.total"> Until today: <t t-out="this.formatValue(data.comparable, { short: true })"/>.</span>
-            <span t-att-title="data.previous_label"> Before: <t t-out="this.formatValue(data.previous, { short: true })"/> (<t t-out="data.previous_label"/>)</span>
-        </div>
-        <div t-if="data and data.truncated and this.props.type !== 'pie'" class="o_sapphire_note">
+        <div t-elif="this.problem()" class="o_sapphire_message" t-out="this.problem()"/>
+        <t t-else="" t-component="this.component()" t-key="this.props.type" t-props="this.componentProps()"/>
+        <div t-if="this.hasUsualNote()" class="o_sapphire_note">
             <t t-if="data.truncated === 'last'">Only the last <t t-out="data.rows.length"/> are shown.</t>
             <t t-else="">Only the first <t t-out="data.rows.length"/> are shown.</t>
         </div>
@@ -47,7 +96,7 @@
         <section class="o_sapphire_piece" t-ref="this.rootRef" t-att-class="{ o_sapphire_loading: this.state.isLoading }" t-att-aria-label="this.props.piece.name" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
             <header class="o_sapphire_piece_header">
                 <h2 t-out="this.props.piece.name" t-att-title="this.props.piece.name"/>
-                <button t-if="!this.props.isEditing and this.state.data?.status === 'ok'" type="button" class="o_sapphire_icon o_sapphire_records" title="View records" aria-label="View records" t-on-click="() => this.props.onOpenRecords(this.props.piece, this.state.data)">
+                <button t-if="!this.props.isEditing and this.hasRecords()" type="button" class="o_sapphire_icon o_sapphire_records" title="View records" aria-label="View records" t-on-click="() => this.props.onOpenRecords(this.props.piece, this.state.data)">
                     <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
                 </button>
                 <t t-if="this.props.isEditing">
@@ -60,6 +109,7 @@
                 </t>
             </header>
             <PieceContent type="this.props.piece.piece_type" title="this.props.piece.name" data="this.state.data" colors="this.props.colors"
+                          options="this.props.piece.options" pieceId="this.props.piece.id" reload="() => this.load()"
                           selected="this.props.selected" onSelect="this.props.isEditing ? undefined : (row) => this.select(row)"/>
             <div t-if="this.ignoredLabels().length" class="o_sapphire_note o_sapphire_ignored">Not filtered by: <t t-out="this.ignoredLabels().join(', ')"/></div>
             <div t-if="this.state.isOutdated" class="o_sapphire_note" role="status">It could not be updated.</div>

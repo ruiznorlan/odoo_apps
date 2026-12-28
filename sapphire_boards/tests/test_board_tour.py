@@ -15,7 +15,7 @@ class TestBoardTour(HttpCase):
         self.assertEqual(board.name, 'Contacts of the company')
         self.assertEqual(
             [(piece.piece_type, piece.groupby, piece.x, piece.y) for piece in board.piece_ids],
-            [('pie', 'country_id', 6, 0)],
+            [('donut', 'country_id', 6, 0)],
         )
 
     def test_filter_board(self):

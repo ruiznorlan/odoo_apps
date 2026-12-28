@@ -47,7 +47,7 @@
             <div t-if="this.props.choices.clicks.length" class="o_sapphire_clicks" role="status">
                 <span>Filtered by</span>
                 <button t-foreach="this.props.choices.clicks" t-as="click" t-key="click.pieceId" type="button" class="o_sapphire_chip" title="Remove" t-on-click="() => this.props.onRemoveClick(click.pieceId)">
-                    <t t-out="click.groupLabel"/>: <t t-out="click.label"/>
+                    <t t-out="click.groupLabel"/>: <t t-out="click.label"/><t t-if="click.groupby2">, <t t-out="click.groupLabel2"/>: <t t-out="click.label2"/></t>
                     <i class="oi" data-icon="close_small" role="img" aria-hidden="true"/>
                 </button>
                 <button t-if="this.props.choices.clicks.length > 1" type="button" class="o_sapphire_link o_sapphire_remove_clicks" t-on-click="() => this.props.onRemoveClick()">Remove all</button>

@@ -115,3 +115,31 @@
         border: 0;
     }
 }
+
+.o_sapphire_field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+
+    .o_sapphire_input {
+        max-width: 220px;
+    }
+}
+
+.o_sapphire_colors {
+    display: flex;
+    gap: 8px;
+
+    button {
+        width: 28px;
+        height: 28px;
+        border: 2px solid var(--Sapphire-card);
+        border-radius: 50%;
+
+        &[aria-pressed="true"] {
+            box-shadow: 0 0 0 2px var(--Sapphire-text);
+        }
+    }
+}

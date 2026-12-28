@@ -23,11 +23,28 @@ MEASURE_TYPES = ('integer', 'float', 'monetary')
 GROUP_TYPES = ('many2one', 'selection', 'boolean', 'char', 'date', 'datetime')
 TECHNICAL_PREFIXES = ('message_', 'activity_', 'access_', 'my_activity')
 # What the client sends to preview a piece that is not saved
-SPEC_FIELDS = ('piece_type', 'model', 'domain', 'measure', 'groupby', 'limit', 'sort', 'date_field', 'compare')
+SPEC_FIELDS = (
+    'piece_type', 'model', 'domain', 'measure', 'groupby', 'limit', 'sort', 'date_field', 'compare',
+    'groupby2', 'measure2', 'goal', 'goal_per',
+)
 # The answers of a piece without choices
 EMPTY_SPEC = {
     'piece_type': 'kpi', 'domain': '[]', 'measure': '__count', 'groupby': False, 'limit': 0, 'sort': 'value',
-    'date_field': False, 'compare': False,
+    'date_field': False, 'compare': False, 'groupby2': False, 'measure2': False, 'goal': 0, 'goal_per': False,
+}
+LINE_TYPES = ('line', 'area')
+# The groups are shares of a total
+SHARE_TYPES = ('pie', 'donut', 'funnel')
+PAIR_TYPES = ('heatmap', 'sankey')
+# They have contents of their own instead of data of Odoo
+OWN_TYPES = ('task',)
+# The fields that place a group on a map, and that map
+MAPS = {'res.country': 'world', 'res.country.state': 'cr'}
+OPTIONS = {
+    'color': lambda value: type(value) is int and 0 <= value <= 4,
+    'labels': lambda value: isinstance(value, bool),
+    'unit': lambda value: isinstance(value, str) and len(value) <= 20,
+    'shape': lambda value: value in ('bar', 'gauge'),
 }
 
 
@@ -41,11 +58,15 @@ class SapphirePiece(models.Model):
     name = fields.Char(string="Title", required=True, copy=True)
     board_id = fields.Many2one('sapphire.board', string="Board", required=True, ondelete='cascade', index=True)
     piece_type = fields.Selection(
-        [('kpi', "Indicator"), ('bar', "Bars"), ('line', "Lines"), ('pie', "Pie"), ('table', "Table")],
+        [
+            ('kpi', "Indicator"), ('goal', "Goal"), ('bar', "Bars"), ('line', "Lines"), ('area', "Area"), ('donut', "Donut"),
+            ('pie', "Pie"), ('funnel', "Funnel"), ('scatter', "Scatter"), ('heatmap', "Heat map"), ('sankey', "Flow"),
+            ('map', "Map"), ('table', "Table"), ('task', "Task list"),
+        ],
         string="Shown as", required=True, default='kpi',
     )
     # A name instead of a link to ir.model, that employees cannot read
-    model = fields.Char(string="Data", required=True)
+    model = fields.Char(string="Data", help="Empty in the pieces with contents of their own.")
     domain = fields.Char(string="Filter", required=True, default='[]')
     measure = fields.Char(required=True, default='__count', help="A field and how to add it up, such as amount_total:sum.")
     groupby = fields.Char(string="Split by", help="A field, with its period if it is a date, such as date_order:month.")
@@ -59,6 +80,15 @@ class SapphirePiece(models.Model):
         help="The date that the period of the board filters. Empty for the main one of the data, and “none” for no date.",
     )
     compare = fields.Selection([('previous', "Previous period"), ('year', "Previous year")], string="Compare with")
+    groupby2 = fields.Char(string="And by", help="The other side of a heat map or of a flow.")
+    measure2 = fields.Char(string="Second measure", help="The height of the points of a scatter chart.")
+    goal = fields.Float()
+    goal_per = fields.Selection(
+        [('day', "Day"), ('month', "Month"), ('quarter', "Quarter"), ('year', "Year")], string="Goal of each",
+        help="The goal grows with the period of the board. Empty if it is the same for any period.",
+    )
+    options = fields.Json(help="How the piece looks: color, labels, unit and shape.")
+    task_ids = fields.One2many('sapphire.task', 'piece_id', string="Tasks", copy=True)
     x = fields.Integer()
     y = fields.Integer()
     w = fields.Integer(default=8)
@@ -69,10 +99,19 @@ class SapphirePiece(models.Model):
         "The piece is outside of the board.",
     )
 
-    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit', 'date_field')
+    @api.constrains('model', 'domain', 'measure', 'groupby', 'limit', 'date_field', 'piece_type', 'groupby2', 'measure2')
     def _check_spec(self):
         for piece in self:
-            piece._check_model_spec(piece._get_spec())
+            if piece.piece_type not in OWN_TYPES:
+                piece._check_model_spec(piece._get_spec())
+
+    @api.constrains('options')
+    def _check_options(self):
+        for options in self.mapped('options'):
+            if options and not (
+                isinstance(options, dict) and all(name in OPTIONS and OPTIONS[name](value) for name, value in options.items())
+            ):
+                raise ValidationError(self.env._("The options of the piece are not valid."))
 
     def write(self, vals):
         if not self.env.su and 'board_id' in vals:
@@ -89,7 +128,10 @@ class SapphirePiece(models.Model):
         return {name: self[name] for name in SPEC_FIELDS}
 
     def _get_client_values(self):
-        return {'id': self.id, 'name': self.name, **self._get_spec(), **{name: self[name] for name in 'xywh'}}
+        return {
+            'id': self.id, 'name': self.name, 'options': self.options or {},
+            **self._get_spec(), **{name: self[name] for name in 'xywh'},
+        }
 
     @api.readonly
     def get_data(self, query=None):
@@ -99,6 +141,8 @@ class SapphirePiece(models.Model):
         """
         self.ensure_one()
         self.check_access('read')
+        if self.piece_type == 'task':
+            return self.task_ids._get_client_data(self)
         return self._read_data(self._get_spec(), query)
 
     @api.model
@@ -139,14 +183,21 @@ class SapphirePiece(models.Model):
             return False
         measures = [{'id': '__count', 'label': self.env._("Quantity"), 'type': 'integer'}]
         groups = []
-        for name, field in Model.fields_get(attributes=['string', 'type', 'store', 'aggregator', 'groupable']).items():
+        for name, field in Model.fields_get(attributes=['string', 'type', 'store', 'aggregator', 'groupable', 'relation']).items():
             if not field['store'] or not field.get('groupable', True) or name in models.MAGIC_COLUMNS[:1] or name.startswith(TECHNICAL_PREFIXES):
                 continue
             if field['type'] in MEASURE_TYPES and field.get('aggregator') == 'sum':
                 measures.append({'id': f'{name}:sum', 'label': field['string'], 'type': field['type']})
             elif field['type'] in GROUP_TYPES and field['type'] != 'char':
                 is_date = field['type'] in ('date', 'datetime')
-                groups.append({'id': f'{name}:month' if is_date else name, 'label': field['string'], 'type': 'date' if is_date else field['type']})
+                groups.append({'id': f'{name}:month' if is_date else name, 'label': field['string'], 'type': 'date' if is_date else field['type'], 'relation': field.get('relation', False)})
+        if self._has_partner(Model):
+            # Where the customers are, in the data that do not say it by themselves
+            partner_label = Model._fields['partner_id']._description_string(self.env)
+            for name in ('country_id', 'state_id'):
+                field = self.env['res.partner']._fields[name]
+                label = f'{partner_label}: {field._description_string(self.env)}'
+                groups.append({'id': f'partner_id.{name}', 'label': label, 'type': 'many2one', 'relation': field.comodel_name})
         rank = {'date': 0, 'many2one': 1, 'selection': 2, 'boolean': 3}
         main_fields = [part.split()[0] for part in Model._order.split(',')]
 
@@ -198,7 +249,7 @@ class SapphirePiece(models.Model):
         can_compare = bool(spec['compare'] and date_path and start and stop and start < min(stop, tomorrow))
         aggregate, value_type = self._get_aggregate(Model, spec['measure'])
         result = {
-            'status': 'ok', 'type': value_type,
+            'status': 'ok', 'piece_type': spec['piece_type'], 'type': value_type,
             # To open the records
             'domain': list(domain),
             'ignored': ignored,
@@ -209,6 +260,8 @@ class SapphirePiece(models.Model):
         if not spec['groupby']:
             [total] = Model.formatted_read_group(domain, [], [aggregate])
             result['total'] = total[aggregate] or 0
+            if spec['piece_type'] == 'goal':
+                result['goal'] = self._get_period_goal(spec, start, stop)
             if can_compare:
                 elapsed = self._get_elapsed_range(start, stop)
                 previous = self._shift_range(*elapsed, step)
@@ -221,14 +274,21 @@ class SapphirePiece(models.Model):
             return result
 
         groupby = spec['groupby']
-        limit = min(spec['limit'] or DEFAULT_LIMIT, MAX_LIMIT)
-        if ':' in groupby:
-            # Some write it for "never", and Odoo cannot calculate the end of that year
-            never = ~Domain(groupby.partition(':')[0], '>=', '9999-01-01')
-            domain &= never
-            every_date &= never
-            result['domain'] = list(domain)
-        result['group_label'] = self._get_field(Model, groupby.partition(':')[0])._description_string(self.env)
+        piece_type = spec['piece_type']
+        limit = min(spec['limit'] or (MAX_LIMIT if piece_type == 'map' else DEFAULT_LIMIT), MAX_LIMIT)
+        for group in (groupby, piece_type in PAIR_TYPES and spec['groupby2']):
+            if group and ':' in group:
+                # Some write it for "never", and Odoo cannot calculate the end of that year
+                never = ~Domain(group.partition(':')[0], '>=', '9999-01-01')
+                domain &= never
+                every_date &= never
+        result['domain'] = list(domain)
+        result['group_label'] = self._get_group_label(Model, groupby)
+        result['is_date'] = ':' in groupby
+        if piece_type in PAIR_TYPES:
+            return dict(result, **self._read_pairs(Model, domain, groupby, spec['groupby2'], aggregate))
+        if piece_type == 'scatter':
+            return dict(result, **self._read_points(Model, domain, groupby, aggregate, spec, limit))
         if spec['sort'] == 'group' and ':' in groupby:
             is_period = groupby.partition(':')[0] == date_path
             end = min(stop, max(tomorrow, start + STEPS['day'])) if start and stop and start < stop else None
@@ -236,7 +296,7 @@ class SapphirePiece(models.Model):
                 Model, domain, groupby, aggregate, limit, (start, end) if is_period and end else None,
             )
             months = FILLED_GRANULARITIES.get(groupby.partition(':')[2])
-            if can_compare and is_period and months and spec['piece_type'] == 'line' and groups:
+            if can_compare and is_period and months and piece_type in LINE_TYPES and groups:
                 # The whole period, each month with the one at the same distance from the beginning
                 previous = self._shift_range(start, stop, step)
                 before = Model.formatted_read_group(
@@ -268,7 +328,9 @@ class SapphirePiece(models.Model):
             'domain': group['__extra_domain'],
             **self._format_group(Model, groupby, group[groupby]),
         } for group in groups]
-        if spec['piece_type'] == 'pie':
+        if piece_type == 'map':
+            result['map'] = self._set_places(Model, groupby, result['rows'])
+        if piece_type in SHARE_TYPES:
             # The shares are of everything, also of what is not shown
             if truncated and (spec['measure'] == '__count' or spec['measure'].endswith(':sum')):
                 [total] = Model.formatted_read_group(domain, [], [aggregate])
@@ -276,6 +338,77 @@ class SapphirePiece(models.Model):
             else:
                 result['total'] = sum(row['value'] for row in result['rows'])
         return result
+
+    def _read_pairs(self, Model, domain, groupby, groupby2, aggregate):
+        """ Return the data split by two fields: only the biggest pairs, as nobody reads thousands of them. """
+        groups = Model.formatted_read_group(
+            domain, [groupby, groupby2], [aggregate], order=f'{aggregate} DESC, {groupby}, {groupby2}', limit=MAX_LIMIT + 1,
+        )
+        rows = []
+        for group in groups[:MAX_LIMIT]:
+            pair = self._format_group(Model, groupby2, group[groupby2])
+            rows.append({
+                **self._format_group(Model, groupby, group[groupby]),
+                'key2': pair['key'],
+                'label2': pair['label'],
+                'value': group[aggregate] or 0,
+                'domain': group['__extra_domain'],
+            })
+        return {
+            'rows': rows,
+            'truncated': 'first' if len(groups) > MAX_LIMIT else False,
+            'group_label2': self._get_group_label(Model, groupby2),
+            'is_date2': ':' in groupby2,
+        }
+
+    def _read_points(self, Model, domain, groupby, aggregate, spec, limit):
+        """ Return two measures of each group. """
+        aggregate2, type2 = self._get_aggregate(Model, spec['measure2'])
+        groups = Model.formatted_read_group(
+            domain, [groupby], list(dict.fromkeys((aggregate, aggregate2))), order=f'{aggregate} DESC, {groupby}', limit=limit + 1,
+        )
+        return {
+            'rows': [{
+                'value': group[aggregate] or 0,
+                'value2': group[aggregate2] or 0,
+                'domain': group['__extra_domain'],
+                **self._format_group(Model, groupby, group[groupby]),
+            } for group in groups[:limit]],
+            'truncated': 'first' if len(groups) > limit else False,
+            'type2': type2,
+            'measure_label': self._get_measure_label(Model, spec['measure']),
+            'measure_label2': self._get_measure_label(Model, spec['measure2']),
+        }
+
+    def _set_places(self, Model, groupby, rows):
+        """ Write in each group its code on the map, that is the one of Odoo, and return the name of the map. """
+        comodel = self._get_field(Model, groupby).comodel_name
+        places = self.env[comodel].sudo().browse([row['key'] for row in rows if row['key']])
+        for place in places:
+            # The provinces of other countries are not on the map
+            is_there = comodel == 'res.country' or place.country_id.code == 'CR'
+            next(row for row in rows if row['key'] == place.id)['code'] = is_there and place.code
+        return MAPS[comodel]
+
+    def _get_period_goal(self, spec, start, stop):
+        """ Return the goal of a period, or ``None`` if it depends on the period and there is none. """
+        if not spec['goal_per']:
+            return spec['goal']
+        if not start or not stop or start >= stop:
+            return None
+        days = (stop - start).days
+        if spec['goal_per'] == 'day':
+            return spec['goal'] * days
+        months = days / (365.25 / 12)
+        if start.day == stop.day == 1:
+            months = (stop.year - start.year) * 12 + stop.month - start.month
+        return spec['goal'] * months / FILLED_GRANULARITIES[spec['goal_per']]
+
+    def _get_group_label(self, Model, groupby):
+        return self._get_field(Model, groupby.partition(':')[0])._description_string(self.env)
+
+    def _get_measure_label(self, Model, measure):
+        return self.env._("Quantity") if measure == '__count' else Model._fields[measure.partition(':')[0]]._description_string(self.env)
 
     def _read_total(self, Model, domain, aggregate, date_path, days):
         [total] = Model.formatted_read_group(domain & self._get_range_domain(Model, date_path, *days), [], [aggregate])
@@ -354,8 +487,8 @@ class SapphirePiece(models.Model):
         if Model is None or Model._abstract or Model._transient:
             raise ValidationError(self.env._("The data “%s” is not available.", model_name))
         limit = spec['limit']
-        texts = [value for name, value in spec.items() if name not in ('model', 'limit')]
-        if not isinstance(limit, int) or limit < 0 or not all(text is False or isinstance(text, str) for text in texts):
+        texts = [value for name, value in spec.items() if name not in ('model', 'limit', 'goal')]
+        if not isinstance(limit, int) or limit < 0 or not isinstance(spec['goal'], (int, float)) or not all(text is False or isinstance(text, str) for text in texts):
             raise ValidationError(self.env._("The piece has a value that is not valid."))
         self._get_aggregate(Model, spec['measure'])
         if spec['groupby']:
@@ -363,6 +496,23 @@ class SapphirePiece(models.Model):
         if spec['date_field'] and spec['date_field'] != NO_DATE and self._get_field(Model, spec['date_field']).type not in DATE_TYPES:
             raise ValidationError(self.env._("“%s” is not a date.", spec['date_field']))
         self._eval_domain(Model, spec['domain'])
+        piece_type = spec['piece_type']
+        if piece_type in PAIR_TYPES:
+            if not spec['groupby'] or not spec['groupby2'] or spec['groupby'] == spec['groupby2']:
+                raise ValidationError(self.env._("Choose two different ways to split the data."))
+            self._check_groupby(Model, spec['groupby2'])
+        elif piece_type == 'goal' and spec['groupby']:
+            raise ValidationError(self.env._("A goal is only for a total."))
+        elif piece_type == 'scatter':
+            if not spec['groupby']:
+                raise ValidationError(self.env._("Choose how to split the data."))
+            self._get_aggregate(Model, spec['measure2'])
+        elif piece_type == 'map' and (
+            not spec['groupby'] or ':' in spec['groupby'] or self._get_field(Model, spec['groupby']).comodel_name not in MAPS
+        ):
+            raise ValidationError(self.env._("A map needs the data split by country or by province."))
+        if spec['goal_per'] and spec['goal_per'] not in STEPS:
+            raise ValidationError(self.env._("The piece has a value that is not valid."))
         return Model
 
     def _get_aggregate(self, Model, measure):

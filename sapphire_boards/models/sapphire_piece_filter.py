@@ -206,7 +206,7 @@ class SapphirePieceFilter(models.AbstractModel):
             return Domain(path, 'in', values)
         if field.type != 'many2one':
             return None
-        target = self._find_link(Model, field)
+        target = self._find_link(Model, field) or self._find_place(Model, field)
         return Domain(target, 'in', values) if target else None
 
     @api.model
@@ -234,3 +234,14 @@ class SapphirePieceFilter(models.AbstractModel):
         if field.name in links:
             return field.name
         return links[0] if len(links) == 1 else None
+
+    @api.model
+    def _has_partner(self, Model):
+        field = Model._fields.get('partner_id')
+        return bool(field and field.store and field.comodel_name == 'res.partner' and Model._has_field_access(field, 'read'))
+
+    @api.model
+    def _find_place(self, Model, field):
+        """ Return the path to the country or the province of the contact of some data, or ``None``. """
+        name = {'res.country': 'country_id', 'res.country.state': 'state_id'}.get(field.comodel_name)
+        return f'partner_id.{name}' if name and self._has_partner(Model) else None

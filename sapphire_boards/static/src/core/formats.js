@@ -20,10 +20,15 @@ function addSymbol(text, currencyId) {
 
 /**
  * @param {number} value
- * @param {{ type: string, currency_id?: number }} data the answer of the server for a piece
+ * @param {{ type: string, currency_id?: number, unit?: string }} data the answer of the server for a piece, and the unit that the user wrote
  * @param {{ short?: boolean }} [options] `short` writes 1.2 M instead of 1,200,000
  */
-export function formatValue(value, data, { short = false } = {}) {
+export function formatValue(value, data, options) {
+    const text = formatNumber(value, data, options);
+    return data.unit ? `${text}\u00a0${data.unit}` : text;
+}
+
+function formatNumber(value, data, { short = false } = {}) {
     if (short && Math.abs(value) >= 1000) {
         const text = formatShort(value);
         return data.type === "monetary" ? addSymbol(text, data.currency_id) : text;

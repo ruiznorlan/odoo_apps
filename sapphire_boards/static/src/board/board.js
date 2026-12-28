@@ -28,18 +28,13 @@ import { RequestQueue } from "../core/request_queue";
 import { getColors, readDarkMode, saveDarkMode } from "../core/theme";
 import { PiecePanel } from "../panel/piece_panel";
 import { Piece } from "../piece/piece";
+import { DATA_FIELDS, isSameGroup, pick, pieceTypes } from "../piece/piece_types";
 import { FilterBar } from "./filter_bar";
 
 // Small cells, for the pieces to stay almost where they are dropped. The limit of the columns is also in sapphire.piece
 const COLUMNS = 24;
 const ROW_HEIGHT = 20;
-const SIZES = { kpi: { w: 6, h: 7 }, bar: { w: 12, h: 15 }, line: { w: 12, h: 15 }, pie: { w: 8, h: 15 }, table: { w: 8, h: 15 } };
-const DATA_FIELDS = ["piece_type", "model", "domain", "measure", "groupby", "limit", "sort", "date_field", "compare"];
-const SPEC_FIELDS = ["name", ...DATA_FIELDS];
-
-function pick(values, names) {
-    return Object.fromEntries(names.filter((name) => name in values).map((name) => [name, values[name]]));
-}
+const SPEC_FIELDS = ["name", "options", ...DATA_FIELDS];
 
 /** The first gap where a new piece fits, from top to bottom and from left to right. */
 export function findPlace(pieces, { w, h }) {
@@ -107,6 +102,9 @@ export class Board extends Component {
     }
 
     loadPieceData(piece) {
+        if (pieceTypes.get(piece.piece_type).source === "own") {
+            return this.orm.silent.call("sapphire.piece", "get_data", [piece.id]);
+        }
         // By what it shows and not by its id: the pieces that show the same share the answer
         const request = [pick(piece, DATA_FIELDS), this.getPieceQuery(piece).query];
         return this.queue.add(JSON.stringify(request), piece.id, () => this.orm.silent.call("sapphire.piece", "preview_data", request));
@@ -135,11 +133,16 @@ export class Board extends Component {
 
     /** A click on a group filters the other pieces. Another click on the same group removes the filter. */
     selectRow(piece, data, row) {
-        const isSame = this.getSelected(piece)?.key === row.key;
+        const isSame = isSameGroup(this.getSelected(piece), row);
         const clicks = this.state.choices.clicks.filter(({ pieceId }) => pieceId !== piece.id);
         if (!isSame) {
             const { model, groupby } = piece;
-            clicks.push({ pieceId: piece.id, model, groupby, key: row.key, label: row.label, groupLabel: data.group_label });
+            const click = { pieceId: piece.id, model, groupby, key: row.key, label: row.label, groupLabel: data.group_label };
+            if ("key2" in row) {
+                // A cell of a heat map, that is two groups
+                Object.assign(click, { groupby2: piece.groupby2, key2: row.key2, label2: row.label2, groupLabel2: data.group_label2 });
+            }
+            clicks.push(click);
         }
         this.changeChoices({ clicks });
     }
@@ -160,7 +163,7 @@ export class Board extends Component {
 
     openPieceRecords(piece, data) {
         const selected = this.getSelected(piece);
-        const row = selected && data.rows?.find(({ key }) => key === selected.key);
+        const row = selected && data.rows?.find((other) => isSameGroup(selected, other));
         return this.action.doAction({
             type: "ir.actions.act_window",
             name: piece.name,
@@ -282,12 +285,12 @@ export class Board extends Component {
             await this.orm.write("sapphire.piece", [values.id], spec);
             const { pieces } = this.state.board;
             const index = pieces.findIndex(({ id }) => id === values.id);
-            if (["model", "groupby"].some((name) => pieces[index][name] !== spec[name])) {
+            if (["model", "piece_type", "groupby", "groupby2"].some((name) => pieces[index][name] !== spec[name])) {
                 this.removeClick(values.id);
             }
             pieces[index] = { ...pieces[index], ...spec };
         } else {
-            const place = findPlace(this.state.board.pieces, SIZES[spec.piece_type]);
+            const place = findPlace(this.state.board.pieces, pieceTypes.get(spec.piece_type).size);
             const [id] = await this.orm.create("sapphire.piece", [{ ...spec, ...place, board_id: this.boardId }]);
             this.state.board.pieces.push({ id, ...spec, ...place });
         }

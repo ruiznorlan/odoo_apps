@@ -74,6 +74,10 @@ export function getQuery({ period, values, clicks }, boardFilters, pieceId) {
         if (click.pieceId !== pieceId) {
             filters.push({ model: click.model, groupby: click.groupby, values: [click.key] });
             labels.push(click.groupLabel);
+            if (click.groupby2) {
+                filters.push({ model: click.model, groupby: click.groupby2, values: [click.key2] });
+                labels.push(click.groupLabel2);
+            }
         }
     }
     const query = { period: { ...period }, filters };
