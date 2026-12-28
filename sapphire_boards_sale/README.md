@@ -6,11 +6,11 @@ Conecta [Sapphire Boards](../sapphire_boards) con la aplicación Ventas de Odoo 
 
 Datos con nombres sencillos al crear una pieza:
 
-- **Sales**: pedidos confirmados.
-- **Sold products**: líneas de los pedidos confirmados, con el producto y su categoría.
-- **Quotations**: presupuestos sin confirmar.
+- **Ventas**: pedidos confirmados.
+- **Productos vendidos**: líneas de los pedidos confirmados, con el producto y su categoría.
+- **Cotizaciones**: cotizaciones sin confirmar.
 
-Una plantilla, **Sales**, en la página de inicio de los tableros: ventas, pedidos, presupuestos abiertos, ventas por mes y por vendedor, mejores clientes y mejores productos.
+Una plantilla, **Ventas**, en la página de inicio de los tableros: ventas, pedidos, cotizaciones abiertas, ventas por mes y por vendedor, mejores clientes y mejores productos.
 
 Cada persona ve solo las cifras de los registros a los que tiene acceso. Quien no puede leer estos datos no ve ni la plantilla ni las opciones.
 
