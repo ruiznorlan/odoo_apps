@@ -314,11 +314,28 @@ En Odoo, el equivalente del `DocEntry` es el `id` del registro.
 
 Al imprimir varios documentos sale un solo PDF. Cada uno empieza en página nueva y con su propia numeración. Odoo comprueba antes que el usuario puede leerlos todos.
 
-### Plantilla de factura
+## Documentos de Odoo
 
-Con el módulo `emerald_reports_account`, que se instala solo si usa Facturación, marque **Plantilla de factura** en un reporte de asientos contables, de modelo o SQL. Después elíjalo en el diario de ventas o en el cliente. Odoo lo usará en **Enviar e imprimir**, lo adjuntará a la factura y lo enviará por correo.
+Un reporte puede ser el documento que imprime Odoo: la factura, el pedido, la entrega, una tarea... Vale para cualquier modelo, con reportes de modelo o SQL. En los SQL, `:record_id` es el id del documento, como el DocEntry de Crystal Reports.
 
-Quien envía la factura no necesita permisos en Emerald Reports.
+Lo configura un administrador de Odoo en la ficha del reporte, en **Documento de Odoo**:
+
+![Factura SQL que sustituye al PDF de Odoo](../static/description/img/28_documento.png)
+
+| Opción | Para qué |
+|---|---|
+| **Sustituye a** | El PDF de Odoo elegido pasa a imprimirse con este reporte: en sus botones, en los correos y en el portal |
+| **Usar como documento de Odoo** | Añade el reporte a los de Odoo de ese modelo, sin sustituir ninguno. Así se puede elegir en una plantilla de correo o, si es de facturas, como plantilla de un diario o de un cliente |
+| **Imprimir con los permisos de** | El documento solo muestra lo que puede leer esa persona, lo imprima quien lo imprima. Por defecto, quien activó la opción |
+
+- Quien imprime o recibe el documento no necesita permisos en Emerald Reports, solo poder leer ese registro.
+- El PDF sale en el idioma del contacto del documento y con los datos de su empresa.
+- Si el reporte tiene empresa, solo sustituye los documentos de esa empresa. Los demás siguen con el reporte compartido o con el de Odoo.
+- Las proformas y la página de la factura en el portal siguen con el diseño de Odoo.
+- Para volver al PDF de Odoo, vacíe **Sustituye a** o archive el reporte.
+- Solo los administradores pueden cambiar después el reporte, sus subreportes y sus imágenes. Quien diseña puede duplicarlo, preparar los cambios en la copia y pedir que la activen.
+
+Elija en **Imprimir con los permisos de** a alguien que pueda leer esos documentos en todas las empresas que los usan, y no más datos de los necesarios.
 
 ## Límites de esta versión
 

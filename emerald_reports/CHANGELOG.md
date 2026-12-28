@@ -2,6 +2,24 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.10.0] - 2026-12-28
+
+Reportes como documentos de Odoo, de cualquier modelo.
+
+### Añadido
+
+- **Sustituye a**: el PDF de Odoo elegido se imprime con el reporte, en sus botones, los correos y el portal.
+- **Usar como documento de Odoo**: el reporte se puede elegir en las plantillas de correo y, si es de facturas, en los diarios y clientes.
+- **Imprimir con los permisos de**: el documento sale igual para todos y solo con lo que puede leer esa persona.
+
+### Cambiado
+
+- La versión en Odoo lleva delante la de Odoo: `20.0.1.10.0`.
+
+### Eliminado
+
+- Módulo `emerald_reports_account`. Desinstálelo antes de actualizar y active de nuevo sus plantillas en la ficha del reporte.
+
 ## [1.9.0] - 2026-12-28
 
 Reportes en varios idiomas y diseño con el teclado.

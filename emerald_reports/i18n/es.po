@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 12:46+0000\n"
-"PO-Revision-Date: 2026-12-28 12:46+0000\n"
+"POT-Creation-Date: 2026-12-28 13:54+0000\n"
+"PO-Revision-Date: 2026-12-28 13:54+0000\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -342,6 +342,16 @@ msgid "Add days, weeks, months, quarters or years"
 msgstr "Suma días, semanas, meses, trimestres o años"
 
 #. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__is_document
+msgid ""
+"Add it to the reports of Odoo of its data model, to choose it where they are"
+" chosen, as in the email templates or in the invoice template of a journal."
+msgstr ""
+"Lo añade a los reportes de Odoo de su modelo de datos, para elegirlo donde "
+"se eligen, como en las plantillas de correo o en la plantilla de factura de "
+"un diario."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/assistant_dialog/assistant_dialog.js:0
 msgid "Add the fields to print."
@@ -455,6 +465,12 @@ msgstr "Importe"
 #: code:addons/emerald_reports/models/emerald_report_transfer.py:0
 msgid "An image of the file is not valid."
 msgstr "Una imagen del archivo no es válida."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid "Another report already replaces “%s”."
+msgstr "Otro reporte ya sustituye a “%s”."
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -711,6 +727,13 @@ msgstr "Elija cómo depende «%s» del otro parámetro."
 #: code:addons/emerald_reports/models/emerald_report.py:0
 msgid "Choose the data model of the report."
 msgstr "Elija el modelo de datos del reporte."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid ""
+"Choose the internal user whose permissions are used to print the document."
+msgstr "Elija el usuario interno con cuyos permisos se imprime el documento."
 
 #. module: emerald_reports
 #. odoo-python
@@ -1102,6 +1125,7 @@ msgstr "Descartar"
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__display_name
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__display_name
+#: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_report__display_name
 msgid "Display Name"
 msgstr "Nombre mostrado"
 
@@ -1124,6 +1148,11 @@ msgid "Document"
 msgstr "Documento"
 
 #. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "Document of Odoo"
+msgstr "Documento de Odoo"
+
+#. module: emerald_reports
 #: model:ir.model.fields,help:emerald_reports.field_emerald_report__sql_sample_id
 msgid "Document printed in the preview."
 msgstr "Documento que se imprime en la vista previa."
@@ -1132,6 +1161,11 @@ msgstr "Documento que se imprime en la vista previa."
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
 msgid "Documents"
 msgstr "Documentos"
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_search
+msgid "Documents of Odoo"
+msgstr "Documentos de Odoo"
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -1532,6 +1566,7 @@ msgstr "Hora"
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_import__id
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_sql_table__id
 #: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_actions__id
+#: model:ir.model.fields,field_description:emerald_reports.field_ir_actions_report__id
 msgid "ID"
 msgstr "ID"
 
@@ -2090,6 +2125,21 @@ msgid "Numbers"
 msgstr "Números"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__document_action_id
+msgid "Odoo Report"
+msgstr "Reporte de Odoo"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid ""
+"Odoo prints “%s” as a document. Only the administrators can change it: "
+"duplicate it to prepare your changes."
+msgstr ""
+"Odoo imprime “%s” como documento. Solo los administradores pueden cambiarlo:"
+" duplíquelo para preparar sus cambios."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Of the language"
@@ -2179,6 +2229,13 @@ msgstr "Solo los primeros"
 #: code:addons/emerald_reports/static/src/components/subreport_panel/subreport_panel.xml:0
 msgid "Only the records where"
 msgstr "Solo los registros donde"
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid "Only the reports with a data model can be documents of Odoo."
+msgstr ""
+"Solo los reportes con un modelo de datos pueden ser documentos de Odoo."
 
 #. module: emerald_reports
 #. odoo-python
@@ -2379,6 +2436,11 @@ msgstr ""
 "datos."
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__document_user_id
+msgid "Print with the Permissions of"
+msgstr "Imprimir con los permisos de"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.xml:0
 msgid "Properties"
@@ -2522,9 +2584,19 @@ msgid "Replace a text"
 msgstr "Sustituye un texto"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__replaced_action_id
+msgid "Replaces"
+msgstr "Sustituye a"
+
+#. module: emerald_reports
 #: model:ir.model.fields,field_description:emerald_reports.field_emerald_report_column__report_id
 msgid "Report"
 msgstr "Reporte"
+
+#. module: emerald_reports
+#: model:ir.model,name:emerald_reports.model_ir_actions_report
+msgid "Report Action"
+msgstr "Acción de reporte"
 
 #. module: emerald_reports
 #: model:ir.actions.client,name:emerald_reports.emerald_report_action_designer
@@ -2553,6 +2625,15 @@ msgstr "Nombre del reporte"
 #: model:ir.actions.client,name:emerald_reports.emerald_report_action_viewer
 msgid "Report Viewer"
 msgstr "Visor de reportes"
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__replaced_action_id
+msgid ""
+"Report of Odoo that is printed with this one instead: from its buttons, "
+"emails and the portal."
+msgstr ""
+"Reporte de Odoo que se imprime con este en su lugar: desde sus botones, los "
+"correos y el portal."
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -3125,6 +3206,15 @@ msgstr ""
 #: code:addons/emerald_reports/static/src/components/property_panel/property_panel.js:0
 msgid "The details have a subreport: they can only have one column."
 msgstr "El detalle tiene un subreporte: solo puede tener una columna."
+
+#. module: emerald_reports
+#: model:ir.model.fields,help:emerald_reports.field_emerald_report__document_user_id
+msgid ""
+"The document only shows what this user can read, whoever prints or receives "
+"it."
+msgstr ""
+"El documento solo muestra lo que puede leer este usuario, lo imprima o lo "
+"reciba quien sea."
 
 #. module: emerald_reports
 #. odoo-javascript
@@ -4086,6 +4176,11 @@ msgid "Use a formula"
 msgstr "Usar una fórmula"
 
 #. module: emerald_reports
+#: model:ir.model.fields,field_description:emerald_reports.field_emerald_report__is_document
+msgid "Use as an Odoo Document"
+msgstr "Usar como documento de Odoo"
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/parameter_dialog/parameter_dialog.js:0
 msgid ""
@@ -4329,6 +4424,12 @@ msgstr ""
 "él."
 
 #. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/ir_actions_report.py:0
+msgid "You cannot print “%s”."
+msgstr "No puede imprimir “%s”."
+
+#. module: emerald_reports
 #. odoo-javascript
 #: code:addons/emerald_reports/static/src/components/design_toolbar/design_toolbar.xml:0
 #: code:addons/emerald_reports/static/src/components/report_preview/report_preview.xml:0
@@ -4397,6 +4498,11 @@ msgstr "p. ej. País"
 #: code:addons/emerald_reports/static/src/components/alert_dialog/alert_dialog.xml:0
 msgid "e.g. Overdue invoices"
 msgstr "p. ej., Facturas vencidas"
+
+#. module: emerald_reports
+#: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
+msgid "e.g. Quotation / Order"
+msgstr "p. ej., Cotización / Pedido"
 
 #. module: emerald_reports
 #: model_terms:ir.ui.view,arch_db:emerald_reports.emerald_report_view_form
@@ -4558,6 +4664,26 @@ msgstr ""
 
 #. module: emerald_reports
 #. odoo-python
+#: code:addons/emerald_reports/models/emerald_report.py:0
+msgid ""
+"“%(report)s” is printed with the permissions of %(user)s, who cannot read "
+"this document. An administrator can choose another user in the report."
+msgstr ""
+"“%(report)s” se imprime con los permisos de %(user)s, que no puede leer este"
+" documento. Un administrador puede elegir otro usuario en el reporte."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid ""
+"“%(report)s” is printed with the permissions of %(user)s, who does not have "
+"access to the company %(company)s."
+msgstr ""
+"“%(report)s” se imprime con los permisos de %(user)s, que no tiene acceso a "
+"la empresa %(company)s."
+
+#. module: emerald_reports
+#. odoo-python
 #: code:addons/emerald_reports/models/emerald_report_transfer.py:0
 msgid ""
 "“%(report)s” uses the model %(model)s, that this database does not have. "
@@ -4636,6 +4762,12 @@ msgstr "«%s» es un reporte SQL. Solo los diseñadores SQL pueden importarlo."
 #: code:addons/emerald_reports/engine/formulas.py:0
 msgid "“%s” is expected here."
 msgstr "Aquí se espera «%s»."
+
+#. module: emerald_reports
+#. odoo-python
+#: code:addons/emerald_reports/models/emerald_report_document.py:0
+msgid "“%s” is not a PDF of Odoo of the same data model."
+msgstr "“%s” no es un PDF de Odoo del mismo modelo de datos."
 
 #. module: emerald_reports
 #. odoo-python

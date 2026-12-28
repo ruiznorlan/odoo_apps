@@ -7,6 +7,7 @@ from . import (
     test_controller,
     test_definition,
     test_designer,
+    test_documents,
     test_export,
     test_formulas,
     test_grouping,

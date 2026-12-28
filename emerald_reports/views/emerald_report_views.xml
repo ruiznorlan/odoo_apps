@@ -57,6 +57,17 @@
                             <field name="company_id" placeholder="Shared among all companies"/>
                         </group>
                     </group>
+                    <group string="Document of Odoo" name="document" groups="base.group_system" invisible="not model_id">
+                        <group>
+                            <field name="is_document"/>
+                            <field name="replaced_action_id" options="{'no_create': True, 'no_open': True}" placeholder="e.g. Quotation / Order"
+                                   domain="[('model', '=', model), ('report_type', '=', 'qweb-pdf'), ('report_name', 'not like', 'emerald_reports.document_')]"/>
+                        </group>
+                        <group invisible="not is_document and not replaced_action_id">
+                            <field name="document_user_id" options="{'no_create': True}" required="is_document or replaced_action_id"
+                                   domain="[('share', '=', False)]"/>
+                        </group>
+                    </group>
                     <field name="description" placeholder="What the report shows and who uses it"/>
                     <notebook invisible="source_type != 'sql'" groups="emerald_reports.emerald_reports_group_sql_designer">
                         <page string="Query" name="query">
@@ -111,6 +122,8 @@
                 <field name="name" filter_domain="['|', ('name', 'ilike', self), ('description', 'ilike', self)]"/>
                 <field name="model_id" groups="emerald_reports.emerald_reports_group_designer"/>
                 <filter name="filter_inactive" string="Archived" domain="[('active', '=', False)]"/>
+                <filter name="filter_document" string="Documents of Odoo" groups="base.group_system"
+                        domain="['|', ('is_document', '=', True), ('replaced_action_id', '!=', False)]"/>
                 <filter name="filter_sql" string="SQL" domain="[('source_type', '=', 'sql')]"/>
                 <group>
                     <filter name="group_by_model" string="Data Model" context="{'group_by': 'model_id'}"/>

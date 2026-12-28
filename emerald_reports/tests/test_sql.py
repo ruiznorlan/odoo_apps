@@ -498,6 +498,19 @@ class TestSqlReport(SqlCommon):
         with self.assertRaises(AccessError):
             report.get_page()
 
+    def test_document_of_odoo(self):
+        """ Odoo gives the id of the document to the query, whatever its model is. """
+        report = self.create_sql_report(
+            "SELECT name, :record_id::int AS doc_entry, :tz AS zone FROM res_country WHERE id = :record_id",
+            {'detail': (20, [self.element('t', text="<{doc_entry} {zone}>", width=300)])},
+            model_id=self.env['ir.model']._get_id('res.country'),
+        )
+        reader = new_test_user(self.env, 'emerald_reader', groups='base.group_user')
+        report.with_user(self.env.ref('base.user_admin')).write({'is_document': True, 'document_user_id': reader.id})
+        actions = self.env['ir.actions.report'].with_user(self.internal_user).with_context(tz='America/Costa_Rica')
+        content, _type = actions._render_qweb_pdf(report.sudo().document_action_id.report_name, self.costa_rica.ids)
+        self.assertIn(f"<{self.costa_rica.id} America/Costa_Rica>", PdfFileReader(io.BytesIO(content)).pages[0].extract_text())
+
 
 @tagged('post_install', '-at_install')
 class TestSqlDesigner(HttpCase, SqlCommon):

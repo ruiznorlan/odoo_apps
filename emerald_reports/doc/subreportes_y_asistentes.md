@@ -54,7 +54,7 @@ Conviene saber:
 - Los vínculos por un campo son los más rápidos: se buscan todos los registros a la vez. Los de parámetro y documento necesitan una consulta por valor, con un máximo de 200.
 - Entre todos los subreportes no se pueden leer más registros que el límite de un reporte (50 000, si el administrador no lo cambia).
 - El valor y lo que se vincula deben ser del mismo tipo. Una fecha con hora sirve para un parámetro de fecha. No se pueden vincular parámetros de rango ni de varios valores.
-- En una plantilla de factura, el subreporte debe estar vinculado con la propia factura. Por ejemplo, las líneas: **Asiento contable** igual a **ID**.
+- En un [documento de Odoo](guia_de_usuario.md#documentos-de-odoo), el subreporte debe estar vinculado con el propio documento. Por ejemplo, las líneas de una factura: **Asiento contable** igual a **ID**.
 - Quien abra el reporte principal necesita acceso también al subreporte, y ve solo los datos que puede leer.
 
 ### Bajo demanda
