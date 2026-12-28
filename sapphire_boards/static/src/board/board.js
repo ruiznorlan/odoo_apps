@@ -1,0 +1,218 @@
+// Copyright 2026 Norlan Ruiz
+// License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+import {
+    Component,
+    computed,
+    onMounted,
+    onPatched,
+    onWillStart,
+    onWillUnmount,
+    proxy,
+    signal,
+    useOnChange,
+    useProps,
+} from "@odoo/owl";
+import { loadBundle } from "@web/core/assets";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { _t } from "@web/core/l10n/translation";
+import { registry } from "@web/core/registry";
+import { Mutex } from "@web/core/utils/concurrency";
+import { useService } from "@web/core/utils/hooks";
+import { ControlPanel } from "@web/search/control_panel/control_panel";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
+import { RequestQueue } from "../core/request_queue";
+import { getColors, readDarkMode, saveDarkMode } from "../core/theme";
+import { PiecePanel } from "../panel/piece_panel";
+import { Piece } from "../piece/piece";
+
+const COLUMNS = 12;
+const SIZES = { kpi: { w: 3, h: 2 }, bar: { w: 6, h: 4 }, line: { w: 6, h: 4 }, pie: { w: 4, h: 4 }, table: { w: 4, h: 4 } };
+const SPEC_FIELDS = ["name", "piece_type", "model", "domain", "measure", "groupby", "limit", "sort"];
+
+/** The first gap where a new piece fits, from top to bottom and from left to right. */
+export function findPlace(pieces, { w, h }) {
+    const isFree = (x, y) =>
+        pieces.every((piece) => x >= piece.x + piece.w || piece.x >= x + w || y >= piece.y + piece.h || piece.y >= y + h);
+    for (let y = 0; ; y++) {
+        for (let x = 0; x + w <= COLUMNS; x++) {
+            if (isFree(x, y)) {
+                return { x, y, w, h };
+            }
+        }
+    }
+}
+
+export class Board extends Component {
+    static template = "sapphire_boards.Board";
+    static components = { ControlPanel, Piece, PiecePanel };
+
+    props = useProps(standardActionServiceProps);
+    gridRef = signal.ref();
+    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null });
+    colors = computed(() => getColors(this.state.isDark));
+
+    setup() {
+        this.orm = useService("orm");
+        this.dialog = useService("dialog");
+        this.boardId = this.props.action.context.active_id;
+        this.queue = new RequestQueue();
+        this.saveMutex = new Mutex();
+        this.grid = null;
+
+        onWillStart(() => Promise.all([loadBundle("sapphire_boards.board_lib"), this.loadBoard()]));
+        onMounted(() => this.updateGrid());
+        onPatched(() => this.updateGrid());
+        onWillUnmount(() => this.destroyGrid());
+        useOnChange(
+            () => [this.state.isEditing],
+            (isEditing) => this.grid?.setStatic(!isEditing)
+        );
+        this.loadData = (piece) => this.loadPieceData(piece);
+        this.modify = (piece) => this.openPanel(piece);
+        this.remove = (piece) => this.removePiece(piece);
+        this.savePiece = (values) => this.storePiece(values);
+        this.closePanel = () => this.openPanel(null);
+    }
+
+    async loadBoard() {
+        this.state.board = await this.orm.call("sapphire.board", "get_board", [this.boardId]);
+        this.env.config.setDisplayName(this.state.board.name);
+    }
+
+    loadPieceData(piece) {
+        const { model, domain, measure, groupby, limit, sort } = piece;
+        const key = JSON.stringify([model, domain, measure, groupby, limit, sort]);
+        return this.queue.add(key, () => this.orm.silent.call("sapphire.piece", "get_data", [piece.id]));
+    }
+
+    // -------------------------------------------------------------------------
+    // Grid: Owl owns the elements and GridStack only places them
+    // -------------------------------------------------------------------------
+
+    updateGrid() {
+        const el = this.gridRef();
+        if (!el) {
+            this.destroyGrid();
+            return;
+        }
+        if (this.grid && this.grid.el !== el) {
+            this.destroyGrid();
+        }
+        if (!this.grid) {
+            this.grid = window.GridStack.init(
+                {
+                    column: COLUMNS,
+                    cellHeight: 76,
+                    margin: 7,
+                    staticGrid: !this.state.isEditing,
+                    handle: ".o_sapphire_piece_header",
+                    columnOpts: { breakpoints: [{ w: 700, c: 1 }] },
+                },
+                el
+            );
+            this.grid.on("dragstop resizestop", () => this.saveLayout());
+            return;
+        }
+        for (const item of el.querySelectorAll(":scope > .grid-stack-item")) {
+            if (!item.gridstackNode) {
+                this.grid.makeWidget(item);
+            }
+        }
+    }
+
+    destroyGrid() {
+        this.grid?.destroy(false);
+        this.grid = null;
+    }
+
+    saveLayout() {
+        // On a narrow screen everything is in one column, that is not the layout of the board
+        if (this.grid.getColumn() !== COLUMNS) {
+            return;
+        }
+        const layout = {};
+        for (const { el, x, y, w, h } of this.grid.engine.nodes) {
+            const place = { x, y, w, h };
+            layout[el.dataset.id] = place;
+            const piece = this.state.board.pieces.find(({ id }) => id === Number(el.dataset.id));
+            Object.assign(piece, place);
+        }
+        return this.saveMutex.exec(() => this.orm.call("sapphire.board", "save_layout", [this.boardId, layout]));
+    }
+
+    // -------------------------------------------------------------------------
+    // Pieces
+    // -------------------------------------------------------------------------
+
+    openPanel(piece) {
+        this.state.draft = piece && { ...piece };
+    }
+
+    async storePiece(values) {
+        const spec = Object.fromEntries(SPEC_FIELDS.filter((name) => name in values).map((name) => [name, values[name]]));
+        const { pieces } = this.state.board;
+        if (values.id) {
+            await this.orm.write("sapphire.piece", [values.id], spec);
+            const index = pieces.findIndex(({ id }) => id === values.id);
+            pieces[index] = { ...pieces[index], ...spec };
+        } else {
+            const place = findPlace(pieces, SIZES[spec.piece_type]);
+            const [id] = await this.orm.create("sapphire.piece", [{ ...spec, ...place, board_id: this.boardId }]);
+            pieces.push({ id, ...spec, ...place });
+        }
+        this.openPanel(null);
+    }
+
+    removePiece(piece) {
+        this.dialog.add(ConfirmationDialog, {
+            title: _t("Remove the piece?"),
+            body: _t("“%s” will be removed from the board for everyone. Its records are not touched.", piece.name),
+            confirmLabel: _t("Remove"),
+            confirm: async () => {
+                await this.orm.unlink("sapphire.piece", [piece.id]);
+                const item = this.gridRef().querySelector(`:scope > [data-id="${piece.id}"]`);
+                // Owl removes the element
+                this.grid.removeWidget(item, false);
+                this.state.board.pieces = this.state.board.pieces.filter(({ id }) => id !== piece.id);
+            },
+            cancel: () => {},
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // Board
+    // -------------------------------------------------------------------------
+
+    toggleEditing() {
+        this.state.isEditing = !this.state.isEditing;
+    }
+
+    toggleDark() {
+        this.state.isDark = !this.state.isDark;
+        saveDarkMode(this.state.isDark);
+    }
+
+    async rename(ev) {
+        const name = ev.target.value.trim();
+        if (!name) {
+            ev.target.value = this.state.board.name;
+            return;
+        }
+        await this.orm.write("sapphire.board", [this.boardId], { name });
+        this.state.board.name = name;
+        this.env.config.setDisplayName(name);
+    }
+
+    share() {
+        this.dialog.add(FormViewDialog, {
+            resModel: "sapphire.board",
+            resId: this.boardId,
+            title: _t("Share the board"),
+            context: { form_view_ref: "sapphire_boards.sapphire_board_view_form_share" },
+        });
+    }
+}
+
+registry.category("actions").add("sapphire_boards.board", Board);

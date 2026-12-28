@@ -40,6 +40,35 @@ class TestPieceData(TransactionCase):
             records = self.env['res.partner'].search([('id', 'in', self.partners.ids), *row['domain']])
             self.assertEqual(len(records), row['value'])
 
+    def test_empty_months_are_shown(self):
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_partner SET create_date = '2026-01-15' WHERE id IN %s", [tuple(self.partners[:2].ids)])
+        self.env.cr.execute("UPDATE res_partner SET create_date = '2026-04-05' WHERE id = %s", [self.partners[2].id])
+        data = self.preview(groupby='create_date:month', sort='group')
+        self.assertEqual([row['value'] for row in data['rows']], [2, 0, 0, 1])
+        # The last periods are the ones that matter
+        data = self.preview(groupby='create_date:month', sort='group', limit=2)
+        self.assertEqual([row['value'] for row in data['rows']], [0, 1])
+        self.assertTrue(data['truncated'])
+
+    def test_days_of_the_time_zone_of_the_user(self):
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_partner SET create_date = '2026-03-02 03:00:00' WHERE id IN %s", [tuple(self.partners.ids)])
+        Piece = self.Piece.with_context(tz='America/Costa_Rica')
+        data = Piece.preview_data({'model': 'res.partner', 'domain': self.domain, 'groupby': 'create_date:day'})
+        # At 21:00 of the day before in Costa Rica
+        self.assertIn(('create_date', '>=', '2026-03-01 06:00:00'), [tuple(leaf) for leaf in data['rows'][0]['domain'] if len(leaf) == 3])
+
+    def test_describe_model(self):
+        description = self.Piece.describe_model('res.partner')
+        self.assertIn('__count', [measure['id'] for measure in description['measures']])
+        groups = [group['id'] for group in description['groups']]
+        self.assertIn('country_id', groups)
+        self.assertIn('create_date:month', groups)
+        for group in groups:
+            with self.subTest(group):
+                self.assertEqual(self.preview(groupby=group)['status'], 'ok')
+
     def test_model_without_access(self):
         self.assertEqual(self.preview(model='ir.config_parameter', domain='[]'), {'status': 'no_access'})
 

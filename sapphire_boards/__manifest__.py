@@ -23,5 +23,19 @@ Developed by Norlan Ruiz with the assistance of AI (Claude Code).
         'views/sapphire_board_views.xml',
         'views/sapphire_board_menus.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'sapphire_boards/static/src/**/*',
+        ],
+        'web.assets_tests': [
+            'sapphire_boards/static/tests/tours/**/*',
+        ],
+        # Only loaded when a board is opened
+        'sapphire_boards.board_lib': [
+            'sapphire_boards/static/lib/gridstack/gridstack.min.css',
+            'sapphire_boards/static/lib/gridstack/gridstack-all.js',
+            'sapphire_boards/static/lib/echarts/echarts.min.js',
+        ],
+    },
     'application': True,
 }

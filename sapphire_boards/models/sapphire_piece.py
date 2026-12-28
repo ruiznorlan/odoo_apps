@@ -11,9 +11,12 @@ COLUMNS = 12
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 500
 DATE_GRANULARITIES = ('day', 'week', 'month', 'quarter', 'year')
+# Not the days nor the weeks: one wrong date would add thousands of them
+FILLED_GRANULARITIES = (':month', ':quarter', ':year')
 MEASURE_FUNCTIONS = ('sum', 'avg', 'min', 'max')
 MEASURE_TYPES = ('integer', 'float', 'monetary')
 GROUP_TYPES = ('many2one', 'selection', 'boolean', 'char', 'date', 'datetime')
+TECHNICAL_PREFIXES = ('message_', 'activity_', 'access_', 'my_activity')
 # What the client sends to preview a piece that is not saved
 SPEC_FIELDS = ('piece_type', 'model', 'domain', 'measure', 'groupby', 'limit', 'sort')
 
@@ -23,7 +26,8 @@ class SapphirePiece(models.Model):
     _description = "Sapphire Piece"
     _order = 'board_id, y, x, id'
 
-    name = fields.Char(string="Title", required=True)
+    # Without the suffix that Odoo adds to the copies: that is only for the board
+    name = fields.Char(string="Title", required=True, copy=True)
     board_id = fields.Many2one('sapphire.board', string="Board", required=True, ondelete='cascade', index=True)
     piece_type = fields.Selection(
         [('kpi', "Indicator"), ('bar', "Bars"), ('line', "Lines"), ('pie', "Pie"), ('table', "Table")],
@@ -86,6 +90,49 @@ class SapphirePiece(models.Model):
         spec = {'domain': '[]', 'measure': '__count', 'groupby': False, 'limit': 0, 'sort': 'value', 'piece_type': 'kpi', **spec}
         return self._read_data({name: spec[name] for name in SPEC_FIELDS})
 
+    @api.model
+    @api.readonly
+    def get_sources(self):
+        """ Return the data offered first when a piece is created, among those that the user can read. """
+        return [
+            {'model': model, 'label': label}
+            for model, label in self._get_sources()
+            if model in self.env and self.env[model].has_access('read')
+        ]
+
+    @api.model
+    def _get_sources(self):
+        """ Other modules add here the data of their application. """
+        return [('res.partner', self.env._("Contacts"))]
+
+    @api.model
+    @api.readonly
+    def describe_model(self, model):
+        """ Return what can be measured in some data and how it can be split, the most usual first. """
+        Model = self._check_model_spec({'model': model, 'measure': '__count', 'groupby': False, 'domain': '[]'})
+        Model.check_access('read')
+        measures = [{'id': '__count', 'label': self.env._("Quantity"), 'type': 'integer'}]
+        groups = []
+        for name, field in Model.fields_get(attributes=['string', 'type', 'store', 'aggregator', 'groupable']).items():
+            if not field['store'] or not field.get('groupable', True) or name in models.MAGIC_COLUMNS[:1] or name.startswith(TECHNICAL_PREFIXES):
+                continue
+            if field['type'] in MEASURE_TYPES and field.get('aggregator') == 'sum':
+                measures.append({'id': f'{name}:sum', 'label': field['string'], 'type': field['type']})
+            elif field['type'] in GROUP_TYPES and field['type'] != 'char':
+                is_date = field['type'] in ('date', 'datetime')
+                groups.append({'id': f'{name}:month' if is_date else name, 'label': field['string'], 'type': 'date' if is_date else field['type']})
+        rank = {'date': 0, 'many2one': 1, 'selection': 2, 'boolean': 3}
+        main_fields = [part.split()[0] for part in Model._order.split(',')]
+
+        def sort_key(group):
+            name = group['id'].partition(':')[0]
+            return name in models.MAGIC_COLUMNS, rank[group['type']], name not in main_fields, group['label']
+
+        groups.sort(key=sort_key)
+        measures[1:] = sorted(measures[1:], key=lambda measure: (measure['type'] != 'monetary', measure['label']))
+        label = self.env['ir.model'].sudo()._get(model).name
+        return {'label': label, 'measures': measures, 'groups': groups}
+
     # -------------------------------------------------------------------------
     # Data
     # -------------------------------------------------------------------------
@@ -113,21 +160,27 @@ class SapphirePiece(models.Model):
             return dict(result, total=total[aggregate] or 0, rows=[])
 
         groupby = spec['groupby']
+        limit = min(spec['limit'] or DEFAULT_LIMIT, MAX_LIMIT)
+        if spec['sort'] == 'group' and groupby.endswith(FILLED_GRANULARITIES):
+            # Every period, also the empty ones: a line would hide them. The last ones are kept
+            groups = Model.with_context(fill_temporal=True).formatted_read_group(domain, [groupby], [aggregate], order=groupby)
+            return dict(result, **self._format_groups(Model, groupby, aggregate, groups[-limit:], len(groups) > limit))
         order = {
             'value': f'{aggregate} DESC, {groupby}',
             'value_asc': f'{aggregate} ASC, {groupby}',
         }.get(spec['sort'], groupby)
-        limit = min(spec['limit'] or DEFAULT_LIMIT, MAX_LIMIT)
         groups = Model.formatted_read_group(domain, [groupby], [aggregate], order=order, limit=limit + 1)
-        return dict(
-            result,
-            truncated=len(groups) > limit,
-            rows=[{
+        return dict(result, **self._format_groups(Model, groupby, aggregate, groups[:limit], len(groups) > limit))
+
+    def _format_groups(self, Model, groupby, aggregate, groups, truncated):
+        return {
+            'truncated': truncated,
+            'rows': [{
                 **self._format_group(Model, groupby, group[groupby]),
                 'value': group[aggregate] or 0,
                 'domain': group['__extra_domain'],
-            } for group in groups[:limit]],
-        )
+            } for group in groups],
+        }
 
     def _format_group(self, Model, groupby, value):
         """ Return the key and the label of a group: Odoo gives pairs for links and dates, and the bare value otherwise. """

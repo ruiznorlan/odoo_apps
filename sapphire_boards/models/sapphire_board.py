@@ -44,18 +44,14 @@ class SapphireBoard(models.Model):
             raise AccessError(self.env._("Only the owner of a board decides who can open it."))
         return super().write(vals)
 
-    def copy_data(self, default=None):
-        vals_list = super().copy_data(default)
-        if 'name' in (default or {}):
-            return vals_list
-        return [
-            dict(vals, name=self.env._("%s (copy)", board.name))
-            for board, vals in zip(self, vals_list)
-        ]
-
     def _can_share(self):
         self.ensure_one()
         return self.sudo().owner_id == self.env.user or self.env.user.has_group(MANAGER_GROUP)
+
+    def action_open(self):
+        self.ensure_one()
+        action = self.env['ir.actions.actions']._for_xml_id('sapphire_boards.sapphire_board_action_open')
+        return dict(action, name=self.name, context={'active_id': self.id})
 
     @api.readonly
     def get_board(self):
@@ -67,6 +63,7 @@ class SapphireBoard(models.Model):
             'name': self.name,
             'can_edit': self.has_access('write'),
             'can_share': self._can_share(),
+            'sources': self.env['sapphire.piece'].get_sources(),
             'pieces': [piece._get_client_values() for piece in self.piece_ids],
         }
 

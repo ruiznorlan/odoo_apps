@@ -1,0 +1,138 @@
+// Copyright 2026 Norlan Ruiz
+// License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+import { _t } from "@web/core/l10n/translation";
+import { formatValue } from "../core/formats";
+
+const MAX_SLICES = 5;
+const ALL_LABELS = 12;
+
+/** The biggest groups, and the sum of the rest: more slices cannot be told apart. */
+export function getSlices(rows) {
+    const sorted = rows.filter((row) => row.value > 0).sort((a, b) => b.value - a.value);
+    if (sorted.length <= MAX_SLICES) {
+        return { slices: sorted, others: 0 };
+    }
+    const others = sorted.slice(MAX_SLICES - 1).reduce((total, row) => total + row.value, 0);
+    return { slices: sorted.slice(0, MAX_SLICES - 1), others };
+}
+
+function getBarOptions(data, colors, categoryAxis, valueAxis) {
+    return {
+        grid: { left: 8, right: 64, top: 4, bottom: 4, containLabel: true },
+        yAxis: {
+            ...categoryAxis,
+            inverse: true,
+            axisLine: { show: false },
+            axisLabel: {
+                color: colors.muted,
+                width: 130,
+                overflow: "truncate",
+                interval: data.rows.length <= ALL_LABELS ? 0 : "auto",
+            },
+        },
+        xAxis: { ...valueAxis, show: false },
+        series: [
+            {
+                type: "bar",
+                barMaxWidth: 18,
+                color: colors.series[0],
+                itemStyle: { borderRadius: 4 },
+                data: data.rows.map((row) => row.value),
+                label: {
+                    show: true,
+                    position: "right",
+                    color: colors.text,
+                    formatter: ({ value }) => formatValue(value, data, { short: true }),
+                },
+            },
+        ],
+    };
+}
+
+function getLineOptions(data, colors, categoryAxis, valueAxis) {
+    return {
+        grid: { left: 8, right: 16, top: 12, bottom: 4, containLabel: true },
+        xAxis: categoryAxis,
+        yAxis: valueAxis,
+        series: [
+            {
+                type: "line",
+                color: colors.series[0],
+                lineStyle: { width: 2.5 },
+                areaStyle: { opacity: 0.1 },
+                symbolSize: 7,
+                showSymbol: data.rows.length <= 40,
+                data: data.rows.map((row) => row.value),
+            },
+        ],
+    };
+}
+
+function getPieOptions(data, colors) {
+    const { slices, others } = getSlices(data.rows);
+    const items = slices.map((row, index) => ({
+        name: row.label,
+        value: row.value,
+        itemStyle: { color: colors.series[index] },
+    }));
+    if (others) {
+        items.push({ name: _t("Others"), value: others, itemStyle: { color: colors.other } });
+    }
+    const total = items.reduce((sum, item) => sum + item.value, 0) || 1;
+    const percentages = Object.fromEntries(items.map((item) => [item.name, Math.round((item.value / total) * 100)]));
+    return {
+        legend: {
+            type: "scroll",
+            bottom: 0,
+            selectedMode: false,
+            itemWidth: 12,
+            itemHeight: 12,
+            textStyle: { color: colors.text },
+            formatter: (name) => `${name} ${percentages[name]} %`,
+        },
+        series: [
+            {
+                type: "pie",
+                radius: ["46%", "74%"],
+                center: ["50%", "44%"],
+                itemStyle: { borderColor: colors.card, borderWidth: 2 },
+                label: { show: false },
+                data: items,
+            },
+        ],
+    };
+}
+
+/** Return the options of ECharts for the data of a piece. */
+export function getChartOptions(type, data, colors, fontFamily) {
+    const axisLine = { lineStyle: { color: colors.line } };
+    const categoryAxis = {
+        type: "category",
+        data: data.rows.map((row) => row.label),
+        axisTick: { show: false },
+        axisLine,
+        axisLabel: { color: colors.muted, hideOverlap: true },
+    };
+    const valueAxis = {
+        type: "value",
+        splitNumber: 3,
+        splitLine: axisLine,
+        axisLabel: { color: colors.muted, formatter: (value) => formatValue(value, data, { short: true }) },
+    };
+    const getOptions = { bar: getBarOptions, line: getLineOptions, pie: getPieOptions }[type];
+    return {
+        // ECharts measures the texts by itself: "inherit" gives it wrong widths
+        textStyle: { fontFamily },
+        animationDuration: 300,
+        tooltip: {
+            trigger: type === "line" ? "axis" : "item",
+            confine: true,
+            backgroundColor: colors.card,
+            borderColor: colors.line,
+            textStyle: { color: colors.text },
+            valueFormatter: (value) => formatValue(value, data),
+        },
+        ...getOptions(data, colors, categoryAxis, valueAxis),
+    };
+}
