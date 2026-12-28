@@ -68,9 +68,11 @@ export class Piece extends Component {
             this.loadedQuery = query;
             this.state.isOutdated = false;
         } catch (error) {
-            if (isUpdate && this.state.data) {
+            this.loadedPiece = piece;
+            this.loadedQuery = query;
+            if (isUpdate) {
                 // Without network, a screen on the wall keeps the last figures and says so
-                this.state.isOutdated = true;
+                this.state.isOutdated = this.state.data.status !== "error";
                 return;
             }
             this.state.data = { status: "error" };

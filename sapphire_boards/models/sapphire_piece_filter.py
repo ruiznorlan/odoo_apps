@@ -150,17 +150,21 @@ class SapphirePieceFilter(models.AbstractModel):
         domain = Domain.TRUE
         ignored = []
         date_path = self._get_date_path(Model, spec)
+        start, stop, step = period
+        shortest = None
         for index, board_filter in enumerate(filters or []):
             filter_domain = self._get_filter_domain(Model, spec, board_filter)
             days = filter_domain is not None and date_path and self._get_filter_days(Model, spec, board_filter, date_path)
             if filter_domain is None:
                 ignored.append(index)
             elif days:
-                start, stop, step = period
-                period = max(start or days[0], days[0]), min(stop or days[1], days[1]), step or days[2]
+                start = max(start or days[0], days[0])
+                stop = min(stop or days[1], days[1])
+                shortest = min(shortest or days, days, key=lambda group: group[1] - group[0])
             else:
                 domain &= filter_domain
-        return domain, period, ignored
+        # Without a period, a month is compared with the previous month, also if its year was chosen too
+        return domain, (start, stop, step or (shortest and shortest[2])), ignored
 
     @api.model
     def _get_filter_days(self, Model, spec, board_filter, date_path):

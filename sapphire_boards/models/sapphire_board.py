@@ -55,9 +55,7 @@ class SapphireBoard(models.Model):
             if not isinstance(filters, list) or not all(isinstance(item, dict) and item.keys() == {'model', 'field'} for item in filters):
                 raise ValidationError(self.env._("The filters of the board are not valid."))
             for item in filters:
-                Model = self.env.get(item['model']) if isinstance(item['model'], str) else None
-                field = Model._fields.get(item['field']) if Model is not None and isinstance(item['field'], str) else None
-                if not field or not field.store or field.type not in FILTER_TYPES:
+                if not self._get_filter_field(item):
                     raise ValidationError(self.env._("The board cannot be filtered by “%s”.", item['field']))
 
     def write(self, vals):
@@ -126,21 +124,34 @@ class SapphireBoard(models.Model):
         """ Add a filter and return those that the user can use. The others are not lost. """
         self.ensure_one()
         item = {'model': model, 'field': field}
-        self.filters = [other for other in self.filters or [] if other != item] + [item]
+        self.filters = self._get_other_filters(item) + [item]
         return self._describe_filters(self.filters)
 
     def remove_filter(self, model, field):
         self.ensure_one()
-        self.filters = [item for item in self.filters or [] if item != {'model': model, 'field': field}]
+        self.filters = self._get_other_filters({'model': model, 'field': field})
         return self._describe_filters(self.filters)
+
+    def _get_other_filters(self, item):
+        """ Return the rest of the filters, also those that the user cannot see but not those of a removed application. """
+        return [other for other in self.filters or [] if other != item and self._get_filter_field(other)]
+
+    @api.model
+    def _get_filter_field(self, item):
+        """ Return the field of a filter, or ``None`` if a board cannot be filtered by it. """
+        Model = self.env.get(item['model']) if isinstance(item['model'], str) else None
+        field = Model._fields.get(item['field']) if Model is not None and isinstance(item['field'], str) else None
+        return field if field and field.store and field.type in FILTER_TYPES else None
 
     def _describe_filters(self, filters):
         """ Return what the client needs to offer some filters, without those that the user cannot read. """
         result = []
         for item in filters:
-            Model = self.env.get(item['model'])
-            field = Model is not None and Model._fields.get(item['field'])
-            if not field or not Model.has_access('read') or not Model._has_field_access(field, 'read'):
+            field = self._get_filter_field(item)
+            if not field:
+                continue
+            Model = self.env[item['model']]
+            if not Model.has_access('read') or not Model._has_field_access(field, 'read'):
                 continue
             options = False
             if field.type == 'selection':

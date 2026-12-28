@@ -1,6 +1,7 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import json
 from datetime import date
 from unittest.mock import patch
 
@@ -161,6 +162,28 @@ class TestPieceFilters(TransactionCase):
         self.assertEqual(data['previous'], [1])
         self.assertNotIn('previous', self.read('month', **{**spec, 'groupby': 'create_date:day'}))
 
+    def test_line_without_a_month_for_each_month(self):
+        # 30 days in one month, and the 30 before in two
+        self.today = date(2026, 12, 31)
+        self.set_dates('2026-12-10', '2026-12-01 12:00:00', '2026-11-10')
+        spec = {'groupby': 'create_date:month', 'sort': 'group', 'piece_type': 'line', 'compare': 'previous'}
+        self.assertNotIn('previous', self.read('last_30_days', **spec))
+        self.assertEqual(self.read('last_30_days', compare='previous')['previous'], 2)
+
+    def test_the_future_is_not_compared(self):
+        self.set_dates('2026-06-10', '2026-05-10', '2026-05-10')
+        data = self.read({'id': 'custom', 'start': '2026-06-01', 'stop': '2026-06-30'}, compare='previous')
+        self.assertEqual(data['total'], 1)
+        self.assertNotIn('previous', data)
+
+    def test_the_order_of_the_clicks_does_not_matter(self):
+        self.set_dates('2026-03-10', '2026-02-10', '2025-03-10')
+        month = {'model': 'res.partner', 'groupby': 'create_date:month', 'values': ['2026-03-01 06:00:00']}
+        year = {'model': 'res.partner', 'groupby': 'create_date:year', 'values': ['2026-01-01 06:00:00']}
+        labels = {self.read(filters=filters, compare='previous')['previous_label'] for filters in ([month, year], [year, month])}
+        self.assertEqual(len(labels), 1)
+        self.assertIn('02/28/2026', labels.pop())
+
     # -------------------------------------------------------------------------
     # Filters
     # -------------------------------------------------------------------------
@@ -263,6 +286,15 @@ class TestPieceFilters(TransactionCase):
         self.assertEqual(board.filters, [hidden, country])
         self.assertEqual(own_board.remove_filter(**country), [])
         self.assertEqual(board.filters, [hidden])
+        # Those of an application that was removed do not prevent from changing the others
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE sapphire_board SET filters = %s WHERE id = %s",
+            [json.dumps([{'model': 'removed.model', 'field': 'user_id'}, hidden]), board.id],
+        )
+        self.env.invalidate_all()
+        own_board.add_filter(**country)
+        self.assertEqual(board.filters, [hidden, country])
 
     def test_filters_do_not_show_what_cannot_be_read(self):
         data = self.read(filters=[{'model': 'res.users', 'groupby': 'company_id', 'values': [1]}], model='ir.config_parameter', domain='[]')

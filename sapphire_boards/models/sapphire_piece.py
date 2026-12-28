@@ -193,7 +193,9 @@ class SapphirePiece(models.Model):
             domain &= self._get_range_domain(Model, date_path, start, stop)
         if spec['compare'] == 'year':
             step = STEPS['year']
-        can_compare = bool(spec['compare'] and date_path and start and stop and start < stop)
+        tomorrow = fields.Date.context_today(self) + STEPS['day']
+        # Not a period that has not started: there is nothing to compare yet
+        can_compare = bool(spec['compare'] and date_path and start and stop and start < min(stop, tomorrow))
         aggregate, value_type = self._get_aggregate(Model, spec['measure'])
         result = {
             'status': 'ok', 'type': value_type,
@@ -229,7 +231,6 @@ class SapphirePiece(models.Model):
         result['group_label'] = self._get_field(Model, groupby.partition(':')[0])._description_string(self.env)
         if spec['sort'] == 'group' and ':' in groupby:
             is_period = groupby.partition(':')[0] == date_path
-            tomorrow = fields.Date.context_today(self) + STEPS['day']
             end = min(stop, max(tomorrow, start + STEPS['day'])) if start and stop and start < stop else None
             groups, truncated = self._read_periods(
                 Model, domain, groupby, aggregate, limit, (start, end) if is_period and end else None,
@@ -243,11 +244,13 @@ class SapphirePiece(models.Model):
                     order=groupby, limit=MAX_LIMIT,
                 )
                 values = {self._get_month_number(group[groupby][0]) // months: group[aggregate] or 0 for group in before}
-                distance = (
-                    self._get_month_number(start.replace(day=1)) // months
-                    - self._get_month_number(previous[0].replace(day=1)) // months
+                first, last, previous_first, previous_last = (
+                    self._get_month_number(day.replace(day=1)) // months
+                    for day in (start, stop - STEPS['day'], previous[0], previous[1] - STEPS['day'])
                 )
-                if values:
+                distance = first - previous_first
+                # 30 days can touch two months or three: then there is no month for each month
+                if values and last - first == previous_last - previous_first:
                     result['previous'] = [
                         values.get(self._get_month_number(group[groupby][0]) // months - distance, 0) for group in groups
                     ]
