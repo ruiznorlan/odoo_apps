@@ -368,6 +368,23 @@ class TestSourcesSqlChecked(SqlSourcesMixin, TransactionCase):
             "SELECT ('sapphire.query'::text).current_setting AS a",
             "SELECT (1).pg_terminate_backend AS a",
             "SELECT (SELECT 1).pg_sleep AS a",
+            # The same with the name of a table, that has no such column
+            "SELECT t.current_setting FROM unnest(ARRAY['data_directory']) AS t",
+            "SELECT t.pg_read_file FROM unnest(ARRAY['PG_VERSION']) AS t",
+            "SELECT t.pg_ls_dir FROM unnest(ARRAY['.']) t",
+            "SELECT t.ts_stat FROM unnest(ARRAY['SELECT 1']) AS t",
+            "SELECT t.pg_terminate_backend FROM generate_series(1, 2) AS t",
+            "SELECT pg_catalog.unnest.pg_read_file FROM unnest(ARRAY['PG_VERSION'])",
+            "SELECT unnest.pg_read_file FROM unnest(ARRAY['PG_VERSION'])",
+            "SELECT t.regclass FROM unnest(ARRAY['res_users']) AS t",
+            "SELECT t.a.pg_sleep FROM (SELECT 1 AS a) t",
+            "SELECT c.pg_typeof FROM res_country c",
+            "SELECT 1 AS a FROM unnest(ARRAY['.']) AS t ORDER BY t.pg_ls_dir",
+            "SELECT t.pg_read_file FROM unnest(ARRAY['PG_VERSION']) AS t, (SELECT 1 AS pg_read_file) AS u",
+            "SELECT (SELECT max(t.pg_read_file) FROM (SELECT 'a' AS pg_read_file) t), t.pg_read_file FROM unnest(ARRAY['PG_VERSION']) t",
+            "WITH t AS (SELECT 'a' AS pg_read_file) SELECT (SELECT t.pg_read_file FROM unnest(ARRAY['PG_VERSION']) t) FROM t",
+            "SELECT j.pg_sleep FROM (SELECT 1 AS id) a JOIN (SELECT 1 AS id) b USING (id) AS j",
+            "SELECT \"t\".\"pg_read_file\" FROM unnest(ARRAY['PG_VERSION']) AS \"t\"",
             # Types, operators and values
             "SELECT 'res_users'::regclass::text AS a",
             "SELECT '(1)'::public.res_users AS a",
@@ -395,6 +412,26 @@ class TestSourcesSqlChecked(SqlSourcesMixin, TransactionCase):
                     self.run_source(query)
                 # It is the check who refuses them, not an error of PostgreSQL
                 fetch.assert_not_called()
+
+    def test_columns_named_like_functions(self):
+        """ Only if they are surely columns of a table. """
+        tables = {'some_table': ['id', 'name', 'version'], 'other_table': ['id']}
+        for query in (
+            "SELECT t.version FROM some_table t",
+            "SELECT some_table.version, some_table.name FROM some_table",
+            "SELECT t.version FROM some_table t WHERE EXISTS (SELECT 1 FROM some_table t WHERE t.version = 'a')",
+        ):
+            with self.subTest(query=query):
+                self.assertIn(query, sql_check.check_query(self.env, query, tables, 'public'))
+        for query in (
+            "SELECT t.version FROM other_table t",
+            "SELECT t.version FROM some_table AS t (a, b, c)",
+            "WITH some_table AS (SELECT 1 AS id) SELECT some_table.version FROM some_table",
+            "SELECT t.version FROM other_table t WHERE EXISTS (SELECT 1 FROM some_table t)",
+            "SELECT t.version FROM (some_table a CROSS JOIN other_table b) AS t",
+        ):
+            with self.subTest(query=query), self.assertRaisesRegex(UserError, "also a function"):
+                sql_check.check_query(self.env, query, tables, 'public')
 
     def test_second_barrier(self):
         """ Without the check, the tables of Odoo cannot be found by their name. """

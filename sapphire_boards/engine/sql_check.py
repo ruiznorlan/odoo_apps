@@ -59,6 +59,8 @@ ALLOWED_TYPES = {
     'boolean', 'text', 'varchar', 'bpchar', 'char', 'date', 'time', 'timetz', 'timestamp', 'timestamptz', 'interval', 'json',
     'jsonb', 'uuid',
 }
+# What a column can be called although it is also a function: at worst, it runs one that only calculates
+SAFE_NAMES = ALLOWED_FUNCTIONS | ALLOWED_TYPES | {'name'}
 # Also the user, the role and the schema can be written this way
 ALLOWED_VALUES = ('CURRENT_DATE', 'CURRENT_TIME', 'CURRENT_TIMESTAMP', 'LOCALTIME', 'LOCALTIMESTAMP')
 
@@ -99,6 +101,7 @@ def check_query(env, query, tables, schema):
         _check_node(env, node, tables, names)
         if isinstance(node, ast.RangeVar) and node.relname in tables:
             used.add(node.relname)
+    _check_columns(env, nodes, tables, names)
     start = statement.stmt_location or 0
     text = query[start:start + statement.stmt_len] if statement.stmt_len else query[start:]
     if not used:
@@ -160,6 +163,45 @@ def _check_node(env, node, tables, names):
         # PostgreSQL reads (value).name also as name(value), whatever the function is
         if any(isinstance(item, ast.String) for item in node.indirection):
             raise UserError(env._("A name after a parenthesis is not allowed: (…).%s", _get_name(node.indirection)))
+
+
+def _check_columns(env, nodes, tables, names):
+    """ Refuse the columns that could be functions.
+
+    PostgreSQL reads ``t.name`` as ``name(t)`` if ``t`` has no such column. So a name that is also the one of a function or
+    of a type is only accepted if it is surely a column: every ``t`` of the query, whatever its scope is, is an allowed table
+    that has it.
+    """
+    columns = {}
+    for node in nodes:
+        if isinstance(node, ast.ColumnRef) and len(node.fields) == 2 and isinstance(node.fields[1], ast.String):
+            table, column = (field.sval for field in node.fields)
+            if column not in SAFE_NAMES:
+                columns.setdefault(column, set()).add(table)
+    env.cr.execute("""
+        SELECT proname FROM pg_proc WHERE pronamespace = 'pg_catalog'::regnamespace AND proname = ANY(%(names)s)
+         UNION
+        SELECT typname FROM pg_type WHERE typnamespace = 'pg_catalog'::regnamespace AND typname = ANY(%(names)s)
+    """, {'names': list(columns)})
+    functions = [name for [name] in env.cr.fetchall()]
+    if not functions:
+        return
+    # What each name stands for: the columns of an allowed table, or nothing if it is something else
+    known, table_aliases = {}, set()
+    for node in nodes:
+        if isinstance(node, ast.RangeVar):
+            has_columns = node.relname in tables and node.relname not in names and not (node.alias and node.alias.colnames)
+            known.setdefault(node.alias.aliasname if node.alias else node.relname, []).append(
+                set(tables[node.relname]) if has_columns else set(),
+            )
+            table_aliases.add(id(node.alias))
+    for node in nodes:
+        if isinstance(node, ast.Alias) and id(node) not in table_aliases:
+            known.setdefault(node.aliasname, []).append(set())
+    for name in functions:
+        for table in columns[name]:
+            if not known.get(table) or not all(name in options for options in known[table]):
+                raise UserError(env._("“%s” is also a function of PostgreSQL. Give that column another name.", f'{table}.{name}'))
 
 
 def _is_allowed(names, allowed):
