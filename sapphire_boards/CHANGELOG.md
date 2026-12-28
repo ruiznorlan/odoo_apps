@@ -1,6 +1,28 @@
 # Cambios
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`. En Odoo llevan delante la de Odoo: `20.0.1.5.0`.
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`. En Odoo llevan delante la de Odoo: `20.0.1.6.0`.
+
+## [1.6.0] - 2026-12-28
+
+Tableros con color.
+
+### Añadido
+
+- Cuatro estilos por tablero: Blanco, Suave, Encabezado e Intenso, en claro y en oscuro.
+- El color se elige en cualquier pieza, también en indicadores, tablas y listas de tareas. Una pieza nueva propone el menos usado.
+- Iconos junto al título.
+- Minigráficos en los indicadores, con la evolución de su cifra. Cada uno necesita una consulta más; se pueden quitar.
+- El archivo de un tablero exportado incluye su estilo.
+
+### Cambiado
+
+- Los tableros nuevos usan el estilo Suave, con iconos y minigráficos. Los que ya existían se ven igual que antes.
+- En los estilos con color, las subidas salen en verde y las bajadas en rojo.
+- Los indicadores nuevos son un poco más altos, para que quepa el minigráfico.
+
+### Corregido
+
+- En las fuentes SQL y Python, las semanas empiezan el mismo día que en el resto de Odoo, según el idioma. Antes empezaban siempre en lunes. También coincide el número de la semana en el cambio de año.
 
 ## [1.5.0] - 2026-12-28
 

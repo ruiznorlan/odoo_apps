@@ -164,6 +164,8 @@ La división por `currency_rate` pasa cada pedido a la moneda de su empresa.
 
 **Periodo.** Compare con `<`, nunca con `<=`: `:date_until` ya es el día siguiente. Si la consulta no usa `:date_from` ni `:date_until`, el periodo filtra la primera columna de fecha del resultado, o la que elija la pieza.
 
+**Minigráficos.** Los de los indicadores agrupan las filas por la fecha del periodo. Si la consulta elige las filas por una fecha y la columna devuelta es otra, no hay minigráfico: no cuadraría con el total. Devuelva la misma fecha con la que filtra.
+
 **Fechas con hora.** La base de datos las guarda en UTC. Los valores `:date_from` y `:date_until` son días del usuario. Convierta con `:tz`, como en el ejemplo:
 
 | Para | Expresión |

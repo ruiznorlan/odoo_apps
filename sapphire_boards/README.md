@@ -19,6 +19,7 @@ Tableros con indicadores, gráficos y tablas para **Odoo 20 Community**: elija l
 - Mover y estirar las piezas con el ratón o con el teclado, y ver cualquier gráfico como tabla.
 - Mapas del mundo y de las provincias de Costa Rica.
 - Tableros compartidos con personas y grupos. Cada persona ve solo los datos que ya puede leer.
+- Cuatro estilos de color por tablero, un color para cada pieza, iconos y minigráficos con la evolución de cada indicador.
 - Modo oscuro, modo televisor y actualización automática.
 - PDF, Excel, imagen, y exportar e importar tableros entre bases de datos.
 - [Fuentes en SQL y Python](doc/fuentes_avanzadas.md) para lo que no se puede medir eligiendo campos.

@@ -59,7 +59,8 @@ La pieza se coloca en el primer espacio libre.
 | En **Más opciones** | Para qué |
 |---|---|
 | **Título** | Cambiar el nombre propuesto |
-| **Color**, **Escribir los valores**, **Unidad** | Cambiar cómo se ve. La unidad es un texto, como «kg» o «horas» |
+| **Color** | Uno de cinco colores. Dónde se ve depende del [estilo del tablero](#colores-iconos-y-minigráficos) |
+| **Escribir los valores**, **Unidad** | Cambiar cómo se ve. La unidad es un texto, como «kg» o «horas» |
 | **Forma** | En una meta: **Barra** o **Medidor** |
 | **Solo los primeros** / **Solo los últimos** | Mostrar 3, 5, 10, 20 o **Todos**. Al separar por cliente u otro registro, se proponen 10 |
 | **Orden** | **De mayor a menor**, **De menor a mayor** o **Por nombre o fecha** |
@@ -151,6 +152,42 @@ Pulse **Editar**. Al terminar, pulse **Listo**.
 
 Los cambios se guardan solos y los ven todos. En un teléfono las piezas van en una columna y no se mueven.
 
+## Colores, iconos y minigráficos
+
+Pulse **Editar** y elija arriba, en **Estilo**, dónde va el color de cada pieza:
+
+| Estilo | Cómo se ve |
+|---|---|
+| **Blanco** | Recuadros blancos. El color solo está en los gráficos |
+| **Suave** | Todo el recuadro con un fondo claro de su color |
+| **Encabezado** | Una franja de color detrás del título, y el contenido sobre blanco |
+| **Intenso** | Los indicadores y las metas a todo color, y los demás sobre blanco |
+
+![Estilo Encabezado](../static/description/img/11_encabezado.png)
+
+![Estilo Intenso](../static/description/img/12_intenso.png)
+
+Junto al estilo puede activar o quitar:
+
+- **Iconos.** Uno al lado de cada título. En los indicadores depende de los datos; en las demás piezas, del tipo de gráfico.
+- **Minigráficos.** Una línea pequeña en los indicadores, con la evolución de la cifra: por días, semanas, meses o años, según lo largo que sea el periodo. Con **Todas las fechas** muestra los últimos doce meses.
+
+El estilo es del tablero: lo ven así todas las personas con quienes lo comparte. Los tableros nuevos empiezan en **Suave**, con iconos y minigráficos. Los que ya tenía antes de la versión 1.6.0 siguen en **Blanco** hasta que alguien les cambie el estilo.
+
+**Cambiar el color de una pieza:** pulse **Editar**, el lápiz de la pieza y **Más opciones > Color**. En las listas de tareas, **Color** está debajo del título. Una pieza nueva propone el color menos usado en el tablero.
+
+**Subidas y bajadas.** En los estilos con color, el cambio de un indicador sale en verde si sube y en rojo si baja; en **Intenso**, en blanco. Verde no siempre significa bueno: también sale así cuando sube lo que le deben.
+
+**Un indicador no tiene minigráfico cuando:**
+
+- el periodo es de uno o dos días, o aún no empieza;
+- no hay datos en esas fechas;
+- no sigue el periodo, como **Por cobrar** en la plantilla de Facturación;
+- muestra un [total a todos](#mostrar-el-total-a-todos), para no revelar el detalle;
+- la pieza es demasiado baja: estírela.
+
+En las donas y las tortas, el color de la pieza cambia el recuadro y no las porciones.
+
 ## Metas
 
 1. En el panel, elija los datos, qué medir y **Solo el total**.
@@ -189,7 +226,7 @@ Pulse **Compartir**. Solo el propietario del tablero, o un administrador, puede 
 | Sección | Qué permite |
 |---|---|
 | **Pueden ver** | Abrir el tablero, filtrarlo, exportarlo y marcar tareas |
-| **Pueden editar** | Además, cambiar el nombre, las piezas, los filtros, el orden y la actualización |
+| **Pueden editar** | Además, cambiar el nombre, el estilo, las piezas, los filtros, el orden y la actualización |
 
 En cada una puede elegir **Personas** o **Grupos**. Recuerde: cada persona ve solo los datos que ya puede leer en Odoo.
 
@@ -256,6 +293,9 @@ Pulse **Editar** y elija en **Actualizar**: **Al abrirlo** o cada 1, 5, 15, 30 o
 Si la pestaña está oculta, se actualiza al volver a verla. Si no hay conexión, se conservan las cifras y aparece «No se pudo actualizar.»
 
 ## Preguntas frecuentes
+
+**¿Cómo vuelvo a los recuadros blancos?**
+Pulse **Editar** y elija **Blanco** en **Estilo**. Si quiere, quite también **Iconos** y **Minigráficos**.
 
 **¿Por qué las facturas de proveedor salen en negativo?**
 Porque es dinero que la empresa debe. Es el mismo signo que usa el análisis de facturas de Odoo. Lo mismo ocurre con **Por pagar**.
