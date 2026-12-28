@@ -7,6 +7,8 @@ import { pieceTypes } from "../piece_types";
 import { getOpacity, getScale, getTooltip, getValueColor } from "./common";
 
 const MAX_NAMES = 3;
+// The colors and their two amounts, at the left of the map
+const SCALE_WIDTH = 72;
 // The zones of each map that is loaded, and the box where each one is: its west, south, east and north
 const zones = {};
 const loading = {};
@@ -86,7 +88,7 @@ pieceTypes.add(
                         type: "map",
                         map: data.map,
                         boundingCoords: getBounds(data.map, rows),
-                        left: 4,
+                        left: rows.length ? SCALE_WIDTH : 4,
                         right: 4,
                         top: 4,
                         bottom: 4,

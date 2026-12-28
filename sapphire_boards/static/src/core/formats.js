@@ -2,12 +2,18 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { formatCurrency, getCurrency } from "@web/core/currency";
+import { localization } from "@web/core/l10n/localization";
 import { user } from "@web/core/user";
 import { formatFloat, formatInteger } from "@web/views/fields/formatters";
 
-// Odoo writes 1.2G for a thousand millions: here it is written as in the language of the user
+// Odoo writes 1.2G for a thousand millions: here it is written as in the language of the user. With the separators of
+// Odoo, that can be others: the comma cannot mean thousands in a table and decimals in the chart next to it.
 function formatShort(value) {
-    return new Intl.NumberFormat(user.lang, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+    const separators = { decimal: localization.decimalPoint, group: localization.thousandsSep };
+    return new Intl.NumberFormat(user.lang, { notation: "compact", maximumFractionDigits: 1 })
+        .formatToParts(value)
+        .map((part) => separators[part.type] ?? part.value)
+        .join("");
 }
 
 function addSymbol(text, currencyId) {
