@@ -135,10 +135,10 @@ export class PropertyPanel extends Component {
         }
     }
 
-    onFontSizeChange(ev, { style }) {
+    onFontSizeChange(ev, style) {
         const value = this.readNumber(ev, style.font_size, { min: 4, max: 96 });
         if (value !== null) {
-            style.font_size = value;
+            this.design.setStyle({ font_size: value });
         }
     }
 

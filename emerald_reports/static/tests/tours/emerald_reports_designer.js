@@ -48,6 +48,8 @@ registry.category("web_tour.tours").add("emerald_reports_designer", {
             content: "The preview shows the unsaved changes with real data",
             trigger: ".o_emerald_reports_page text:contains(AAA Emerald Customer)",
         },
+        { trigger: "select.o_emerald_reports_zoom", run: "select 50" },
+        { trigger: ".o_emerald_reports_page[style*='width: 408px']" },
         { trigger: ".o_emerald_reports_save", run: "click" },
         { trigger: ".o_emerald_reports_save:not(:enabled)" },
         { trigger: ".o_emerald_reports_tab_design", run: "click" },
@@ -140,6 +142,75 @@ registry.category("web_tour.tours").add("emerald_reports_groups", {
         { trigger: "[data-section=detail].o_emerald_reports_hidden" },
         { trigger: ".o_emerald_reports_tab_preview", run: "click" },
         { trigger: ".o_emerald_reports_page text:contains(Costa Rica)" },
+        { trigger: ".o_emerald_reports_save", run: "click" },
+        { trigger: ".o_emerald_reports_save:not(:enabled)" },
+    ],
+});
+
+const object = (id) => `.o_emerald_reports_element[data-id=${id}]`;
+const toolbar = (name) => `.o_emerald_reports_toolbar button[name=${name}]`;
+const addToSelection = (id) => ({
+    content: `Add ${id} to the selection`,
+    trigger: object(id),
+    run: ({ anchor }) => {
+        for (const type of ["pointerdown", "pointerup", "click"]) {
+            const EventType = type === "click" ? MouseEvent : PointerEvent;
+            anchor.dispatchEvent(new EventType(type, { bubbles: true, ctrlKey: true, button: 0 }));
+        }
+    },
+});
+const pressKey = (key, options = {}) => ({
+    content: `Press ${key}`,
+    trigger: ".o_emerald_reports_canvas",
+    run: () =>
+        document.body.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options })
+        ),
+});
+
+registry.category("web_tour.tours").add("emerald_reports_editing", {
+    steps: () => [
+        { trigger: `${toolbar("undo")}:not(:enabled)` },
+        { trigger: object("a"), run: "click" },
+        pressKey("ArrowRight"),
+        { trigger: `${object("title_a")}[style*='left: 2.83pt']` },
+        { content: "Undo moves the column back", trigger: toolbar("undo"), run: "click" },
+        { trigger: `${object("title_a")}[style*='left: 0pt']` },
+        { trigger: toolbar("redo"), run: "click" },
+        { trigger: `${object("a")}[style*='left: 2.83pt']` },
+        { trigger: `${toolbar("align_left")}:not(:enabled)` },
+        addToSelection("b"),
+        { trigger: `${toolbar("distribute_x")}:not(:enabled)` },
+        addToSelection("c"),
+        { trigger: toolbar("distribute_x"), run: "click" },
+        { trigger: `${object("title_b")}[style*='left: 201.42pt']` },
+        { trigger: ".o_emerald_reports_properties h3:contains(3 selected objects)" },
+        { trigger: ".o_emerald_reports_properties button[name=bold]", run: "click" },
+        pressKey("c", { ctrlKey: true }),
+        pressKey("v", { ctrlKey: true }),
+        { trigger: `${body("detail")}:has(.o_emerald_reports_element:nth-child(6).o_selected)` },
+        pressKey("z", { ctrlKey: true }),
+        { trigger: `${body("detail")}:not(:has(.o_emerald_reports_element:nth-child(4)))` },
+        { trigger: object("a"), run: "click" },
+        { trigger: toolbar("copy_style"), run: "click" },
+        { trigger: object("title_b"), run: "click" },
+        { trigger: `${toolbar("copy_style")}:not(.active)` },
+        {
+            content: "Typing a text is undone at once",
+            trigger: ".o_emerald_reports_properties textarea[name=text]",
+            run: "edit Another title && press Tab",
+        },
+        { trigger: `${object("title_b")}:contains(Another title)` },
+        { trigger: toolbar("undo"), run: "click" },
+        { trigger: `${object("title_b")}:contains(Title B)` },
+        { trigger: "select[name=design_zoom]", run: "select 200" },
+        { trigger: `${object("a")}[style*='width: 200pt']` },
+        {
+            content: "Drag also works with zoom",
+            trigger: object("c"),
+            run: dropAtCenter(body("report_footer")),
+        },
+        { trigger: `${body("report_footer")} ${object("c")}` },
         { trigger: ".o_emerald_reports_save", run: "click" },
         { trigger: ".o_emerald_reports_save:not(:enabled)" },
     ],

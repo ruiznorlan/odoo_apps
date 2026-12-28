@@ -18,10 +18,13 @@
                     </div>
                 </t>
             </ControlPanel>
-            <div class="o_emerald_reports_workspace d-flex flex-grow-1 overflow-hidden">
+            <div class="o_emerald_reports_workspace d-flex flex-grow-1 overflow-hidden" t-on-change="() => this.design.record()">
                 <t t-if="this.state.tab === 'design'">
                     <FieldExplorer resModel="this.report.model" onAdd="(item) => this.addItem(item)"/>
-                    <DesignCanvas design="this.design"/>
+                    <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+                        <DesignToolbar design="this.design"/>
+                        <DesignCanvas design="this.design"/>
+                    </div>
                     <PropertyPanel design="this.design" resModel="this.report.model"/>
                 </t>
                 <ReportPreview t-else="" t-key="this.state.previewKey" reportId="this.reportId" definition="this.getUnsavedDefinition()" beforeDownload="() => this.save()"/>

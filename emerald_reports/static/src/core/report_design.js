@@ -1,7 +1,7 @@
 // Copyright 2026 Norlan Ruiz
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import { computed, proxy, signal } from "@odoo/owl";
+import { computed, proxy, signal, untrack } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { clamp } from "@web/core/utils/numbers";
 import { roundPoints, snap } from "./units";
@@ -82,6 +82,12 @@ export function getSectionKey({ type, group }) {
 const MAX_LENGTH = 2000;
 const MIN_PRINTABLE_LENGTH = 36;
 
+/** Distance in points at which an object sticks to the edges of the others */
+const GUIDE_DISTANCE = 3;
+/** Sections with the titles and the summaries of the columns of the details */
+const COLUMN_SECTIONS = ["page_header", "group_header", "group_footer", "report_footer"];
+const MAX_HISTORY = 100;
+
 const DEFAULT_FONT_SIZE = 10;
 const DEFAULT_HEIGHT = 13;
 const GAP = 6;
@@ -97,16 +103,30 @@ const DEFAULT_STYLE = {
 
 /** Report being designed: its definition, the selection and the operations on them. */
 export class ReportDesign {
-    /** @type {{ sectionKey: string, elementId?: string } | null} */
+    /** @type {{ sectionKey: string, elementIds: string[] } | null} */
     selection = signal(null);
     /** Description of the field paths, for display only */
     fieldLabels = proxy({});
     fieldTypes = proxy({});
     savedDefinition = signal("");
+    zoom = signal(100);
+    /** Whether the title and the summaries of a column follow its field */
+    movesColumns = signal(true);
+    /** Position of the vertical guide shown while an object is dragged */
+    guide = signal(null);
+    /** Style to apply to the next object clicked */
+    copiedStyle = signal(null);
+    canUndo = signal(false);
+    canRedo = signal(false);
+    /** Changes in progress, such as typing a text, are recorded together at the end */
+    isChanging = () => false;
+    clipboard = [];
 
     constructor(definition) {
         this.state = proxy({ definition });
         this.markAsSaved();
+        this.history = [this.savedDefinition()];
+        this.historyIndex = 0;
     }
 
     isDirty = computed(() => this.serialize() !== this.savedDefinition());
@@ -118,9 +138,14 @@ export class ReportDesign {
         return selection ? this.getSection(selection.sectionKey) : null;
     });
 
+    /** Selected objects. The last one is the reference to align the others. */
+    selectedElements = computed(() =>
+        (this.selection()?.elementIds || []).map((id) => this.find(id)?.element).filter(Boolean)
+    );
+
     selectedElement = computed(() => {
-        const elementId = this.selection()?.elementId;
-        return this.selectedSection()?.elements.find(({ id }) => id === elementId) || null;
+        const elements = this.selectedElements();
+        return elements.length === 1 ? elements[0] : null;
     });
 
     serialize() {
@@ -134,6 +159,65 @@ export class ReportDesign {
     discard() {
         this.selection.set(null);
         this.state.definition = JSON.parse(this.savedDefinition());
+    }
+
+    // -------------------------------------------------------------------------
+    // History
+    // -------------------------------------------------------------------------
+
+    /** Called after each change of the definition. */
+    recordChange() {
+        const serialized = this.serialize();
+        untrack(() => {
+            if (!this.isChanging()) {
+                this.record(serialized);
+            }
+        });
+    }
+
+    record(serialized = this.serialize()) {
+        if (serialized !== this.history[this.historyIndex]) {
+            this.history.splice(this.historyIndex + 1);
+            this.history.push(serialized);
+            this.history.splice(0, this.history.length - MAX_HISTORY);
+            this.historyIndex = this.history.length - 1;
+            this.updateHistoryState();
+        }
+    }
+
+    updateHistoryState() {
+        this.canUndo.set(this.historyIndex > 0);
+        this.canRedo.set(this.historyIndex < this.history.length - 1);
+    }
+
+    undo() {
+        this.record();
+        this.goToHistory(this.historyIndex - 1);
+    }
+
+    redo() {
+        this.record();
+        this.goToHistory(this.historyIndex + 1);
+    }
+
+    goToHistory(index) {
+        if (index < 0 || index >= this.history.length) {
+            return;
+        }
+        this.historyIndex = index;
+        this.state.definition = JSON.parse(this.history[index]);
+        this.updateHistoryState();
+        // Keep the selection of what still exists
+        const selection = this.selection();
+        if (selection) {
+            const ids = selection.elementIds.filter((id) => this.find(id));
+            const sectionKey = ids.length
+                ? getSectionKey(this.find(ids.at(-1)).section)
+                : selection.sectionKey;
+            this.selection.set(
+                this.getSection(sectionKey) ? { sectionKey, elementIds: ids } : null
+            );
+        }
     }
 
     getContentSize({ format, orientation, ...margins }) {
@@ -196,8 +280,39 @@ export class ReportDesign {
         return SUMMARY_SECTIONS.includes(type);
     }
 
-    select(sectionKey, elementId) {
-        this.selection.set(sectionKey ? { sectionKey, elementId } : null);
+    /** Return an object and its section. */
+    find(elementId) {
+        for (const section of this.state.definition.sections) {
+            const element = section.elements.find(({ id }) => id === elementId);
+            if (element) {
+                return { section, element };
+            }
+        }
+        return null;
+    }
+
+    select(sectionKey, ...elementIds) {
+        this.selection.set(sectionKey ? { sectionKey, elementIds } : null);
+    }
+
+    isSelected(elementId) {
+        return this.selection()?.elementIds.includes(elementId) || false;
+    }
+
+    /** Add an object to the selection, or take it out. */
+    toggleSelection(sectionKey, elementId) {
+        const ids = this.selection()?.elementIds || [];
+        this.select(
+            sectionKey,
+            ...(ids.includes(elementId)
+                ? ids.filter((id) => id !== elementId)
+                : [...ids, elementId])
+        );
+    }
+
+    selectAll() {
+        const section = this.selectedSection() || this.getSection("detail");
+        this.select(getSectionKey(section), ...section.elements.map(({ id }) => id));
     }
 
     /**
@@ -273,49 +388,265 @@ export class ReportDesign {
         return `object_${number}`;
     }
 
+    /** Drop an object in a section, together with the others of the selection. */
     moveElement(elementId, sectionKey, position) {
-        const origin = this.state.definition.sections.find(({ elements }) =>
-            elements.some(({ id }) => id === elementId)
-        );
+        const { section: origin, element } = this.find(elementId);
         const target = this.getSection(sectionKey);
-        const index = origin.elements.findIndex(({ id }) => id === elementId);
-        const element = origin.elements[index];
-        this.placeElement(element, target, position);
-        if (origin !== target) {
-            origin.elements.splice(index, 1);
-            target.elements.push(element);
+        const others = this.selectedElements().filter(({ id }) => id !== elementId);
+        const followers = origin === target ? this.getColumns([element, ...others]) : [];
+        const { x, y } = element;
+        this.placeElement(element, target, position, [element, ...others, ...followers]);
+
+        const shift = this.clampShift([...others, ...followers], element.x - x);
+        element.x = roundPoints(x + shift);
+        for (const other of [...others, ...followers]) {
+            other.x = roundPoints(other.x + shift);
         }
-        this.adaptElement(element, target);
-        this.select(sectionKey, elementId);
+        for (const other of others) {
+            if (this.find(other.id).section === origin) {
+                other.y = roundPoints(clamp(other.y + element.y - y, 0, MAX_LENGTH - other.height));
+                this.transferElement(other, origin, target);
+            }
+        }
+        this.transferElement(element, origin, target);
+        this.fitSection(target);
+        this.select(sectionKey, ...others.map(({ id }) => id), elementId);
     }
 
-    placeElement(element, section, { x, y }) {
+    transferElement(element, origin, target) {
+        if (origin !== target) {
+            origin.elements.splice(origin.elements.indexOf(element), 1);
+            target.elements.push(element);
+            this.adaptElement(element, target);
+        }
+    }
+
+    /** Return the horizontal movement that keeps all of the objects inside the page. */
+    clampShift(elements, shift) {
+        for (const { x, width } of elements) {
+            shift = clamp(shift, -x, Math.max(-x, this.contentWidth() - width - x));
+        }
+        return shift;
+    }
+
+    /** Return the titles and summaries aligned with the given fields of the details. */
+    getColumns(elements) {
+        if (!this.movesColumns()) {
+            return [];
+        }
+        const detail = this.getSection("detail");
+        const fields = elements.filter(
+            (element) => element.type === "field" && detail.elements.includes(element)
+        );
+        return this.state.definition.sections
+            .filter(({ type }) => COLUMN_SECTIONS.includes(type))
+            .flatMap((section) => section.elements)
+            .filter(
+                (candidate) =>
+                    ["text", "summary"].includes(candidate.type) &&
+                    !elements.includes(candidate) &&
+                    fields.some(({ x, width }) => candidate.x === x && candidate.width === width)
+            );
+    }
+
+    /** Move the selection a little, without sticking to the grid or to other objects. */
+    nudge(dx, dy) {
+        const elements = this.selectedElements();
+        const shift = this.clampShift(elements, dx);
+        for (const element of [...elements, ...(shift ? this.getColumns(elements) : [])]) {
+            element.x = roundPoints(element.x + shift);
+        }
+        for (const element of elements) {
+            const { section } = this.find(element.id);
+            element.y = roundPoints(
+                clamp(element.y + dy, 0, Math.max(0, section.height - element.height))
+            );
+        }
+    }
+
+    /**
+     * Return where an object sticks to the edges of the others, if it is close to one.
+     *
+     * @returns {{ x: number, guide: number } | null}
+     */
+    getGuide({ width }, x, excluded) {
+        const edges = [0, this.contentWidth()];
+        for (const { elements } of this.state.definition.sections) {
+            for (const element of elements) {
+                if (!excluded.includes(element)) {
+                    edges.push(element.x, element.x + element.width);
+                }
+            }
+        }
+        let best = null;
+        for (const guide of edges) {
+            for (const candidate of [guide, guide - width]) {
+                const distance = Math.abs(candidate - x);
+                if (distance <= GUIDE_DISTANCE && !(best?.distance <= distance)) {
+                    best = { x: candidate, guide, distance };
+                }
+            }
+        }
+        return best;
+    }
+
+    placeElement(element, section, { x, y }, excluded = [element]) {
         element.width = Math.min(element.width, this.contentWidth());
-        element.x = roundPoints(clamp(snap(x), 0, this.contentWidth() - element.width));
+        x = this.getGuide(element, x, excluded)?.x ?? snap(x);
+        element.x = roundPoints(clamp(x, 0, this.contentWidth() - element.width));
         element.y = roundPoints(clamp(snap(y), 0, Math.max(0, section.height - element.height)));
         this.fitSection(section);
     }
 
+    /** Move an object to a position, with its column. */
     setPosition(element, section, { x = element.x, y = element.y }) {
+        const columns = this.getColumns([element]);
         element.x = roundPoints(clamp(x, 0, this.contentWidth() - element.width));
         element.y = roundPoints(clamp(y, 0, MAX_LENGTH - element.height));
+        for (const column of columns) {
+            column.x = element.x;
+        }
         this.fitSection(section);
     }
 
-    resizeElement(element, section, { width = element.width, height = element.height }) {
+    resizeElement(
+        element,
+        section,
+        { width = element.width, height = element.height },
+        columns = this.getColumns([element])
+    ) {
         element.width = roundPoints(clamp(width, 0.25, this.contentWidth() - element.x));
         element.height = roundPoints(clamp(height, 0.25, MAX_LENGTH - element.y));
+        for (const column of columns) {
+            column.width = element.width;
+        }
         this.fitSection(section);
     }
 
-    removeSelectedElement() {
-        const { sectionKey, elementId } = this.selection();
-        const { elements } = this.getSection(sectionKey);
-        elements.splice(
-            elements.findIndex(({ id }) => id === elementId),
-            1
-        );
+    removeSelectedElements() {
+        const { sectionKey, elementIds } = this.selection();
+        for (const section of this.state.definition.sections) {
+            if (section.elements.some(({ id }) => elementIds.includes(id))) {
+                section.elements = section.elements.filter(({ id }) => !elementIds.includes(id));
+            }
+        }
         this.select(sectionKey);
+    }
+
+    // -------------------------------------------------------------------------
+    // Several objects
+    // -------------------------------------------------------------------------
+
+    setStyle(values) {
+        for (const { style } of this.selectedElements()) {
+            Object.assign(style, values);
+        }
+    }
+
+    /**
+     * Align the selection with its last object, or give it the same size. Vertically,
+     * only the objects of the same section.
+     *
+     * @param {"left"|"center"|"right"|"top"|"middle"|"bottom"|"width"|"height"} mode
+     */
+    align(mode) {
+        const elements = this.selectedElements();
+        const reference = elements.at(-1);
+        const { section: referenceSection } = this.find(reference.id);
+        for (const element of elements.slice(0, -1)) {
+            const { section } = this.find(element.id);
+            const isSameSection = section === referenceSection;
+            switch (mode) {
+                case "left":
+                    this.setPosition(element, section, { x: reference.x });
+                    break;
+                case "center":
+                    this.setPosition(element, section, {
+                        x: reference.x + (reference.width - element.width) / 2,
+                    });
+                    break;
+                case "right":
+                    this.setPosition(element, section, {
+                        x: reference.x + reference.width - element.width,
+                    });
+                    break;
+                case "width":
+                case "height":
+                    this.resizeElement(element, section, { [mode]: reference[mode] });
+                    break;
+                default:
+                    if (isSameSection) {
+                        const factor = { top: 0, middle: 0.5, bottom: 1 }[mode];
+                        this.setPosition(element, section, {
+                            y: reference.y + (reference.height - element.height) * factor,
+                        });
+                    }
+            }
+        }
+    }
+
+    /**
+     * Leave the same space between the selected objects of a section.
+     *
+     * @param {"x"|"y"} axis
+     */
+    distribute(axis) {
+        const { section } = this.find(this.selectedElements().at(-1).id);
+        const size = axis === "x" ? "width" : "height";
+        const elements = this.selectedElements()
+            .filter((element) => section.elements.includes(element))
+            .sort((first, second) => first[axis] - second[axis]);
+        if (elements.length < 3) {
+            return;
+        }
+        const start = elements[0][axis];
+        const end = elements.at(-1)[axis] + elements.at(-1)[size];
+        const used = elements.reduce((total, element) => total + element[size], 0);
+        const gap = (end - start - used) / (elements.length - 1);
+        let position = start;
+        for (const element of elements) {
+            this.setPosition(element, section, { [axis]: position });
+            position += element[size] + gap;
+        }
+    }
+
+    copy() {
+        this.clipboard = this.selectedElements().map((element) => ({
+            sectionKey: getSectionKey(this.find(element.id).section),
+            element: JSON.stringify(element),
+        }));
+    }
+
+    /** Paste in the selected section or, if there is none, in the one of each object. */
+    paste() {
+        const selection = this.selection();
+        const target = selection && !selection.elementIds.length && this.selectedSection();
+        const ids = [];
+        let sectionKey;
+        for (const copied of this.clipboard) {
+            const section = target || this.getSection(copied.sectionKey) || this.getSection("detail");
+            const element = { ...JSON.parse(copied.element), id: this.generateId() };
+            sectionKey = getSectionKey(section);
+            if (sectionKey === copied.sectionKey) {
+                // Do not hide the original
+                element.x += GAP;
+                element.y += GAP;
+            }
+            section.elements.push(element);
+            const added = section.elements.at(-1);
+            this.adaptElement(added, section);
+            this.setPosition(added, section, element);
+            ids.push(element.id);
+        }
+        if (ids.length) {
+            this.select(sectionKey, ...ids);
+        }
+    }
+
+    copyStyle() {
+        this.copiedStyle.set(
+            this.copiedStyle() ? null : { ...this.selectedElements().at(-1).style }
+        );
     }
 
     /** Some objects are only valid in certain sections. */

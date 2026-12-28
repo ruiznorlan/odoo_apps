@@ -61,3 +61,32 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
                 (summary['type'], summary['field'], summary['operation'], summary['x']),
                 ('summary', 'name', 'count', 30),
             )
+
+    def test_editing_tour(self):
+        def element(element_id, x, width, **values):
+            return self.element(element_id, 'text' if 'text' in values else 'field', x=x, width=width, y=2, **values)
+
+        report = self.create_report(
+            page_header=(20, [element('title_a', 0, 100, text="Title A"), element('title_b', 150, 100, text="Title B")]),
+            detail=(20, [
+                element('a', 0, 100, field='name'), element('b', 150, 100, field='email'), element('c', 400, 60, field='ref'),
+            ]),
+            report_footer=(40, []),
+        )
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer',
+            'emerald_reports_editing', login='emerald_designer',
+        )
+        elements = {
+            element['id']: {**element, 'section': section['type']}
+            for section in report.definition['sections'] for element in section['elements']
+        }
+        self.assertEqual(set(elements), {'title_a', 'title_b', 'a', 'b', 'c'})
+        self.assertEqual({key: elements[key]['x'] for key in ('title_a', 'a', 'title_b', 'b')}, {
+            'title_a': 2.83, 'a': 2.83, 'title_b': 201.42, 'b': 201.42,
+        })
+        self.assertEqual({key: element['style']['bold'] for key, element in elements.items()}, {
+            'title_a': False, 'title_b': True, 'a': True, 'b': True, 'c': True,
+        })
+        self.assertEqual(elements['title_b']['text'], "Title B")
+        self.assertEqual(elements['c']['section'], 'report_footer')

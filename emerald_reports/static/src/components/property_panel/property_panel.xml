@@ -3,8 +3,13 @@
     <t t-name="emerald_reports.PropertyPanel">
         <aside class="o_emerald_reports_properties border-start bg-view overflow-auto p-3" aria-label="Properties">
             <t t-set="element" t-value="this.design.selectedElement()"/>
+            <t t-set="elements" t-value="this.design.selectedElements()"/>
             <t t-set="section" t-value="this.design.selectedSection()"/>
             <t t-if="element" t-call="emerald_reports.PropertyPanel.Element"/>
+            <t t-elif="elements.length">
+                <h3 class="h5 mb-3"><t t-out="elements.length"/> selected objects</h3>
+                <t t-call="emerald_reports.PropertyPanel.Style" element="elements.at(-1)" hasText="elements.some((element) => element.type !== 'line')"/>
+            </t>
             <t t-elif="section">
                 <h3 class="h5" t-out="this.design.getSectionLabel(section)"/>
                 <label class="d-block small text-muted mb-3">Height (cm)
@@ -73,17 +78,21 @@
                        t-on-change="(ev) => this.onSizeChange(ev, element, section, 'height')"/>
             </label>
         </div>
-        <t t-if="element.type !== 'line'">
+        <t t-call="emerald_reports.PropertyPanel.Style" element="element" hasText="element.type !== 'line'"/>
+    </t>
+
+    <t t-name="emerald_reports.PropertyPanel.Style">
+        <t t-if="hasText">
             <label class="d-block small text-muted mb-3">Font size (pt)
                 <input type="number" class="form-control form-control-sm" name="font_size" step="1" min="4" max="96"
-                       t-att-value="element.style.font_size" t-on-change="(ev) => this.onFontSizeChange(ev, element)"/>
+                       t-att-value="element.style.font_size" t-on-change="(ev) => this.onFontSizeChange(ev, element.style)"/>
             </label>
             <div class="d-flex gap-2 mb-3">
                 <div class="btn-group btn-group-sm" role="group" aria-label="Font style">
                     <button t-foreach="this.fontStyles" t-as="fontStyle" t-key="fontStyle[0]" class="btn btn-secondary" t-att-name="fontStyle[0]"
                             t-att-class="{ active: element.style[fontStyle[0]] }" t-att-title="fontStyle[1]"
                             t-att-aria-pressed="element.style[fontStyle[0]] ? 'true' : 'false'"
-                            t-on-click="() => element.style[fontStyle[0]] = !element.style[fontStyle[0]]">
+                            t-on-click="() => this.design.setStyle({ [fontStyle[0]]: !element.style[fontStyle[0]] })">
                         <span t-attf-class="o_emerald_reports_{{ fontStyle[0] }}" t-out="fontStyle[2]"/>
                     </button>
                 </div>
@@ -92,7 +101,7 @@
                             t-attf-name="align_{{ alignment[0] }}"
                             t-att-class="{ active: element.style.align === alignment[0] }" t-att-title="alignment[1]"
                             t-att-aria-pressed="element.style.align === alignment[0] ? 'true' : 'false'"
-                            t-on-click="() => element.style.align = alignment[0]">
+                            t-on-click="() => this.design.setStyle({ align: alignment[0] })">
                         <span t-attf-class="o_emerald_reports_align o_emerald_reports_align_{{ alignment[0] }}"/>
                     </button>
                 </div>
@@ -100,9 +109,9 @@
         </t>
         <label class="d-block small text-muted mb-3">Color
             <input type="color" class="form-control form-control-sm form-control-color" name="color" t-att-value="element.style.color.toLowerCase()"
-                   t-on-input="(ev) => element.style.color = ev.target.value"/>
+                   t-on-input="(ev) => this.design.setStyle({ color: ev.target.value })"/>
         </label>
-        <button class="o_emerald_reports_remove btn btn-sm btn-outline-danger w-100" t-on-click="() => this.design.removeSelectedElement()">
+        <button class="o_emerald_reports_remove btn btn-sm btn-outline-danger w-100" t-on-click="() => this.design.removeSelectedElements()">
             <i class="oi me-1" data-icon="delete" role="img" aria-hidden="true"/>Remove
         </button>
     </t>

@@ -106,7 +106,7 @@ $o-emerald-reports-accent: #03af89;
         z-index: 3;
         height: $o-emerald-reports-ruler;
         margin-left: $o-emerald-reports-gutter + $o-emerald-reports-ruler;
-        background-image: repeating-linear-gradient(to right, #9ca3af 0 1px, transparent 1px 1cm);
+        background-image: repeating-linear-gradient(to right, #9ca3af 0 1px, transparent 1px var(--emerald-reports-cm));
 
         span {
             top: 2px;
@@ -117,7 +117,7 @@ $o-emerald-reports-accent: #03af89;
     .o_emerald_reports_ruler_side {
         width: $o-emerald-reports-ruler;
         overflow: hidden;
-        background-image: repeating-linear-gradient(to bottom, #9ca3af 0 1px, transparent 1px 1cm);
+        background-image: repeating-linear-gradient(to bottom, #9ca3af 0 1px, transparent 1px var(--emerald-reports-cm));
 
         span {
             left: 3px;
@@ -195,6 +195,20 @@ $o-emerald-reports-accent: #03af89;
         white-space: nowrap;
     }
 
+    .o_emerald_reports_guide {
+        position: absolute;
+        top: 0;
+        bottom: -5px;
+        width: 1px;
+        background-color: #e11d8f;
+        pointer-events: none;
+        z-index: 4;
+    }
+
+    &.o_emerald_reports_copying_style .o_emerald_reports_element {
+        cursor: copy;
+    }
+
     // Only the texts are printed in several lines when they do not fit
     .o_emerald_reports_element[data-type="text"] .o_emerald_reports_element_text {
         white-space: pre-wrap;
@@ -246,5 +260,14 @@ $o-emerald-reports-accent: #03af89;
 
     &[aria-busy="true"] .o_emerald_reports_page {
         opacity: 0.6;
+    }
+}
+
+.o_emerald_reports_toolbar {
+    .btn svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
     }
 }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.DesignToolbar.Icon">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect t-foreach="rects" t-as="rect" t-key="rect_index" t-att-x="rect[0]" t-att-y="rect[1]" t-att-width="rect[2]" t-att-height="rect[3]"/>
+        </svg>
+    </t>
+
+    <t t-name="emerald_reports.DesignToolbar">
+        <div class="o_emerald_reports_toolbar d-flex align-items-center gap-2 px-2 py-1 border-bottom bg-view overflow-auto" role="toolbar" aria-label="Design tools">
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-secondary" name="undo" title="Undo (Ctrl+Z)" aria-label="Undo (Ctrl+Z)" t-att-disabled="!this.design.canUndo()"
+                        t-on-click="() => this.design.undo()"><i class="oi" data-icon="undo" role="img" aria-hidden="true"/></button>
+                <button class="btn btn-secondary" name="redo" title="Redo (Ctrl+Y)" aria-label="Redo (Ctrl+Y)" t-att-disabled="!this.design.canRedo()"
+                        t-on-click="() => this.design.redo()"><i class="oi" data-icon="redo" role="img" aria-hidden="true"/></button>
+            </div>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-secondary" name="copy" title="Copy (Ctrl+C)" aria-label="Copy (Ctrl+C)" t-att-disabled="!this.selectionSize"
+                        t-on-click="() => this.design.copy()"><i class="oi" data-icon="content_copy" role="img" aria-hidden="true"/></button>
+                <button class="btn btn-secondary" name="paste" title="Paste (Ctrl+V)" aria-label="Paste (Ctrl+V)" t-on-click="() => this.design.paste()">
+                    <t t-call="emerald_reports.DesignToolbar.Icon" rects="this.pasteIcon"/></button>
+                <button class="btn btn-secondary" name="copy_style" title="Copy the style to the next object clicked" aria-label="Copy the style to the next object clicked"
+                        t-att-class="{ active: this.design.copiedStyle() }" t-att-disabled="!this.selectionSize and !this.design.copiedStyle()"
+                        t-on-click="() => this.design.copyStyle()"><i class="oi" data-icon="brush" role="img" aria-hidden="true"/></button>
+            </div>
+            <div class="btn-group btn-group-sm">
+                <button t-foreach="this.alignments" t-as="alignment" t-key="alignment[0]" class="btn btn-secondary" t-attf-name="align_{{ alignment[0] }}"
+                        t-att-title="alignment[1]" t-att-aria-label="alignment[1]" t-att-disabled="this.selectionSize &lt; 2"
+                        t-on-click="() => this.design.align(alignment[0])"><t t-call="emerald_reports.DesignToolbar.Icon" rects="alignment[2]"/></button>
+                <button t-foreach="this.distributions" t-as="distribution" t-key="distribution[0]" class="btn btn-secondary" t-attf-name="distribute_{{ distribution[0] }}"
+                        t-att-title="distribution[1]" t-att-aria-label="distribution[1]" t-att-disabled="this.selectionSize &lt; 3"
+                        t-on-click="() => this.design.distribute(distribution[0])"><t t-call="emerald_reports.DesignToolbar.Icon" rects="distribution[2]"/></button>
+            </div>
+            <button class="btn btn-sm btn-secondary" name="move_columns" title="Move the title and the summaries of a column with its field"
+                    aria-label="Move the title and the summaries of a column with its field" t-att-class="{ active: this.design.movesColumns() }"
+                    t-att-aria-pressed="this.design.movesColumns() ? 'true' : 'false'" t-on-click="() => this.design.movesColumns.set(!this.design.movesColumns())">
+                <t t-call="emerald_reports.DesignToolbar.Icon" rects="this.columnIcon"/></button>
+            <select class="form-select form-select-sm w-auto ms-auto" name="design_zoom" aria-label="Zoom" t-on-change="this.onZoomChange">
+                <option t-foreach="this.zoomLevels" t-as="zoom" t-key="zoom" t-att-value="zoom" t-att-selected="zoom === this.design.zoom()" t-out="zoom + ' %'"/>
+            </select>
+        </div>
+    </t>
+</templates>

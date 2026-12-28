@@ -5,13 +5,6 @@ import { Component, t, useProps } from "@odoo/owl";
 import { getSectionKey, OPERATIONS, SPECIAL_FIELDS } from "../../core/report_design";
 import { POINTS_PER_CM } from "../../core/units";
 
-const ARROW_MOVES = {
-    ArrowLeft: [-1, 0],
-    ArrowRight: [1, 0],
-    ArrowUp: [0, -1],
-    ArrowDown: [0, 1],
-};
-
 /** Draws the sections of the report and their objects at their real size. */
 export class DesignCanvas extends Component {
     static template = "emerald_reports.DesignCanvas";
@@ -32,7 +25,7 @@ export class DesignCanvas extends Component {
 
     isSectionSelected(section) {
         const selection = this.design.selection();
-        return selection?.sectionKey === getSectionKey(section) && !selection.elementId;
+        return selection?.sectionKey === getSectionKey(section) && !selection.elementIds.length;
     }
 
     getElementLabel(element) {
@@ -51,19 +44,29 @@ export class DesignCanvas extends Component {
         return "";
     }
 
+    /** Return a length of the paper in the current zoom, as CSS. */
+    toCss(points) {
+        return `${(points * this.design.zoom()) / 100}pt`;
+    }
+
     getSectionStyle({ height, background }) {
         const color = background ? `background-color: ${background};` : "";
-        return `width: ${this.design.contentWidth()}pt; height: ${height}pt; ${color}`;
+        return `width: ${this.toCss(this.design.contentWidth())}; height: ${this.toCss(height)}; ${color}`;
     }
 
     getElementStyle({ type, x, y, width, height, style }) {
-        const box = `left: ${x}pt; top: ${y}pt; width: ${width}pt; height: ${height}pt;`;
+        const box = [
+            `left: ${this.toCss(x)};`,
+            `top: ${this.toCss(y)};`,
+            `width: ${this.toCss(width)};`,
+            `height: ${this.toCss(height)};`,
+        ].join(" ");
         if (type === "line") {
             return `${box} background-color: ${style.color};`;
         }
         return [
             box,
-            `font-size: ${style.font_size}pt;`,
+            `font-size: ${this.toCss(style.font_size)};`,
             `font-weight: ${style.bold ? 700 : 400};`,
             `font-style: ${style.italic ? "italic" : "normal"};`,
             `text-decoration: ${style.underline ? "underline" : "none"};`,
@@ -72,19 +75,31 @@ export class DesignCanvas extends Component {
         ].join(" ");
     }
 
-    onElementKeydown(ev, section, element) {
-        if (ev.key === "Delete" || ev.key === "Backspace") {
-            ev.preventDefault();
+    onElementPointerDown(ev, section, element) {
+        const style = this.design.copiedStyle();
+        if (style) {
             this.design.select(getSectionKey(section), element.id);
-            this.design.removeSelectedElement();
-        } else if (ev.key in ARROW_MOVES) {
-            ev.preventDefault();
-            const [dx, dy] = ARROW_MOVES[ev.key];
-            const step = POINTS_PER_CM / 10;
-            this.design.moveElement(element.id, getSectionKey(section), {
-                x: element.x + dx * step,
-                y: element.y + dy * step,
-            });
+            this.design.setStyle(style);
+            this.design.copiedStyle.set(null);
+        } else if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+            this.design.toggleSelection(getSectionKey(section), element.id);
+        } else if (!this.design.isSelected(element.id)) {
+            this.design.select(getSectionKey(section), element.id);
+        }
+    }
+
+    onElementClick(ev, section, element) {
+        // Not after a drag, that moves the whole selection
+        if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+            this.design.select(getSectionKey(section), element.id);
+        }
+    }
+
+    /** The keys act on the selection: include the object that was focused with the keyboard. */
+    onElementKeydown(ev, section, element) {
+        const isAction = ["Enter", " ", "Delete", "Backspace"].includes(ev.key) || ev.key.startsWith("Arrow");
+        if (isAction && !this.design.isSelected(element.id)) {
+            this.design.select(getSectionKey(section), element.id);
         }
     }
 }
