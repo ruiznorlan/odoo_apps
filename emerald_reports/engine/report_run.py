@@ -1,7 +1,7 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-"""Second pass: read the values and compose the pages.
+"""Execution of a report: read, group, paginate and compose.
 
 A composed page is a list of items with absolute positions, in points from the
 top left corner of the paper:
@@ -15,12 +15,13 @@ The preview and the PDF draw this same list.
 
 from odoo import fields
 from odoo.exceptions import UserError
-from odoo.tools.misc import format_date, format_time, formatLang
+from odoo.tools.misc import format_date, format_time
 
-from .datasource import DataSource
-from .definition import field_paths, page_size
-from .pagination import paginate
-from .text_layout import layout_text
+from .datasource import DataSource, check_definition_fields
+from .definition import field_paths, page_size, summary_specs
+from .grouping import Grouping
+from .pagination import Block, Paginator
+from .text_layout import get_growth, layout_text
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
@@ -33,40 +34,42 @@ class ReportRun:
         self.env = env
         self.name = name
         self.definition = definition
-        self.sections = {section['type']: section for section in definition['sections']}
-        self.source = DataSource(env, model_name, field_paths(definition))
-        self.ids = self.source.search_ids(limit=max_records + 1)
-        if len(self.ids) > max_records:
+        self.sections = {
+            (section['type'], section.get('group')): section for section in definition['sections']
+        }
+        self.groups = definition['groups']
+        self.paths = field_paths(definition)
+        specs = summary_specs(definition)
+        self.source = DataSource(env, model_name, list(dict.fromkeys(
+            [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs)],
+        )))
+        check_definition_fields(self.source.model, definition)
+
+        ids = self.source.search_ids(definition['data'], limit=max_records + 1)
+        if len(ids) > max_records:
             raise UserError(env._(
                 "This report has more than %s records, the limit set by the administrator.",
-                formatLang(env, max_records, digits=0),
+                self.source.format_integer(max_records),
             ))
+        self.grouping = Grouping(self.source, self.groups, specs, ids)
+        self.ids = self.grouping.ids
+
         page = definition['page']
         self.page_width, self.page_height = page_size(page)
-        self.plans = paginate(
-            env,
-            {section_type: section['height'] for section_type, section in self.sections.items()},
-            self.page_height - page['margin_top'] - page['margin_bottom'],
-            len(self.ids),
+        self.content_width = round(self.page_width - page['margin_left'] - page['margin_right'], 2)
+        self.body_height = (
+            self.page_height - page['margin_top'] - page['margin_bottom']
+            - self._fixed_height('page_header') - self._fixed_height('page_footer')
         )
-        records_per_page = max(plan.end - plan.start for plan in self.plans)
-        if records_per_page * len(self.sections['detail']['elements']) > MAX_OBJECTS_PER_PAGE:
-            raise UserError(env._("There are too many objects on each page. Make the details section taller."))
         self._text_layouts = {}
-        now = fields.Datetime.now()
-        self._specials = {
-            'page_count': self._integer(len(self.plans)),
-            'record_count': self._integer(len(self.ids)),
-            'print_date': format_date(env, fields.Datetime.context_timestamp(env.user, now).date()),
-            'print_time': format_time(env, now, time_format='short'),
-            'report_name': name,
-            'company_name': env.company.name,
-            'user_name': env.user.name,
-        }
+        self._specials = self._get_specials()
+        self.pages = self._paginate()
+        self._specials['page_count'] = self.source.format_integer(len(self.pages))
+        self._check_size()
 
     @property
     def page_count(self):
-        return len(self.plans)
+        return len(self.pages)
 
     @property
     def record_count(self):
@@ -74,75 +77,258 @@ class ReportRun:
 
     def compose_page(self, number):
         """ Return the items of one page, reading only its records. """
-        plan = self.plans[number - 1]
-        return self._compose([plan])[0]
+        return self._compose([self.pages[number - 1]])[0]
 
     def iter_pages(self):
         """ Yield the items of every page, reading the records in batches. """
-        batch = []
-        for plan in self.plans:
-            batch.append(plan)
-            if plan.end - batch[0].start >= RECORDS_PER_BATCH:
+        batch, size = [], 0
+        for page in self.pages:
+            batch.append(page)
+            size += len(page.blocks)
+            if size >= RECORDS_PER_BATCH:
                 yield from self._compose(batch)
-                batch = []
+                batch, size = [], 0
                 # Do not keep the whole report in memory
                 self.env.invalidate_all()
         if batch:
             yield from self._compose(batch)
 
-    def _integer(self, value):
-        return formatLang(self.env, value, digits=0)
+    def _get_specials(self):
+        env = self.env
+        now = fields.Datetime.now()
+        return {
+            'page_count': '',
+            'record_count': self.source.format_integer(len(self.ids)),
+            'print_date': format_date(env, fields.Datetime.context_timestamp(env.user, now).date()),
+            'print_time': format_time(env, now, time_format='short'),
+            'report_name': self.name,
+            'company_name': env.company.name,
+            'user_name': env.user.name,
+        }
 
-    def _compose(self, plans):
-        indexes = sorted({
-            index
-            for plan in plans
-            for index in (*self._edge_indexes(plan), *range(plan.start, plan.end))
-            if index < self.record_count
+    def _check_size(self):
+        detail = self.sections['detail', None]
+        objects = max(1, len(detail['elements']))
+        details = max(sum(block.section is detail for block in page.blocks) for page in self.pages)
+        if details * objects > MAX_OBJECTS_PER_PAGE:
+            raise UserError(self.env._("There are too many objects on each page. Make the details section taller."))
+
+    # -------------------------------------------------------------------------
+    # Pagination
+    # -------------------------------------------------------------------------
+
+    def _fixed_height(self, section_type):
+        section = self.sections[section_type, None]
+        return 0 if section['hidden'] else section['height']
+
+    def _paginate(self):
+        if self.body_height < 0:
+            raise UserError(self.env._("The sections are taller than the page. Reduce their height or the margins."))
+        blocks = self._make_blocks()
+        paginator = Paginator(self.env, self.body_height, {
+            level for level, group in enumerate(self.groups) if group['repeat_header']
         })
+        for index, block in enumerate(blocks):
+            paginator.add(block, self._get_needed_height(blocks, index))
+        return paginator.pages
+
+    def _get_needed_height(self, blocks, index):
+        """ Room needed to print a block: a group header is never left alone at the end of a page. """
+        block = blocks[index]
+        if block.section['type'] != 'group_header':
+            return 0
+        keep_together = self.groups[block.group.level]['keep_together']
+        needed = 0
+        header_needed = None
+        for follower in blocks[index:]:
+            needed += follower.height
+            section_type = follower.section['type']
+            if header_needed is None and section_type != 'group_header':
+                header_needed = needed
+                if not keep_together:
+                    return needed
+            if section_type == 'group_footer' and follower.group is block.group:
+                break
+            if needed > self.body_height:
+                break
+        return header_needed or needed if needed > self.body_height else needed
+
+    def _make_blocks(self):
+        """ Return every section to print, in order, except those of the page. """
+        blocks = []
+        root = self.grouping.root
+        last = max(self.record_count - 1, 0)
+        # Sections whose height, or whether they are printed, depends on their content
+        flexible = {
+            key for key, section in self.sections.items()
+            if section.get('suppress_blank')
+            or (key[0] not in ('page_header', 'page_footer') and any(map(can_grow, section['elements'])))
+        }
+        reads_records = any(
+            element['type'] == 'field' for key in flexible for element in self.sections[key]['elements']
+        )
+        records, first = self._load([0]), 0
+
+        def add(section_type, group_id, index, group):
+            section = self.sections[section_type, group_id]
+            if section['hidden'] or not section['height']:
+                return
+            height = section['height']
+            if (section_type, group_id) in flexible:
+                record = records[index - first:index - first + 1]
+                layout, height = self._layout_section(section, record, index, group)
+                if section['suppress_blank'] and not any(lines for _element, _shift, lines in layout):
+                    return
+            blocks.append(Block(section, height, index, group))
+
+        add('report_header', None, 0, root)
+        previous = []
+        for index, current in enumerate(self.grouping.groups_by_record):
+            if reads_records and index % RECORDS_PER_BATCH == 0:
+                # The footers show the previous record
+                first = max(index - 1, 0)
+                records = self._load(range(first, index + RECORDS_PER_BATCH))
+            for group in reversed(previous):
+                if group.end == index:
+                    add('group_footer', self.groups[group.level]['id'], index - 1, group)
+            for group in current:
+                if group.start == index:
+                    add('group_header', self.groups[group.level]['id'], index, group)
+            add('detail', None, index, root)
+            previous = current
+        if not reads_records:
+            first = last
+            records = self._load([last])
+        for group in reversed(previous):
+            add('group_footer', self.groups[group.level]['id'], last, group)
+        add('report_footer', None, last, root)
+        return blocks
+
+    # -------------------------------------------------------------------------
+    # Composition
+    # -------------------------------------------------------------------------
+
+    def _load(self, indexes):
+        """ Return the records at ``indexes``, or an empty recordset if there are none. """
+        return self.source.load([self.ids[index] for index in indexes if index < self.record_count], self.paths)
+
+    def _compose(self, pages):
+        indexes = sorted({0} | {block.record for page in pages for block in page.blocks})
+        records = self._load(indexes)
         positions = {index: position for position, index in enumerate(indexes)}
-        records = self.source.load([self.ids[index] for index in indexes])
 
         def record_at(index):
-            position = positions.get(index, len(records))
-            return records[position:position + 1], index + 1
+            position = positions[index]
+            return records[position:position + 1]
 
-        return [self._compose_page(plan, record_at) for plan in plans]
+        return [self._compose_page(page, record_at) for page in pages]
 
-    def _edge_indexes(self, plan):
-        """ Return the records shown by the headers and by the footers of a page. """
-        last = max(self.record_count - 1, 0)
-        if not self.sections['detail']['height']:
-            return 0, last
-        return min(plan.start, last), max(plan.end - 1, 0)
-
-    def _compose_page(self, plan, record_at):
-        page = self.definition['page']
+    def _compose_page(self, page, record_at):
+        margins = self.definition['page']
         items = []
-        top = page['margin_top']
+        top = margins['margin_top']
+        root = self.grouping.root
+        # The page header shows the first record of the page and the footer the last one
+        body = [block for block in page.blocks if block.section['type'] != 'report_header'] or page.blocks
+        first = body[0].record if body and page.number > 1 else 0
+        last = body[-1].record if body else 0
 
-        def add(section_type, index):
+        def add(section, height, index, group):
             nonlocal top
-            section = self.sections[section_type]
-            self._compose_section(items, section, top, plan, *record_at(index))
-            top += section['height']
+            if section['hidden']:
+                return
+            layout, _height = self._layout_section(section, record_at(index), index, group, page)
+            self._add_items(items, section, height, top, layout, index)
+            top += height
 
-        first_index, last_index = self._edge_indexes(plan)
-        if plan.has_report_header:
-            add('report_header', 0)
-        add('page_header', first_index)
-        for index in range(plan.start, plan.end):
-            add('detail', index)
-        if plan.has_report_footer:
-            add('report_footer', last_index)
-        top = self.page_height - page['margin_bottom'] - self.sections['page_footer']['height']
-        add('page_footer', last_index)
+        blocks = list(page.blocks)
+        if blocks and blocks[0].section['type'] == 'report_header':
+            header = blocks.pop(0)
+            add(header.section, header.height, header.record, header.group)
+        page_header = self.sections['page_header', None]
+        add(page_header, page_header['height'], first, root)
+        for block in blocks:
+            add(block.section, block.height, block.record, block.group)
+        page_footer = self.sections['page_footer', None]
+        top = self.page_height - margins['margin_bottom'] - page_footer['height']
+        add(page_footer, page_footer['height'], last, root)
         return items
 
-    def _compose_section(self, items, section, top, plan, record, record_number):
+    def _layout_section(self, section, record, index, group, page=None):
+        """ Lay out the texts of a section.
+
+        :param page: page that is being composed, unknown during the pagination
+        :return: ``(element, displacement, lines)`` of each element, and the
+            height of the section. An element moves down when one above it grows.
+        """
+        result = []
+        growths = []  # (bottom of the element in the design, displacement of what is below it)
+        for element in sorted(section['elements'], key=lambda element: element['y']):
+            shift = max((extra for bottom, extra in growths if bottom <= element['y'] + 0.01), default=0)
+            lines = self._layout_element(section, element, record, index, group, page)
+            growth = get_growth(lines, element) if can_grow(element) else 0
+            result.append((element, shift, lines))
+            if shift or growth:
+                growths.append((element['y'] + element['height'], shift + growth))
+        height = round(section['height'] + max((extra for _bottom, extra in growths), default=0), 2)
+        return result, height
+
+    def _layout_element(self, section, element, record, index, group, page):
+        match element['type']:
+            case 'line':
+                return []
+            case 'text':
+                # Always the same: a long text is not measured again for each record
+                if element['id'] not in self._text_layouts:
+                    self._text_layouts[element['id']] = self._layout_text(section, element, element['text'])
+                return self._text_layouts[element['id']]
+            case 'field':
+                path = element['field']
+                text = self.source.format(path, self.source.read(record, path)) if record else ''
+                return self._layout_text(section, element, text, self.source.is_numeric(path))
+            case 'summary':
+                # One line per currency
+                text = '\n'.join(group.summaries[element['field'], element['operation']])
+                return self._layout_text(section, element, text, is_number=True)
+        text, is_number = self._get_special(element['special'], record, index, group, page)
+        return self._layout_text(section, element, text, is_number)
+
+    def _layout_text(self, section, element, text, is_number=False):
+        max_height = self.body_height - (section['height'] - element['height']) if can_grow(element) else 0
+        return layout_text(text, element, is_number=is_number, max_height=max_height)
+
+    def _get_special(self, name, record, index, group, page):
+        """ Return the text of a special field and whether it is a number. """
+        match name:
+            case 'page_number':
+                return (self.source.format_integer(page.number) if page else ''), True
+            case 'page_n_of_m':
+                if not page:
+                    return '', False
+                return self.env._(
+                    "Page %(number)s of %(total)s",
+                    number=self.source.format_integer(page.number), total=self._specials['page_count'],
+                ), False
+            case 'record_number':
+                return (self.source.format_integer(index + 1) if record else ''), True
+            case 'group_name':
+                return group.name, False
+            case 'page_count' | 'record_count':
+                return self._specials[name], True
+        return self._specials[name], False
+
+    def _add_items(self, items, section, height, top, layout, index):
         left = self.definition['page']['margin_left']
-        for element in section['elements']:
-            x, y, style = left + element['x'], top + element['y'], element['style']
+        background = section['background']
+        if section.get('alternate_background') and index % 2:
+            background = section['alternate_background']
+        if background and height:
+            items.append({
+                'type': 'rect', 'x': round(left, 2), 'y': round(top, 2),
+                'width': self.content_width, 'height': height, 'color': background,
+            })
+        for element, shift, lines in layout:
+            x, y, style = left + element['x'], top + element['y'] + shift, element['style']
             if element['type'] == 'line':
                 items.append({
                     'type': 'rect',
@@ -150,15 +336,6 @@ class ReportRun:
                     'width': element['width'], 'height': element['height'],
                     'color': style['color'],
                 })
-                continue
-            text, is_number = self._element_text(element, plan, record, record_number)
-            if element['type'] == 'text':
-                # Always the same: a long text is not measured again for each record
-                if element['id'] not in self._text_layouts:
-                    self._text_layouts[element['id']] = layout_text(text, element)
-                lines = self._text_layouts[element['id']]
-            else:
-                lines = layout_text(text, element, is_number=is_number)
             for line in lines:
                 items.append({
                     'type': 'text',
@@ -178,24 +355,7 @@ class ReportRun:
                         'color': style['color'],
                     })
 
-    def _element_text(self, element, plan, record, record_number):
-        """ Return the text of the element and whether it is a number. """
-        if element['type'] == 'text':
-            return element['text'], False
-        if element['type'] == 'field':
-            path = element['field']
-            return (self.source.format(record, path) if record else ''), self.source.is_numeric(path)
-        match element['special']:
-            case 'page_number':
-                return self._integer(plan.number), True
-            case 'page_n_of_m':
-                return self.env._(
-                    "Page %(number)s of %(total)s",
-                    number=self._integer(plan.number), total=self._specials['page_count'],
-                ), False
-            case 'record_number':
-                return (self._integer(record_number) if record else ''), True
-            case 'page_count' | 'record_count' as name:
-                return self._specials[name], True
-            case name:
-                return self._specials[name], False
+
+def can_grow(element):
+    # Hiding one of the currencies of a summary would show a wrong total
+    return element['type'] == 'summary' or element.get('can_grow', False)

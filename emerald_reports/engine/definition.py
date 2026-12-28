@@ -8,12 +8,14 @@ section. The definition comes from the browser, so it is never trusted:
 :func:`normalize_definition` rebuilds it from the known keys only.
 """
 
+import ast
+import contextlib
 import math
 import re
 
 from odoo.exceptions import ValidationError
 
-DEFINITION_VERSION = 1
+DEFINITION_VERSION = 2
 
 PAGE_FORMATS = {
     'letter': (612.0, 792.0),
@@ -23,16 +25,22 @@ PAGE_FORMATS = {
 }
 ORIENTATIONS = ('portrait', 'landscape')
 MARGINS = ('margin_top', 'margin_right', 'margin_bottom', 'margin_left')
-# In printing order
-SECTION_TYPES = ('report_header', 'page_header', 'detail', 'report_footer', 'page_footer')
-ELEMENT_TYPES = ('text', 'field', 'special', 'line')
+ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line')
+GROUP_SECTIONS = ('group_header', 'group_footer')
+SUMMARY_SECTIONS = (*GROUP_SECTIONS, 'report_header', 'report_footer')
+OPERATIONS = ('sum', 'count', 'average', 'minimum', 'maximum')
+INTERVALS = ('day', 'week', 'month', 'quarter', 'year')
+DIRECTIONS = ('asc', 'desc')
 SPECIAL_FIELDS = (
     'page_number', 'page_count', 'page_n_of_m', 'record_number', 'record_count',
-    'print_date', 'print_time', 'report_name', 'company_name', 'user_name',
+    'print_date', 'print_time', 'report_name', 'company_name', 'user_name', 'group_name',
 )
 ALIGNMENTS = ('left', 'center', 'right')
 
 MAX_ELEMENTS = 500
+MAX_GROUPS = 5
+MAX_ORDER_FIELDS = 5
+MAX_DOMAIN_LENGTH = 10000
 MAX_TEXT_LENGTH = 5000
 MAX_LENGTH = 2000.0  # points, larger than any supported page
 MAX_FIELD_DEPTH = 6
@@ -48,14 +56,60 @@ def page_size(page):
     return (height, width) if page['orientation'] == 'landscape' else (width, height)
 
 
+def section_keys(groups):
+    """ Return the ``(type, group id)`` of the sections, in the order of the designer. """
+    ids = [group['id'] for group in groups]
+    return [
+        ('report_header', None),
+        ('page_header', None),
+        *(('group_header', group_id) for group_id in ids),
+        ('detail', None),
+        *(('group_footer', group_id) for group_id in reversed(ids)),
+        ('report_footer', None),
+        ('page_footer', None),
+    ]
+
+
 def field_paths(definition):
-    """ Return the distinct field paths used by the report, in order. """
+    """ Return the distinct field paths printed by the report, in order. """
     return list(dict.fromkeys(
         element['field']
         for section in definition['sections']
         for element in section['elements']
         if element['type'] == 'field'
     ))
+
+
+def summary_specs(definition):
+    """ Return the distinct ``(field path, operation)`` of the summaries. """
+    return list(dict.fromkeys(
+        (element['field'], element['operation'])
+        for section in definition['sections']
+        for element in section['elements']
+        if element['type'] == 'summary'
+    ))
+
+
+def parse_domain(env, text):
+    """ Return the domain written in ``text``. Only literals: nothing is evaluated.
+
+    :raise ValidationError: if it is not the literal of a list
+    """
+    domain = None
+    if len(text) <= MAX_DOMAIN_LENGTH:
+        with contextlib.suppress(ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            domain = ast.literal_eval(text)
+    if not isinstance(domain, list):
+        raise ValidationError(env._("The filter of the report is not valid."))
+    return domain
+
+
+def upgrade_definition(definition):
+    """ Return ``definition`` in the current version of the format. """
+    if isinstance(definition, dict) and definition.get('version') == 1:
+        # 2: filter, order, groups and options of the sections. All of them are optional.
+        definition = {**definition, 'version': 2}
+    return definition
 
 
 def default_definition():
@@ -73,6 +127,8 @@ def default_definition():
     return {
         'version': DEFINITION_VERSION,
         'page': {'format': 'letter', 'orientation': 'portrait', **dict.fromkeys(MARGINS, 42.52)},
+        'data': {'domain': '[]', 'order': []},
+        'groups': [],
         'sections': [
             section(
                 'report_header', 42.52,
@@ -104,18 +160,24 @@ class _Normalizer:
         self.element_ids = set()
 
     def normalize(self, definition):
+        definition = upgrade_definition(definition)
         self._expect(definition, dict)
         if definition.get('version') != DEFINITION_VERSION:
             raise ValidationError(self.env._("This report was saved with an unsupported format version."))
         page = self._page(definition.get('page'))
+        data = self._data(definition.get('data', {}))
+        groups = self._groups(definition.get('groups', []))
         sections = self._expect(definition.get('sections'), list)
-        if [self._expect(section, dict).get('type') for section in sections] != list(SECTION_TYPES):
+        keys = [(self._expect(section, dict).get('type'), section.get('group')) for section in sections]
+        if keys != section_keys(groups):
             self._fail()
         if sum(len(self._expect(section.get('elements'), list)) for section in sections) > MAX_ELEMENTS:
             raise ValidationError(self.env._("A report cannot have more than %s objects.", MAX_ELEMENTS))
         return {
             'version': DEFINITION_VERSION,
             'page': page,
+            'data': data,
+            'groups': groups,
             'sections': [self._section(section) for section in sections],
         }
 
@@ -160,16 +222,74 @@ class _Normalizer:
             raise ValidationError(self.env._("The margins leave no room to print."))
         return result
 
+    def _data(self, data):
+        self._expect(data, dict)
+        domain = self._expect(data.get('domain', '[]'), str)
+        parse_domain(self.env, domain)
+        order = self._expect(data.get('order', []), list)
+        if len(order) > MAX_ORDER_FIELDS:
+            self._fail()
+        return {
+            'domain': domain,
+            'order': [{
+                'field': self._match(self._expect(item, dict).get('field'), ELEMENT_ID_RE),
+                'direction': self._choice(item.get('direction', 'asc'), DIRECTIONS),
+            } for item in order],
+        }
+
+    def _groups(self, groups):
+        self._expect(groups, list)
+        if len(groups) > MAX_GROUPS:
+            raise ValidationError(self.env._("A report cannot have more than %s groups.", MAX_GROUPS))
+        result = [{
+            'id': self._match(self._expect(group, dict).get('id'), ELEMENT_ID_RE),
+            'field': self._path(group.get('field')),
+            'interval': self._choice(group['interval'], INTERVALS) if group.get('interval') else None,
+            'direction': self._choice(group.get('direction', 'asc'), DIRECTIONS),
+            'keep_together': self._expect(group.get('keep_together', False), bool),
+            'repeat_header': self._expect(group.get('repeat_header', False), bool),
+        } for group in groups]
+        if len({group['id'] for group in result}) != len(result):
+            self._fail()
+        return result
+
+    def _path(self, path):
+        self._match(path, FIELD_PATH_RE)
+        if path.count('.') >= MAX_FIELD_DEPTH:
+            self._fail()
+        return path
+
+    def _color(self, value):
+        return self._match(value, COLOR_RE).upper() if value else None
+
     def _section(self, section):
-        elements = [self._element(element) for element in section['elements']]
+        elements = [self._element(element, section['type']) for element in section['elements']]
         # Objects never stick out of their section
         height = max(
             [self._number(section.get('height'))]
             + [element['y'] + element['height'] for element in elements],
         )
-        return {'type': section['type'], 'height': self._number(height), 'elements': elements}
+        result = {
+            'type': section['type'],
+            'height': self._number(height),
+            'elements': elements,
+            'hidden': self._expect(section.get('hidden', False), bool),
+            'background': self._color(section.get('background')),
+        }
+        if section['type'] in GROUP_SECTIONS:
+            result['group'] = section['group']
+        if section['type'] not in ('page_header', 'page_footer'):
+            # The height of these two must be the same on every page
+            result.update({
+                'suppress_blank': self._expect(section.get('suppress_blank', False), bool),
+                'new_page_before': self._expect(section.get('new_page_before', False), bool),
+                'new_page_after': self._expect(section.get('new_page_after', False), bool),
+            })
+        if section['type'] == 'detail':
+            result['alternate_background'] = self._color(section.get('alternate_background'))
+        return result
 
-    def _element(self, element):
+    def _element(self, element, section_type):
         self._expect(element, dict)
         element_type = self._choice(element.get('type'), ELEMENT_TYPES)
         element_id = self._match(element.get('id'), ELEMENT_ID_RE)
@@ -191,12 +311,20 @@ class _Normalizer:
                 raise ValidationError(self.env._("A text cannot have more than %s characters.", MAX_TEXT_LENGTH))
             result['text'] = text
         elif element_type == 'field':
-            path = self._match(element.get('field'), FIELD_PATH_RE)
-            if path.count('.') >= MAX_FIELD_DEPTH:
-                self._fail()
-            result['field'] = path
+            result['field'] = self._path(element.get('field'))
+        elif element_type == 'summary':
+            if section_type not in SUMMARY_SECTIONS:
+                raise ValidationError(self.env._(
+                    "Summaries can only be placed in the headers and footers of the groups and of the report.",
+                ))
+            result['field'] = self._path(element.get('field'))
+            result['operation'] = self._choice(element.get('operation'), OPERATIONS)
         elif element_type == 'special':
             result['special'] = self._choice(element.get('special'), SPECIAL_FIELDS)
+            if result['special'] == 'group_name' and section_type not in GROUP_SECTIONS:
+                raise ValidationError(self.env._("The group name can only be placed in the sections of a group."))
+        if element_type in ('text', 'field', 'summary') and section_type not in ('page_header', 'page_footer'):
+            result['can_grow'] = self._expect(element.get('can_grow', False), bool)
         return result
 
     def _style(self, style):

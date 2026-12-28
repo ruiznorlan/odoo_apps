@@ -9,6 +9,7 @@ from odoo.tests import tagged
 from odoo.tools.pdf import PdfFileReader
 
 from .common import EmeraldReportsCommon
+from odoo.addons.emerald_reports.engine import DataSource
 
 
 @tagged('post_install', '-at_install')
@@ -139,12 +140,10 @@ class TestReportRun(EmeraldReportsCommon):
             "UPDATE res_company SET create_date = %s WHERE id = %s", [datetime(2026, 3, 1, 3, 30), company.id],
         )
         company.invalidate_recordset()
-        source_model = 'res.company'
-        from odoo.addons.emerald_reports.engine import DataSource  # noqa: PLC0415
         paths = ['name', 'currency_id', 'country_id.code', 'active', 'create_date', 'currency_id.rounding',
                  'currency_id.position', 'sequence', 'parent_id.name', 'parent_id']
-        source = DataSource(self.env, source_model, paths)
-        values = {path: source.format(company, path) for path in paths}
+        source = DataSource(self.env, 'res.company', paths)
+        values = {path: source.format(path, source.read(company, path)) for path in paths}
         self.assertEqual(values['name'], "Formats")
         self.assertEqual(values['currency_id'], "CRC")
         self.assertEqual(values['country_id.code'], "CR")

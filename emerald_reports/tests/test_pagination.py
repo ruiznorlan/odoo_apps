@@ -5,46 +5,139 @@ from odoo.exceptions import UserError
 from odoo.tests import tagged
 
 from .common import EmeraldReportsCommon
-from odoo.addons.emerald_reports.engine.pagination import paginate
+from odoo.addons.emerald_reports.engine import ReportRun, normalize_definition
+
+CODES = {
+    'report_header': 'RH', 'group_header': 'GH', 'detail': 'D', 'group_footer': 'GF', 'report_footer': 'RF',
+}
 
 
 @tagged('post_install', '-at_install')
 class TestPagination(EmeraldReportsCommon):
+    """ The body of the page is 100 points high: letter without margins, less the page header and footer. """
 
-    def paginate(self, record_count, height=100, rh=0, ph=10, d=10, rf=0, pf=10):
-        plans = paginate(self.env, {
-            'report_header': rh, 'page_header': ph, 'detail': d, 'report_footer': rf, 'page_footer': pf,
-        }, height, record_count)
-        self.assertEqual([plan.number for plan in plans], list(range(1, len(plans) + 1)))
-        self.assertEqual([p.number for p in plans if p.has_report_header], [1])
-        self.assertEqual([p.number for p in plans if p.has_report_footer], [len(plans)])
-        return [(plan.start, plan.end) for plan in plans]
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env['res.partner.industry'].search([]).active = False
+
+    def paginate(self, names, groups=(), page_height=100, **sections):
+        """ Return the pages as text. ``names`` are the records; the group is their first letter. """
+        self.env['res.partner.industry'].search([]).active = False
+        self.env['res.partner.industry'].create([
+            {'name': f'{number:03}', 'full_name': name} for number, name in enumerate(names)
+        ])
+        definition = self.grouped_definition(groups, {
+            'page_header': ((792 - page_height) / 2, []), 'page_footer': ((792 - page_height) / 2, []),
+            **{
+                (key[:-3], key[-2:]) if key.startswith('group') else key:
+                (value, []) if isinstance(value, (int, float)) else (value[0], [], value[1])
+                for key, value in sections.items()
+            },
+        })
+        definition['page'].update(margin_top=0, margin_bottom=0)
+        run = ReportRun(self.env, "x", 'res.partner.industry', normalize_definition(self.env, definition), 1000)
+        self.assertEqual([page.number for page in run.pages], list(range(1, run.page_count + 1)))
+        self.assertEqual(len(list(run.iter_pages())), run.page_count)
+        for page in run.pages:
+            self.assertLessEqual(sum(block.height for block in page.blocks), page_height + 0.01)
+        return [' '.join(self._block_code(block) for block in page.blocks) for page in run.pages]
+
+    def _block_code(self, block):
+        section_type = block.section['type']
+        code = CODES[section_type]
+        if section_type == 'detail':
+            return f'{block.record}'
+        return f'{code}{block.group.level + 1}{block.group.name}' if section_type.startswith('group') else code
 
     def test_no_records(self):
-        self.assertEqual(self.paginate(0), [(0, 0)])
+        self.assertEqual(self.paginate([], detail=10), [''])
+        self.assertEqual(self.paginate([], report_header=10, detail=10, report_footer=10), ['RH RF'])
+        self.assertEqual(
+            self.paginate([], [{'field': 'full_name'}], group_header_g1=10, detail=10, report_footer=10), ['RF'],
+        )
 
     def test_exact_page(self):
-        self.assertEqual(self.paginate(8), [(0, 8)])
-        self.assertEqual(self.paginate(9), [(0, 8), (8, 9)])
+        self.assertEqual(self.paginate('aaa', detail=50), ['0 1', '2'])
+        self.assertEqual(self.paginate('aa', detail=50), ['0 1'])
 
-    def test_report_header_takes_room_on_first_page_only(self):
-        self.assertEqual(self.paginate(20, rh=30), [(0, 5), (5, 13), (13, 20)])
-
-    def test_report_header_fills_first_page(self):
-        self.assertEqual(self.paginate(3, rh=75), [(0, 0), (0, 3)])
-
-    def test_report_footer_moves_to_a_new_page(self):
-        self.assertEqual(self.paginate(8, rf=5), [(0, 8), (8, 8)])
-        self.assertEqual(self.paginate(7, rf=10), [(0, 7)])
-
-    def test_details_without_height_are_not_printed(self):
-        self.assertEqual(self.paginate(50, d=0), [(0, 0)])
+    def test_report_header_and_footer(self):
+        self.assertEqual(self.paginate('aaa', report_header=60, detail=40, report_footer=30), ['RH 0', '1 2', 'RF'])
+        self.assertEqual(self.paginate('a', report_header=100, detail=40), ['RH', '0'])
 
     def test_rounded_heights_do_not_lose_a_record(self):
-        # 3 * 0.1 > 0.3 with floating point numbers
-        self.assertEqual(self.paginate(3, height=0.3, ph=0, pf=0, d=0.1), [(0, 3)])
+        self.assertEqual(self.paginate('aaa', page_height=0.3, detail=0.1), ['0 1 2'])
 
     def test_sections_taller_than_the_page(self):
-        for heights in ({'d': 81}, {'rh': 81}, {'rf': 81}, {'ph': 60, 'pf': 60, 'd': 0}):
-            with self.subTest(heights=heights), self.assertRaises(UserError):
-                self.paginate(1, **heights)
+        for sections in ({'detail': 101}, {'report_header': 101}, {'report_footer': 101}):
+            with self.subTest(sections=sections), self.assertRaises(UserError):
+                self.paginate('a', **sections)
+        with self.assertRaises(UserError):
+            self.paginate('a', page_height=-10, detail=1)
+
+    def test_groups(self):
+        self.assertEqual(
+            self.paginate('aab', [{'field': 'full_name'}], group_header_g1=10, detail=10, group_footer_g1=10, report_footer=10),
+            ['GH1a 0 1 GF1a GH1b 2 GF1b RF'],
+        )
+
+    def test_nested_groups(self):
+        self.assertEqual(
+            self.paginate(
+                'aab', [{'field': 'full_name'}, {'field': 'active'}],
+                group_header_g1=5, group_header_g2=5, detail=5, group_footer_g2=5, group_footer_g1=5,
+            ),
+            ['GH1a GH2Yes 0 1 GF2Yes GF1a GH1b GH2Yes 2 GF2Yes GF1b'],
+        )
+
+    def test_group_header_is_not_left_alone(self):
+        # The header fits on the first page, but not with its first record
+        self.assertEqual(
+            self.paginate('aab', [{'field': 'full_name'}], group_header_g1=20, detail=30),
+            ['GH1a 0 1', 'GH1b 2'],
+        )
+
+    def test_keep_group_together(self):
+        sections = {'group_header_g1': 10, 'detail': 20}
+        self.assertEqual(
+            self.paginate('aabbb', [{'field': 'full_name'}], **sections), ['GH1a 0 1 GH1b 2 3', '4'],
+        )
+        self.assertEqual(
+            self.paginate('aabbb', [{'field': 'full_name', 'keep_together': True}], **sections),
+            ['GH1a 0 1', 'GH1b 2 3 4'],
+        )
+        # A group taller than a page is split as usual
+        self.assertEqual(
+            self.paginate('abbbbbb', [{'field': 'full_name', 'keep_together': True}], **sections),
+            ['GH1a 0 GH1b 1 2 3', '4 5 6'],
+        )
+
+    def test_repeat_group_header(self):
+        self.assertEqual(
+            self.paginate('aaaaab', [{'field': 'full_name', 'repeat_header': True}], group_header_g1=20, detail=40),
+            ['GH1a 0 1', 'GH1a 2 3', 'GH1a 4', 'GH1b 5'],
+        )
+        # Not printed twice when a group begins at the top of the page
+        self.assertEqual(
+            self.paginate(
+                'aab', [{'field': 'active', 'repeat_header': True}, {'field': 'full_name', 'repeat_header': True}],
+                group_header_g1=10, group_header_g2=10, detail=40,
+            ),
+            ['GH1Yes GH2a 0 1', 'GH1Yes GH2b 2'],
+        )
+
+    def test_new_page(self):
+        self.assertEqual(self.paginate('aa', detail=(10, {'new_page_after': True}), report_footer=10), ['0', '1 RF'])
+        self.assertEqual(self.paginate('a', report_header=(10, {'new_page_after': True}), detail=10), ['RH', '0'])
+        self.assertEqual(
+            self.paginate('ab', [{'field': 'full_name'}], group_header_g1=(10, {'new_page_before': True}), detail=10),
+            ['GH1a 0', 'GH1b 1'],
+        )
+
+    def test_hidden_section(self):
+        self.assertEqual(
+            self.paginate(
+                'aab', [{'field': 'full_name'}], detail=(10, {'hidden': True}), group_footer_g1=10, report_footer=10,
+            ),
+            ['GF1a GF1b RF'],
+        )

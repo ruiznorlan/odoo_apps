@@ -4,6 +4,7 @@
 from odoo.tests import TransactionCase, new_test_user
 
 from odoo.addons.emerald_reports.engine import default_definition
+from odoo.addons.emerald_reports.engine.definition import section_keys
 
 
 class EmeraldReportsCommon(TransactionCase):
@@ -33,6 +34,26 @@ class EmeraldReportsCommon(TransactionCase):
         definition = default_definition()
         for section in definition['sections']:
             section['height'], section['elements'] = sections.get(section['type'], (0, []))
+        return definition
+
+    @classmethod
+    def grouped_definition(cls, groups, sections, **data):
+        """ Return a definition with groups.
+
+        :param list groups: values of each group, at least ``field``. Their ids are g1, g2...
+        :param dict sections: ``{'detail' or ('group_header', 'g1'): (height, elements, options)}``
+        """
+        groups = [{'id': f'g{number}', **group} for number, group in enumerate(groups, start=1)]
+        definition = default_definition()
+        definition['groups'] = groups
+        definition['data'].update(data)
+        definition['sections'] = []
+        for section_type, group_id in section_keys(groups):
+            height, elements, *options = sections.get((section_type, group_id) if group_id else section_type, (0, []))
+            definition['sections'].append({
+                'type': section_type, 'height': height, 'elements': elements,
+                **({'group': group_id} if group_id else {}), **(options[0] if options else {}),
+            })
         return definition
 
     @classmethod

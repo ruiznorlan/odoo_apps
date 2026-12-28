@@ -8,10 +8,12 @@ from .fonts import ASCENT, LINE_HEIGHT, font_name, text_width
 ELLIPSIS = '…'
 
 
-def layout_text(text, element, is_number=False):
+def layout_text(text, element, is_number=False, max_height=0):
     """ Return the lines of ``text``, placed inside the box of ``element``.
 
     Each line carries its position, so the outputs only have to draw it.
+
+    :param float max_height: height that the text can take, if more than its box
     """
     style = element['style']
     size = style['font_size']
@@ -20,11 +22,14 @@ def layout_text(text, element, is_number=False):
 
     if is_number:
         # Part of a number would be read as another number
-        if text_width(text, font, size) > width:
-            text = '#' * max(1, int(width / text_width('#', font, size)))
-        lines = [text]
+        lines = [
+            line if text_width(line, font, size) <= width
+            else '#' * max(1, int(width / text_width('#', font, size)))
+            for line in text.split('\n')
+        ]
     else:
-        max_lines = max(1, int((element['height'] + 0.01) / (size * LINE_HEIGHT)))
+        height = max(element['height'], max_height)
+        max_lines = max(1, int((height + 0.01) / (size * LINE_HEIGHT)))
         lines = _wrap(text, font, size, width, max_lines)
 
     result = []
@@ -40,6 +45,14 @@ def layout_text(text, element, is_number=False):
             'text': line,
         })
     return result
+
+
+def get_growth(lines, element):
+    """ Return how much the lines stick out below the box of ``element``. """
+    if not lines:
+        return 0
+    bottom = lines[-1]['y'] + element['style']['font_size'] * (LINE_HEIGHT - ASCENT)
+    return round(max(0, bottom - element['height']), 2)
 
 
 def _wrap(text, font, size, width, max_lines):

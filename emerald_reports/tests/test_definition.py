@@ -33,7 +33,7 @@ class TestDefinition(EmeraldReportsCommon):
         self.assertNotIn('onclick', result['sections'][2]['elements'][0])
 
     def test_invalid_structure(self):
-        for definition in (None, [], {}, {'version': 2}, {'version': 1}):
+        for definition in (None, [], {}, {'version': 3}, {'version': 2}, {'version': 1}):
             with self.subTest(definition=definition):
                 self.assertInvalid(definition)
         missing_section = default_definition()
@@ -87,6 +87,63 @@ class TestDefinition(EmeraldReportsCommon):
         ))
         self.assertEqual(result['sections'][2]['height'], 22.5)
 
+    def test_version_1_is_upgraded(self):
+        definition = default_definition()
+        definition['version'] = 1
+        del definition['data'], definition['groups']
+        self.assertEqual(
+            normalize_definition(self.env, definition), normalize_definition(self.env, default_definition()),
+        )
+
+    def test_groups_and_sections_must_match(self):
+        group = {'field': 'country_id'}
+        valid = self.grouped_definition([group, group], {})
+        normalize_definition(self.env, valid)
+        for position, changes in ((2, {'group': 'g2'}), (2, {'type': 'group_footer'}), (4, {'group': 'g1'})):
+            definition = copy.deepcopy(valid)
+            definition['sections'][position].update(changes)
+            with self.subTest(position=position, changes=changes):
+                self.assertInvalid(definition)
+        repeated = copy.deepcopy(valid)
+        repeated['groups'][1]['id'] = 'g1'
+        self.assertInvalid(repeated)
+        self.assertInvalid(self.grouped_definition([group] * 6, {}))
+
+    def test_summaries_are_not_allowed_in_every_section(self):
+        summary = self.element('s', 'summary', field='color', operation='sum')
+        for section in ('detail', 'page_header', 'page_footer'):
+            with self.subTest(section=section):
+                self.assertInvalid(self.definition(**{section: (20, [summary])}))
+        normalize_definition(self.env, self.definition(report_footer=(20, [summary])))
+        self.assertInvalid(self.definition(report_footer=(20, [{**summary, 'operation': 'exec'}])))
+        name = self.element('n', 'special', special='group_name')
+        self.assertInvalid(self.definition(detail=(20, [name])))
+
+    def test_filter_is_never_evaluated(self):
+        for domain in ("__import__('os')", "[('id', '=', uid)]", "{}", "[" * 500, "[", 3, "[('id', '=', 1)]" * 1000):
+            definition = default_definition()
+            definition['data']['domain'] = domain
+            with self.subTest(domain=str(domain)[:40]):
+                self.assertInvalid(definition)
+
+    def test_data_must_fit_the_model(self):
+        model_id = self.env['ir.model']._get_id('res.partner')
+        for groups, sections, data in (
+            ([{'field': 'nope'}], {}, {}),
+            ([{'field': 'name', 'interval': 'month'}], {}, {}),
+            ([], {'report_footer': (20, [self.element('s', 'summary', field='name', operation='sum')])}, {}),
+            ([], {'report_footer': (20, [self.element('s', 'summary', field='name', operation='maximum')])}, {}),
+            ([], {}, {'domain': "[('nope', '=', 1)]"}),
+            ([], {}, {'domain': "[('name', 'nope', 1)]"}),
+            ([], {}, {'domain': "['name']"}),
+            ([], {}, {'order': [{'field': 'nope'}]}),
+            ([], {}, {'order': [{'field': 'child_ids'}]}),
+        ):
+            with self.subTest(groups=groups, sections=sections, data=data), self.assertRaises(ValidationError):
+                self.env['emerald.report'].create({
+                    'name': "x", 'model_id': model_id, 'definition': self.grouped_definition(groups, sections, **data),
+                })
+
     def test_margins_must_leave_room(self):
         definition = default_definition()
         definition['page'].update(margin_left=300, margin_right=300)
@@ -111,7 +168,7 @@ class TestDefinition(EmeraldReportsCommon):
         self.assertEqual(report.definition, normalize_definition(self.env, default_definition()))
 
     def test_default_from_context_is_validated(self):
-        reports = self.env['emerald.report'].with_context(default_definition={'version': 1})
+        reports = self.env['emerald.report'].with_context(default_definition={'version': 2})
         with self.assertRaises(ValidationError):
             reports.create({'name': "New", 'model_id': self.env['ir.model']._get_id('res.partner')})
 

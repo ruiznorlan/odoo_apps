@@ -10,12 +10,17 @@ record rules, field groups and active companies apply as in any other view.
 from collections import defaultdict
 
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tools.misc import format_date, format_datetime, formatLang
 
+from .definition import field_paths, parse_domain, summary_specs
+
 NUMERIC_TYPES = {'integer', 'float', 'monetary'}
-SUPPORTED_TYPES = NUMERIC_TYPES | {
-    'boolean', 'char', 'date', 'datetime', 'many2one', 'selection', 'text',
+DATE_TYPES = {'date', 'datetime'}
+SUPPORTED_TYPES = NUMERIC_TYPES | DATE_TYPES | {
+    'boolean', 'char', 'many2one', 'selection', 'text',
 }
+RECORDS_PER_BATCH = 1000
 
 
 class DataSource:
@@ -25,23 +30,27 @@ class DataSource:
         self.env = env
         self.model = env[model_name]
         self.model.check_access('read')
-        self._readers = {path: self._make_reader(path) for path in paths}
-        self._numeric = {
-            path for path in paths if resolve_path(self.model, path)[-1].type in NUMERIC_TYPES
-        }
-        # Fields to fetch on each model crossed by the paths: {('partner_id',): ['name', 'country_id']}
-        self._names_by_parent = defaultdict(list)
+        self._fields = {}
         for path in paths:
-            names = path.split('.')
-            for depth, name in enumerate(names):
-                if name not in self._names_by_parent[tuple(names[:depth])]:
-                    self._names_by_parent[tuple(names[:depth])].append(name)
+            crossed = resolve_path(self.model, path)
+            for field in crossed:
+                env[field.model_name].check_field_access(field, 'read')
+            self._fields[path] = crossed[-1]
+        self._formatters = {path: self._make_formatter(field) for path, field in self._fields.items()}
+        self._currency_names = {
+            path: field.get_currency_field(env[field.model_name])
+            for path, field in self._fields.items()
+            if field.type == 'monetary'
+        }
 
-    def search_ids(self, limit):
-        return self.model.search([], limit=limit).ids
+    def search_ids(self, data, limit):
+        """ Return the ids of the records that match the filter, in order. """
+        domain = parse_domain(self.env, data['domain'])
+        order = ', '.join(f"{item['field']} {item['direction']}" for item in data['order'])
+        return self.model.search(domain, limit=limit, order=f'{order}, id' if order else None).ids
 
-    def load(self, ids):
-        """ Return the records, with the fields of the report already fetched.
+    def load(self, ids, paths):
+        """ Return the records, with the given field paths already fetched.
 
         Fetching also checks the access to the related records. Reading them
         attribute by attribute would not: the ORM returns what is in the cache,
@@ -49,59 +58,87 @@ class DataSource:
 
         :raise AccessError: if the user cannot read one of the related records
         """
+        # Fields to fetch on each model crossed by the paths: {('partner_id',): ['name', 'country_id']}
+        names_by_parent = defaultdict(dict)
+        for path in paths:
+            names = path.split('.')
+            for depth, name in enumerate(names):
+                names_by_parent[tuple(names[:depth])][name] = True
         records = self.model.browse(ids)
         # Shorter paths first, as each one is the way to the next
-        for parents, names in sorted(self._names_by_parent.items(), key=lambda item: len(item[0])):
+        for parents, names in sorted(names_by_parent.items(), key=lambda item: len(item[0])):
             related = records
             for parent in parents:
                 related = related[parent]
             related.check_access('read')
-            related.fetch(names)
+            related.fetch(list(names))
         return records
 
-    def is_numeric(self, path):
-        return path in self._numeric
+    def iter_values(self, ids, paths):
+        """ Yield the tuple of values of ``paths`` for each record. """
+        for start in range(0, len(ids), RECORDS_PER_BATCH):
+            for record in self.load(ids[start:start + RECORDS_PER_BATCH], paths):
+                yield tuple(self.read(record, path) for path in paths)
 
-    def format(self, record, path):
-        """ Return the value of ``path`` as the text to print. """
+    def get_type(self, path):
+        return self._fields[path].type
+
+    def is_numeric(self, path):
+        return self.get_type(path) in NUMERIC_TYPES
+
+    def read(self, record, path):
+        """ Return the value of ``path``, or ``None`` if there is no related record.
+
+        Many2one values are ``(id, name)`` and monetary ones ``(amount, currency id)``.
+        """
         *parents, name = path.split('.')
         for parent in parents:
             record = record[parent]
-        return self._readers[path](record, name) if record else ''
+        if not record:
+            return None
+        field = self._fields[path]
+        if field.type == 'many2one':
+            # Same name, and same visibility, as in any other view
+            return field.convert_to_read(record[name], record) or None
+        if field.type == 'monetary':
+            currency_name = self._currency_names[path]
+            return record[name], (record[currency_name].id if currency_name else False)
+        return record[name]
 
-    def _make_reader(self, path):
-        """ Check the access to ``path`` and return the function that formats it. """
+    def format(self, path, value):
+        """ Return a value obtained with :meth:`read` as the text to print. """
+        return '' if value is None else self._formatters[path](value)
+
+    def format_integer(self, value):
+        return formatLang(self.env, value, digits=0)
+
+    def _make_formatter(self, field):
         env = self.env
-        fields = resolve_path(self.model, path)
-        for field in fields:
-            env[field.model_name].check_field_access(field, 'read')
-        field = fields[-1]
-
         match field.type:
             case 'integer':
-                return lambda record, name: formatLang(env, record[name], digits=0)
+                return lambda value: formatLang(env, value, digits=0)
             case 'float':
                 digits = (field.get_digits(env) or (16, 2))[1]
-                return lambda record, name: formatLang(env, record[name], digits=digits)
+                return lambda value: formatLang(env, value, digits=digits)
             case 'monetary':
-                currency_name = field.get_currency_field(env[field.model_name])
-                return lambda record, name: formatLang(
-                    env, record[name], currency_obj=record[currency_name] if currency_name else None,
+                currencies = env['res.currency']
+                return lambda value: formatLang(
+                    env, value[0], currency_obj=currencies.browse(value[1]) if value[1] else None,
                 )
             case 'boolean':
                 labels = {True: env._("Yes"), False: env._("No")}
-                return lambda record, name: labels[bool(record[name])]
+                return lambda value: labels[bool(value)]
             case 'date':
-                return lambda record, name: format_date(env, record[name]) if record[name] else ''
+                return lambda value: format_date(env, value) if value else ''
             case 'datetime':
-                return lambda record, name: format_datetime(env, record[name], dt_format='short') if record[name] else ''
+                return lambda value: format_datetime(env, value, dt_format='short') if value else ''
             case 'selection':
-                return lambda record, name: field.convert_to_export(record[name], record)
+                labels = dict(field._description_selection(env))
+                return lambda value: str(labels.get(value, value or ''))
             case 'many2one':
-                # Same name, and same visibility, as in any other view
-                return lambda record, name: (field.convert_to_read(record[name], record) or (0, ''))[1] or ''
+                return lambda value: value[1] or ''
             case _:
-                return lambda record, name: record[name] or ''
+                return lambda value: value or ''
 
 
 def resolve_path(model, path):
@@ -124,3 +161,32 @@ def resolve_path(model, path):
     if field.type not in SUPPORTED_TYPES:
         raise ValidationError(env._("The field “%s” has a type that reports cannot print yet.", path))
     return [*fields, field]
+
+
+def check_definition_fields(model, definition):
+    """ Check that the fields of a normalized definition exist and are used properly.
+
+    :raise ValidationError: at the first one that is not right
+    """
+    env = model.env
+    for path in field_paths(definition):
+        resolve_path(model, path)
+    for path, operation in summary_specs(definition):
+        field_type = resolve_path(model, path)[-1].type
+        if (
+            (operation in ('sum', 'average') and field_type not in NUMERIC_TYPES)
+            or (operation in ('minimum', 'maximum') and field_type not in NUMERIC_TYPES | DATE_TYPES)
+        ):
+            raise ValidationError(env._("The field “%s” cannot be summarized with that operation.", path))
+    for group in definition['groups']:
+        field_type = resolve_path(model, group['field'])[-1].type
+        if group['interval'] and field_type not in DATE_TYPES:
+            raise ValidationError(env._("Only dates can be grouped by interval."))
+    for item in definition['data']['order']:
+        field = model._fields.get(item['field'])
+        if field is None or not field.store or not field.column_type:
+            raise ValidationError(env._("The records cannot be sorted by the field “%s”.", item['field']))
+    try:
+        Domain(parse_domain(env, definition['data']['domain'])).validate(model)
+    except (ValueError, TypeError, KeyError) as error:
+        raise ValidationError(env._("The filter of the report is not valid.")) from error

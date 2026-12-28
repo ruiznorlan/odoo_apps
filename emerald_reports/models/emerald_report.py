@@ -6,12 +6,11 @@ from odoo.exceptions import ValidationError
 
 from odoo.addons.emerald_reports.engine import (
     ReportRun,
+    check_definition_fields,
     default_definition,
-    field_paths,
     normalize_definition,
     render_pdf,
 )
-from odoo.addons.emerald_reports.engine.datasource import resolve_path
 
 DEFAULT_MAX_RECORDS = 50000
 
@@ -44,8 +43,7 @@ class EmeraldReport(models.Model):
         for report in self:
             if report.model not in self.env:
                 raise ValidationError(self.env._("The data model of this report is not available."))
-            for path in field_paths(report.definition):
-                resolve_path(self.env[report.model], path)
+            check_definition_fields(self.env[report.model], report.definition)
 
     def _prepare_create_values(self, vals_list):
         # Once completed with the default values, that may come from the context
