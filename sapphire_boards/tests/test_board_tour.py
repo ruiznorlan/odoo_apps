@@ -1,6 +1,8 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from unittest.mock import patch
+
 from odoo import Command
 from odoo.tests import HttpCase, new_test_user, tagged
 
@@ -76,3 +78,18 @@ class TestBoardTour(HttpCase):
         self.assertEqual(goal.options, {'shape': 'gauge'})
         self.assertRecordValues(board.piece_ids.task_ids, [{'name': 'Call', 'is_done': True, 'done_by_id': user.id}])
         self.assertEqual(len(board.piece_ids.filtered(lambda piece: piece.piece_type == 'task')), 2)
+
+    def test_share_board(self):
+        user = new_test_user(self.env, login='sapphire_tour', groups='base.group_user,base.group_allow_export')
+        template = {
+            'id': 'contacts', 'name': 'People', 'description': 'Who they are', 'period': 'year',
+            'pieces': [{
+                'name': 'By country', 'model': 'res.partner', 'piece_type': 'bar', 'groupby': 'country_id', 'date_field': 'none',
+                'x': 0, 'y': 0, 'w': 12, 'h': 12,
+            }],
+        }
+        with patch.object(self.env.registry['sapphire.board'], '_get_templates', lambda self: [template]):
+            self.start_tour('/odoo/sapphire-boards', 'sapphire_boards_share', login='sapphire_tour')
+        boards = self.env['sapphire.board'].search([('owner_id', '=', user.id)], order='id')
+        self.assertRecordValues(boards, [{'name': 'People', 'period': 'year'}, {'name': 'Imported', 'period': 'all'}])
+        self.assertEqual(boards.piece_ids.mapped('name'), ['By country', 'Contacts'])
