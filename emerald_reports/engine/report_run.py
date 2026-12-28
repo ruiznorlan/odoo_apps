@@ -18,13 +18,16 @@ The preview and the PDF draw this same list. In the preview, the texts can also 
 ``link``: ``{'record': id}`` or ``{'group': its position in the list of groups}``.
 """
 
+import copy
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from itertools import accumulate, zip_longest
+from functools import partial
+from itertools import accumulate, pairwise, zip_longest
 
 from odoo import fields
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 from odoo.tools.misc import format_time
 
 from .barcode import LABELS, BarcodeError, draw_barcode, get_text_baseline
@@ -34,6 +37,7 @@ from .datasource import DataSource, resolve_path
 from .definition import (
     COLOR_RE,
     GROUP_SECTIONS,
+    detail_width,
     field_paths,
     image_paths,
     page_size,
@@ -52,12 +56,14 @@ from .pagination import EPSILON, Block, Paginator, section_kind
 from .parameters import ParameterSet
 from .pivot import Pivot
 from .references import fill_text, is_field, parse_references
+from .subreport import Subreport
 from .text_layout import get_growth, get_padding, layout_text
 from .vector import move_items
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
 MAX_TOTAL_CELLS = 200000  # of all the cross-tabs
+MAX_SUBREPORT_BLOCKS = 200000
 INDENT = 12  # points, of the names of a hierarchical group
 SHAPES = ('line', 'box', 'image', 'chart')
 # Without meaning outside of a page
@@ -107,10 +113,15 @@ class ReportRun:
     :param list ids: records to print, all of them by default
     :param Source source: where to read the values, the records of the model by default
     :param ParameterSet parameters: values of this execution, the initial ones by default
+    :param Domain domain: more conditions for the records
+    :param list link_paths: more fields to read
+    :param ReportRun parent: report that prints this one, which has no pages of its own then
+    :param open_subreport: see :class:`Subreport`
     :param image_owner: report as superuser, to print its own uploaded images whoever the user is
     """
 
-    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_owner=None, parameters=None):
+    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_owner=None, parameters=None,
+                 domain=None, link_paths=(), parent=None, open_subreport=None):
         self.env = env
         self.image_owner = image_owner
         self.name = name
@@ -133,26 +144,29 @@ class ReportRun:
         running_totals = self.formulas.get_running_totals(self.paths)
         source = source or DataSource(env, model_name, self.formulas.get_fields(
             [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs),
-             *(path for total in running_totals for path in get_running_paths(total)), *pivot_paths(definition)],
+             *(path for total in running_totals for path in get_running_paths(total)), *pivot_paths(definition), *link_paths],
         ), self.image_paths)
         source.check_definition(definition)
+        self.is_query = not isinstance(source, DataSource)
         self.source = FormulaSource(source, self.formulas, name, self.parameters)
         # With its record, group and totals
         self._conditions = self.formulas.conditions
 
         rules = definition['data']['rules']
+        conditions = [domain] if domain is not None else []
+        if rules:
+            conditions.append(self.parameters.make_domain(env[model_name], rules))
         ids = self.source.search_ids(
-            definition['data'], limit=max_records + 1, ids=ids,
-            domain=self.parameters.make_domain(env[model_name], rules) if rules else None,
+            definition['data'], limit=max_records + 1, ids=ids, domain=Domain.AND(conditions) if conditions else None,
         )
         if len(ids) > max_records:
             raise UserError(env._(
                 "This report has more than %s records, the limit set by the administrator.",
                 self.source.format_integer(max_records),
             ))
-        self.grouping = Grouping(self.source, self.groups, specs, ids, running_totals)
-        self.ids = self.grouping.ids
-
+        self.ids = ids
+        self._specs = specs
+        self._running_totals = running_totals
         page = definition['page']
         self.page_width, self.page_height = page_size(page)
         self.content_width = round(self.page_width - page['margin_left'] - page['margin_right'], 2)
@@ -161,18 +175,53 @@ class ReportRun:
             - self._fixed_height('page_header') - self._fixed_height('page_footer')
         )
         self._text_layouts = {}
+        self._fixed_images = {}
+        self.has_links = False  # of the records
+        self.is_interactive = False  # the subreports on demand can be opened
+        self._subreports = {}
+        self._open_subreport = open_subreport
+        self.pages = []
+        self.parent = parent
+        if parent:
+            # Without grouping: see restrict
+            self.body_height = parent.body_height
+            return
+        self._start(ids)
+        self.pages = self._paginate()
+        self._set_page_count(len(self.pages))
+        self._check_size()
+
+    def _start(self, ids):
+        """ Group the records to print. """
+        self.grouping = Grouping(self.source, self.groups, self._specs, ids, self._running_totals)
+        self.ids = self.grouping.ids
         self._pivot_values = None
         self._charts = {}
         self._chart_tables = {}
         self._cell_count = 0
-        self.has_links = False
+        self._subreport_size = 0  # printed sections
         self._group_numbers = {id(group): number for number, group in enumerate(self.grouping.all_groups)}
         self.images = {}  # the ones of the last composed pages, by key
-        self._fixed_images = {}
         self._specials = self._get_specials()
-        self.pages = self._paginate()
-        self._specials['page_count'] = self.source.format_integer(len(self.pages))
-        self._check_size()
+
+    def _set_page_count(self, count):
+        self._specials['page_count'] = self.source.format_integer(count)
+        for run in {id(block.run): block.run for page in self.pages for block in page.blocks if block.run}.values():
+            run._specials['page_count'] = self._specials['page_count']
+
+    def restrict(self, ids):
+        """ Return the execution of a subreport for some of its records. """
+        run = copy.copy(self)
+        run._start(ids)
+        return run
+
+    def preload(self):
+        """ Read at once the values of all the records, for the executions with some of them. """
+        for start in range(0, len(self.ids), RECORDS_PER_BATCH):
+            self.source.load(self.ids[start:start + RECORDS_PER_BATCH], [
+                *self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in self._specs),
+                *(path for total in self._running_totals for path in get_running_paths(total)), *pivot_paths(self.definition),
+            ])
 
     @property
     def page_count(self):
@@ -240,26 +289,48 @@ class ReportRun:
 
         The page header is printed once, below the one of the report. The page footer is not.
         """
-        blocks = [block for page in self.pages for block in page.blocks if not block.is_repeated]
+        items = self._get_export_items()
         page_header = self.sections['page_header', None]
-        blocks = [item for block in blocks if block.height for item in (block, *self._get_chart_tables(block))]
-        position = sum(section_kind(block.section) == 'report_header' for block in blocks)
+        position = sum(section_kind(block.section) == 'report_header' for block, _run, _inner in items)
         if not page_header['hidden'] and page_header['height']:
-            blocks.insert(position, Block(page_header, page_header['height'], 0, self.grouping.root))
-        for start in range(0, len(blocks), RECORDS_PER_BATCH):
-            batch = blocks[start:start + RECORDS_PER_BATCH]
-            indexes = sorted({block.record for block in batch})
-            records = self._load(indexes)
-            positions = {index: position for position, index in enumerate(indexes)}
-            for block in batch:
-                record = records[positions[block.record]:positions[block.record] + 1]
-                section = block.section
+            header = Block(page_header, page_header['height'], 0, self.grouping.root)
+            items.insert(position, (header, self, header))
+        for start in range(0, len(items), RECORDS_PER_BATCH):
+            batch = items[start:start + RECORDS_PER_BATCH]
+            record_at = _load_records((run, inner.record) for _block, run, inner in batch)
+            for block, run, inner in batch:
+                record = record_at(run, inner.record)
+                section = inner.section
                 if section['type'] == 'page_header' and 'conditions' in section:
-                    section = self._apply_section_conditions(section, record, block.record, block.group)
+                    section = run._apply_section_conditions(section, record, inner.record, inner.group)
                     if section['hidden']:
                         continue
-                yield self._make_printed_section(section, block, record)
+                printed = run._make_printed_section(section, inner, record)
+                if block.run:
+                    printed.level = self._get_level(block)
+                    printed.contents = [
+                        ({**element, 'x': element['x'] + block.left}, content) for element, content in printed.contents
+                    ]
+                yield printed
             self.env.invalidate_all()
+
+    def _get_export_items(self):
+        """ Return the printed blocks, with the data of the charts below them.
+
+        Each one is ``(block, run, block of that run)``: they only differ in the subreports.
+        """
+        items = []
+        for block in (block for page in self.pages for block in page.blocks if block.height and not block.is_repeated):
+            run, inner = block.run or self, block.inner or block
+            items += [(block, run, item) for item in (inner, *run._get_chart_tables(inner))]
+        return items
+
+    def _get_level(self, block):
+        """ Return how many groups contain a block. """
+        kind = section_kind(block.section)
+        if kind in GROUP_SECTIONS:
+            return block.group.position + (block.run is not None)
+        return len(self.grouping.groups_by_record[block.record]) if kind == 'detail' and self.record_count else 0
 
     def _make_printed_section(self, section, block, record):
         contents = []
@@ -273,12 +344,7 @@ class ReportRun:
             contents.append((
                 element, None if element['type'] in SHAPES else self.get_content(element, record, block.record, block.group),
             ))
-        level = 0
-        if section_kind(section) in GROUP_SECTIONS:
-            level = block.group.position
-        elif section['type'] == 'detail' and self.record_count:
-            level = len(self.grouping.groups_by_record[block.record])
-        return PrintedSection(section['type'], block.height, _get_background(section, block.record), level, contents)
+        return PrintedSection(section['type'], block.height, _get_background(section, block.record), self._get_level(block), contents)
 
     def iter_records(self):
         """ Yield ``(index, record)`` in the order of the report, reading them in batches. """
@@ -317,10 +383,12 @@ class ReportRun:
         if self.body_height < 0:
             raise UserError(self.env._("The sections are taller than the page. Reduce their height or the margins."))
         blocks = self._make_blocks()
+        if self.definition['page']['columns'] > 1:
+            self._arrange_columns(blocks)
         paginator = Paginator(self.env, self.body_height, {
             level for level, group in enumerate(self.groups) if group['repeat_header']
         })
-        heights = list(accumulate((block.height for block in blocks), initial=0))
+        heights = list(accumulate((block.advance for block in blocks), initial=0))
         last_blocks = self._get_last_blocks(blocks)
         for index, block in enumerate(blocks):
             available = self.body_height - sum(
@@ -355,6 +423,28 @@ class ReportRun:
             return options[-1]
         return next((height for height in options if height <= available + EPSILON), options[-1])
 
+    def _arrange_columns(self, blocks):
+        """ Place the details that follow each other in rows. All the ones of a row are as tall as the tallest. """
+        columns = self.definition['page']['columns']
+        rows, previous = [], None
+        for block in blocks:
+            if block.section['type'] == 'detail':
+                if (
+                    previous and len(rows[-1]) < columns
+                    and not block.section['new_page_before'] and not previous.section['new_page_after']
+                ):
+                    rows[-1].append(block)
+                else:
+                    rows.append([block])
+                previous = block
+            else:
+                previous = None
+        width = detail_width(self.definition) + self.definition['page']['column_gap']
+        for row in rows:
+            height = max(block.height for block in row)
+            for column, block in enumerate(row):
+                block.column, block.left, block.height = column, column * width, height
+
     def _get_last_blocks(self, blocks):
         """ Return the index of the last block of each group, by ``id``. """
         result = {}
@@ -377,11 +467,11 @@ class ReportRun:
         # Sections whose height, or whether they are printed, depends on their content
         flexible = {
             key for key, section in self.sections.items()
-            if section.get('suppress_blank') or any(element['type'] == 'crosstab' for element in section['elements'])
+            if section.get('suppress_blank') or any(map(_is_flow, section['elements']))
             or (key[0] not in ('page_header', 'page_footer') and any(map(can_grow, section['elements'])))
         }
         reads_records = any(
-            element['type'] == 'field' or (element['type'] in ('text', 'barcode') and parse_references(element['text']))
+            element['type'] == 'field' or parse_references(element.get('text', ''))
             or element.get('conditions')
             for key in flexible for element in self.sections[key]['elements']
         ) or any('conditions' in section for section in self.sections.values())
@@ -399,7 +489,7 @@ class ReportRun:
             if section['hidden'] or not section['height']:
                 return
             record = records[index - first:index - first + 1]
-            if any(element['type'] == 'crosstab' for element in section['elements']):
+            if any(map(_is_flow, section['elements'])):
                 blocks.extend(self._split_section(section, record, index, group))
                 return
             height = section['height']
@@ -451,12 +541,12 @@ class ReportRun:
         return paths, rows[group.start:group.end]
 
     def _split_section(self, section, record, index, group):
-        """ Return the blocks of a section with cross-tabs: each one of their rows can go on another page.
+        """ Return the blocks of a section with cross-tabs or subreports: each one of their rows can go on another page.
 
         A table takes the whole width: the elements beside it are printed above.
         """
-        tables = sorted((element for element in section['elements'] if element['type'] == 'crosstab'), key=lambda element: element['y'])
-        others = [element for element in section['elements'] if element['type'] != 'crosstab']
+        tables = sorted((element for element in section['elements'] if _is_flow(element)), key=lambda element: element['y'])
+        others = [element for element in section['elements'] if not _is_flow(element)]
         blocks = []
         offset = 0
 
@@ -484,7 +574,9 @@ class ReportRun:
             offset = end
             if 'conditions' in table:
                 table = self._apply_conditions(table, record, index, group)  # noqa: PLW2901
-            if table and group.end > group.start:
+            if table and table['type'] == 'subreport':
+                blocks.extend(self._make_subreport_blocks(section, table, index, group))
+            elif table and group.end > group.start:
                 blocks.extend(self._make_table_blocks(section, table, index, group))
         add_part(others, section['height'] - offset)
         if section['type'] == 'group_header' and blocks and blocks[0].section['type'] == 'table':
@@ -499,8 +591,9 @@ class ReportRun:
         result = []
         for part in make_crosstab(self.source, table, self._get_pivot_values(group), self.content_width):
             blocks, headers = [], ()
-            self._cell_count += sum(len(row.elements) for row in part.rows)
-            if self._cell_count > MAX_TOTAL_CELLS:
+            report = self.parent or self
+            report._cell_count += sum(len(row.elements) for row in part.rows)
+            if report._cell_count > MAX_TOTAL_CELLS:
                 raise UserError(self.env._("The cross-tabs of this report have too many cells. Filter the records."))
             for row in (*part.headers, *part.rows):
                 is_header = len(headers) < len(part.headers)
@@ -526,6 +619,84 @@ class ReportRun:
                             block.headers = headers[1:]
             result += blocks
         return result
+
+    # -------------------------------------------------------------------------
+    # Subreports
+    # -------------------------------------------------------------------------
+
+    def _get_subreport(self, element):
+        if element['id'] not in self._subreports:
+            self._subreports[element['id']] = Subreport(self, element, partial(self._open_subreport, parent=self))
+        return self._subreports[element['id']]
+
+    def get_subreport_options(self, element_id, index):
+        """ Return what is needed to open a subreport on demand: its id, and :meth:`Subreport.get_options`. """
+        element = next((
+            element for section in self.definition['sections'] for element in section['elements']
+            if element['type'] == 'subreport' and element['id'] == element_id and element['report_id']
+        ), None)
+        if element is None or not (0 <= index < self.record_count or not element['links']):
+            raise UserError(self.env._("There is no subreport to open."))
+        return element['report_id'], *self._get_subreport(element).get_options(index)
+
+    def _make_subreport_blocks(self, section, element, index, group):
+        run = self._get_subreport(element).get_run(index) if element['report_id'] else None
+        if run is None:
+            return []
+        blocks, headers = [], ()
+        body = run.get_body()
+        self._subreport_size += len(body)
+        if self._subreport_size > MAX_SUBREPORT_BLOCKS:
+            raise UserError(self.env._("The subreports of this report are too long. Filter the records, or link them."))
+        for inner in body:
+            block = Block({
+                'type': 'table', 'part_of': section['type'], 'height': inner.height, 'elements': inner.section['elements'],
+                'hidden': False, 'background': None, **({'group': section['group']} if 'group' in section else {}),
+            }, inner.height, index, group, headers=headers, run=run, inner=inner, left=element['x'])
+            blocks.append(block)
+            if inner.section['type'] == 'page_header':
+                headers = (block,)
+        for block, following in reversed(list(pairwise(blocks))):
+            if section_kind(block.inner.section) in ('report_header', 'page_header', 'group_header'):
+                # Not alone at the end of a page
+                block.needed = block.height + max(following.height, following.needed)
+        return blocks
+
+    def get_body(self):
+        """ Return the blocks of a subreport. Its page header, that has the titles of the columns, goes once at the beginning. """
+        blocks = self._make_blocks()
+        header = self.sections['page_header', None]
+        if 'conditions' in header:
+            header = self._apply_section_conditions(header, self._load([0]), 0, self.grouping.root)
+        if not header['hidden'] and header['height']:
+            position = sum(section_kind(block.section) == 'report_header' for block in blocks)
+            blocks.insert(position, Block(header, header['height'], 0, self.grouping.root))
+        return blocks
+
+    # -------------------------------------------------------------------------
+    # Alerts
+    # -------------------------------------------------------------------------
+
+    def get_alerts(self, limit=1000):
+        """ Return the alerts with some record that meets their condition.
+
+        Each one has the ``message`` of the first of them, how many they are (``count``) and the first ``ids``.
+        """
+        alerts = {}
+        if not self.definition['alerts'] or not self.record_count:
+            return []
+        for index, record in self.iter_records():
+            context = FormulaContext(self.source, record, self, index, self.grouping.root)
+            for number, alert in enumerate(self.definition['alerts']):
+                if not context.evaluate(self._conditions['alert', number]['alert']):
+                    continue
+                if number not in alerts:
+                    message = self.get_content({'type': 'text', 'text': alert['message']}, record, index, self.grouping.root).texts[0]
+                    alerts[number] = {'name': alert['name'], 'message': message, 'count': 0, 'ids': []}
+                alerts[number]['count'] += 1
+                if len(alerts[number]['ids']) < limit:
+                    alerts[number]['ids'].append(self.ids[index])
+        return [alerts[number] for number in sorted(alerts)]
 
     def _get_chart_tables(self, block):
         """ Return the blocks with the data of the charts of a section, for the files without the drawing. """
@@ -557,10 +728,10 @@ class ReportRun:
 
     def get_table_cells(self):
         """ Return the cells of the cross-tabs and of the data of the charts, one per position. """
-        blocks = [block for page in self.pages for block in page.blocks if not block.is_repeated]
         cells = [
-            element for block in blocks for item in (block, *self._get_chart_tables(block)) if item.section['type'] == 'table'
-            for element in item.section['elements'] if element['type'] == 'cell'
+            {**element, 'x': element['x'] + block.left} if block.run else element for block, _run, item in self._get_export_items()
+            if item.section['type'] == 'table' or block.run
+            for element in item.section['elements'] if element['type'] == 'cell' or (block.run and element['type'] not in SHAPES)
         ]
         return list({(element['x'], element['width']): element for element in cells}.values())
 
@@ -611,15 +782,15 @@ class ReportRun:
         )
 
     def _compose(self, pages):
-        indexes = sorted({0} | {block.record for page in pages for block in page.blocks})
-        records = self._load(indexes, self.image_paths)
         self.images = {}
-        positions = {index: position for position, index in enumerate(indexes)}
-
-        def record_at(index):
-            position = positions[index]
-            return records[position:position + 1]
-
+        items = [(self, 0)]
+        for page in pages:
+            for block in page.blocks:
+                items.append((self, block.record))
+                if block.run:
+                    block.run.images = self.images
+                    items.append((block.run, block.inner.record))
+        record_at = _load_records(items, with_images=True)
         return [self._compose_page(page, record_at) for page in pages]
 
     def _compose_page(self, page, record_at):
@@ -634,31 +805,40 @@ class ReportRun:
         first = body[0].record if body and page.number > 1 else 0
         last = body[-1].record if body else 0
 
-        def add(section, height, index, group):
+        def add(section, height, index, group, run=self, left=0):
             nonlocal top
-            record = record_at(index)
+            record = record_at(run, index)
             if 'conditions' in section and section['type'] in ('page_header', 'page_footer'):
                 # The other ones were calculated with their block. These two keep their height
                 if section['hidden']:
                     return
-                section = self._apply_section_conditions(section, record, index, group)
+                section = run._apply_section_conditions(section, record, index, group)
                 if section['hidden']:
                     top += height
                     return
             if section['hidden']:
                 return
-            layout, _height = self._layout_section(section, record, index, group, page)
-            self._add_items(items, section, height, top, layout, index, record, group)
+            layout, _height = run._layout_section(section, record, index, group, page)
+            width = min(run.content_width, self.content_width - left) if run is not self or left else self.content_width
+            if section['type'] == 'detail' and run.definition['page']['columns'] > 1:
+                width = detail_width(run.definition)
+            run._add_items(items, section, height, top, layout, index, record, group, margins['margin_left'] + left, width)
             top += height
+
+        def add_block(block):
+            nonlocal top
+            if block.column:
+                top -= block.height
+            inner = block.inner or block
+            add(inner.section, inner.height, inner.record, inner.group, block.run or self, block.left)
 
         blocks = list(page.blocks)
         while page.number == 1 and blocks and section_kind(blocks[0].section) == 'report_header':
-            header = blocks.pop(0)
-            add(header.section, header.height, header.record, header.group)
+            add_block(blocks.pop(0))
         page_header = self.sections['page_header', None]
         add(page_header, page_header['height'], first, root)
         for block in blocks:
-            add(block.section, block.height, block.record, block.group)
+            add_block(block)
         page_footer = self.sections['page_footer', None]
         top = self.page_height - margins['margin_bottom'] - page_footer['height']
         add(page_footer, page_footer['height'], last, root)
@@ -790,7 +970,7 @@ class ReportRun:
         match element['type']:
             case 'cell':
                 return Content(**element['content'])
-            case 'text' | 'barcode':
+            case 'text' | 'barcode' | 'subreport':
                 is_code = element['type'] == 'barcode'
                 # A reader must find the number as it is
                 options = {'thousands': False, 'symbol': False} if is_code else None
@@ -894,23 +1074,28 @@ class ReportRun:
 
     def _get_link(self, element, index, group):
         """ Return what can be opened from an element: its record, or the ones that it summarizes. """
+        if element['type'] == 'subreport':
+            return {'subreport': element['id'], 'index': index} if self.is_interactive and element['report_id'] else None
+        if self.parent:
+            # Its groups are not those of the page
+            is_record = element['type'] == 'field' and group is self.grouping.root and self.parent.is_interactive and self.model_name in self.env
+            return {'record': self.ids[index], 'model': self.model_name} if is_record and not self.is_query and self.record_count else None
         if not self.has_links or not self.record_count:
             return None
         if element['type'] == 'summary':
             return {'group': self._group_numbers[id(group)]}
         return {'record': self.ids[index]} if element['type'] == 'field' and group is self.grouping.root else None
 
-    def _add_items(self, items, section, height, top, layout, index, record, group):
+    def _add_items(self, items, section, height, top, layout, index, record, group, left, section_width):
         def add_rect(x, y, width, height, color):
             items.append({
                 'type': 'rect', 'x': round(x, 2), 'y': round(y, 2),
                 'width': round(width, 2), 'height': round(height, 2), 'color': color,
             })
 
-        left = self.definition['page']['margin_left']
         background = _get_background(section, index)
         if background and height:
-            add_rect(left, top, self.content_width, height, background)
+            add_rect(left, top, section_width, height, background)
         for placed in layout:
             element, style = placed.element, placed.element['style']
             x, y, width = left + element['x'], top + element['y'] + placed.shift, element['width']
@@ -987,15 +1172,46 @@ def _get_background(section, index):
 
 
 def _depends_on_page(element):
-    return element.get('special') in PAGE_SPECIALS or (element['type'] in ('text', 'barcode') and any(
-        is_special and name in PAGE_SPECIALS for is_special, name in parse_references(element['text'])
-    ))
+    return element.get('special') in PAGE_SPECIALS or any(
+        is_special and name in PAGE_SPECIALS for is_special, name in parse_references(element.get('text', ''))
+    )
 
 
 def _prints_group_name(element):
     return element.get('special') == 'group_name' or (
         element['type'] == 'text' and (True, 'group_name') in parse_references(element['text'])
     )
+
+
+def _is_flow(element):
+    """ Whether an element is printed as rows that can go on several pages. """
+    return element['type'] == 'crosstab' or (element['type'] == 'subreport' and not element['on_demand'])
+
+
+def _load_records(items, with_images=False):
+    """ Read at once the records of several executions.
+
+    :param items: ``(run, index of the record)``
+    :return: function that returns one of them, empty if there are none
+    """
+    runs, ids = {}, {}
+    for run, index in items:
+        # The ones of a subreport share its source
+        key = id(run.source)
+        runs[key] = run
+        if index < run.record_count:
+            ids.setdefault(key, {})[run.ids[index]] = True
+    loaded = {}
+    for key, run in runs.items():
+        found = list(ids.get(key, ()))
+        records = run.source.load(found, [*run.paths, *(run.image_paths if with_images else ())])
+        loaded[key] = records, {record_id: position for position, record_id in enumerate(found)}
+
+    def record_at(run, index):
+        records, positions = loaded[id(run.source)]
+        position = positions[run.ids[index]] if index < run.record_count else len(positions)
+        return records[position:position + 1]
+    return record_at
 
 
 def can_grow(element):

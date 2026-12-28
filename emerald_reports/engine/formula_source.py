@@ -29,6 +29,7 @@ CONDITION_TYPES = {
     'hidden': 'boolean', 'bold': 'boolean', 'italic': 'boolean', 'underline': 'boolean',
     'new_page_before': 'boolean', 'new_page_after': 'boolean',
     'color': 'text', 'background': 'text', 'border_color': 'text',
+    'alert': 'boolean',
     'running': 'boolean',  # records that a running total takes
 }
 
@@ -60,6 +61,8 @@ class FormulaSet:
             if name.startswith('#'):
                 self._check_type('running', formula)
                 self._check_record_formula(formula)
+        for number, alert in enumerate(definition['alerts']):
+            self.conditions['alert', number] = {'alert': self.parse_condition('alert', alert['condition'])}
         for section in definition['sections']:
             self._parse_conditions(('section', section['type'], section.get('group')), section)
             for element in section['elements']:

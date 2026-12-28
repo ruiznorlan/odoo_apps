@@ -5,10 +5,12 @@ from .datasource import DataSource, check_definition_fields, resolve_path
 from .definition import (
     DEFINITION_VERSION,
     ELEMENT_CONDITIONS,
+    RECORD_TARGET,
     SECTION_CONDITIONS,
     attachment_ids,
     default_definition,
     normalize_definition,
+    subreport_elements,
     upgrade_definition,
 )
 from .docx import render_docx

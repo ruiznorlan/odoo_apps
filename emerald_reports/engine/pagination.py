@@ -24,6 +24,15 @@ class Block:
     is_repeated: bool = False
     needed: float = 0  # room for it and for what goes with it
     headers: tuple = ()  # blocks to print again above it when it begins a page
+    column: int = 0  # of the detail, when several of them share a row
+    run: object = None  # ReportRun of the subreport to which it belongs
+    inner: object = None  # the Block of that subreport
+    left: float = 0  # from the left margin
+
+    @property
+    def advance(self):
+        """ Height that it takes from the page. """
+        return 0 if self.column else self.height
 
 
 def section_kind(section):
@@ -61,6 +70,10 @@ class Paginator:
             height of the block when it cannot be the last one
         """
         section = block.section
+        if block.column:
+            # Beside the previous one
+            self.pages[-1].blocks.append(block)
+            return
         if block.height > self.body + EPSILON:
             raise UserError(self.env._("The sections are taller than the page. Reduce their height or the margins."))
         if needed > self.body + EPSILON:
@@ -89,7 +102,10 @@ class Paginator:
 
     def get_repeated_headers(self, block):
         """ Return the headers to print again when ``block`` begins a page: those of the groups that continue. """
-        match block.section['type']:
+        section_type = block.section['type']
+        if section_type == 'table' and section_kind(block.section) == 'detail':
+            section_type = 'detail'
+        match section_type:
             case 'detail':
                 positions = len(self._last_headers) and max(self._last_headers) + 1
             case 'group_header':

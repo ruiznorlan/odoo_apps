@@ -30,7 +30,7 @@ PAGE_FORMATS = {
 }
 ORIENTATIONS = ('portrait', 'landscape')
 MARGINS = ('margin_top', 'margin_right', 'margin_bottom', 'margin_left')
-ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line', 'box', 'image', 'barcode', 'chart', 'crosstab')
+ELEMENT_TYPES = ('text', 'field', 'summary', 'special', 'line', 'box', 'image', 'barcode', 'chart', 'crosstab', 'subreport')
 # They summarize the records of their section on their own
 PIVOT_TYPES = ('chart', 'crosstab')
 BARCODE_SYMBOLOGIES = ('qr', 'code128', 'code39', 'ean13', 'ean8', 'upca', 'itf')
@@ -66,6 +66,10 @@ MAX_GROUPS_SHOWN = 10000
 MAX_TABLE_ROWS = 2  # fields in the rows of a cross-tab
 MAX_TABLE_VALUES = 3
 MAX_LABEL_LENGTH = 200
+MAX_LINKS = 5
+MAX_ALERTS = 10
+MAX_COLUMNS = 10  # of the detail
+MIN_COLUMN_WIDTH = 20
 
 PARAMETER_TYPES = ('text', 'number', 'date', 'boolean', 'record')
 RULE_OPERATORS = ('=', '!=', '<', '<=', '>', '>=', 'ilike', 'child_of')
@@ -91,6 +95,7 @@ NAME_RES = {
     '?': re.compile(r'[A-Za-z]\w{0,63}(\.(from|to))?', re.ASCII),
 }
 PREFIXES = tuple(NAME_RES)
+RECORD_TARGET = ':record_id'  # of the query of a subreport
 MODEL_NAME_RE = re.compile(r'[a-z0-9_]+(\.[a-z0-9_]+)*', re.ASCII)
 
 
@@ -117,13 +122,31 @@ def section_keys(groups):
 def field_paths(definition):
     """ Return the distinct field paths printed as text, in order. """
     paths = []
+    texts = [alert['message'] for alert in definition['alerts']]
     for section in definition['sections']:
         for element in section['elements']:
             if element['type'] == 'field':
                 paths.append(element['field'])
-            elif element['type'] in ('text', 'barcode'):
-                paths.extend(name for is_special, name in parse_references(element['text']) if not is_special)
+            elif element['type'] == 'subreport':
+                paths.extend(link['value'] for link in element['links'])
+            if 'text' in element:
+                texts.append(element['text'])
+    paths += [name for text in texts for is_special, name in parse_references(text) if not is_special]
     return list(dict.fromkeys(paths))
+
+
+def subreport_elements(definition):
+    """ Return the objects that print, or open, another report. """
+    return [
+        element for section in definition['sections'] for element in section['elements'] if element['type'] == 'subreport'
+    ]
+
+
+def detail_width(definition):
+    """ Return the width of each column of the detail. """
+    page = definition['page']
+    width = page_size(page)[0] - page['margin_left'] - page['margin_right']
+    return round((width - page['column_gap'] * (page['columns'] - 1)) / page['columns'], 2)
 
 
 def pivot_elements(definition):
@@ -310,6 +333,11 @@ class _Normalizer:
             self._fail()
         if sum(len(self._expect(section.get('elements'), list)) for section in sections) > MAX_ELEMENTS:
             raise ValidationError(self.env._("A report cannot have more than %s objects.", MAX_ELEMENTS))
+        if page['columns'] > 1 and any(
+            element.get('type') == 'subreport' and not element.get('on_demand')
+            for section in sections if section['type'] == 'detail' for element in section['elements'] if isinstance(element, dict)
+        ):
+            raise ValidationError(self.env._("A detail with several columns cannot contain subreports."))
         return {
             'version': DEFINITION_VERSION,
             'page': page,
@@ -318,6 +346,7 @@ class _Normalizer:
             'formulas': formulas,
             'running_totals': running_totals,
             'groups': groups,
+            'alerts': self._alerts(definition.get('alerts', [])),
             'sections': [self._section(section) for section in sections],
         }
 
@@ -361,6 +390,13 @@ class _Normalizer:
             or height - result['margin_top'] - result['margin_bottom'] < 36
         ):
             raise ValidationError(self.env._("The margins leave no room to print."))
+        # The detail goes several times across the page
+        columns = page.get('columns', 1)
+        if type(columns) is not int or not 1 <= columns <= MAX_COLUMNS:
+            self._fail()
+        result.update({'columns': columns, 'column_gap': self._number(page.get('column_gap', 0))})
+        if columns > 1 and detail_width({'page': result}) < MIN_COLUMN_WIDTH:
+            raise ValidationError(self.env._("The columns of the detail are too narrow."))
         return result
 
     def _data(self, data, parameters):
@@ -524,6 +560,24 @@ class _Normalizer:
             raise ValidationError(self.env._("Two formulas have the same name."))
         return result
 
+    def _alerts(self, alerts):
+        """ Return what is told to whoever opens the report, if a record meets a condition. """
+        if len(self._expect(alerts, list)) > MAX_ALERTS:
+            raise ValidationError(self.env._("A report cannot have more than %s alerts.", MAX_ALERTS))
+        result = []
+        for alert in alerts:
+            result.append({
+                'name': self._label(self._expect(alert, dict).get('name')),
+                'condition': self._formula(alert.get('condition')),
+                'message': self._label(alert.get('message')),
+            })
+            for is_special, name in parse_references(result[-1]['message']):
+                if is_special:
+                    self._special(name, 'detail')
+                else:
+                    self._path(name, PREFIXES)
+        return result
+
     def _formula(self, text):
         if len(self._expect(text, str)) > MAX_FORMULA_LENGTH:
             raise ValidationError(self.env._("The formula is too long."))
@@ -628,8 +682,10 @@ class _Normalizer:
         }
         if conditions := self._conditions(element.get('conditions', {}), ELEMENT_CONDITIONS):
             result['conditions'] = conditions
-        if element_type in ('text', 'barcode'):
-            text = self._expect(element.get('text'), str)
+        if element_type == 'subreport':
+            result.update(self._subreport(element, section_type))
+        if element_type in ('text', 'barcode', 'subreport'):
+            text = self._expect(element.get('text', '' if element_type == 'subreport' else None), str)
             if len(text) > MAX_TEXT_LENGTH:
                 raise ValidationError(self.env._("A text cannot have more than %s characters.", MAX_TEXT_LENGTH))
             result['text'] = text
@@ -674,6 +730,32 @@ class _Normalizer:
         if element_type in ('text', 'field', 'summary') and section_type not in ('page_header', 'page_footer'):
             result['can_grow'] = self._expect(element.get('can_grow', False), bool)
         return result
+
+    def _subreport(self, element, section_type):
+        if section_type in ('page_header', 'page_footer'):
+            raise ValidationError(self.env._("A subreport cannot be placed in the header nor the footer of the page."))
+        report_id = element.get('report_id')
+        if report_id is not None and (type(report_id) is not int or not 0 < report_id < 2**31):
+            self._fail()
+        links = self._expect(element.get('links', []), list)
+        if len(links) > MAX_LINKS:
+            self._fail()
+        result = {
+            'report_id': report_id,
+            'links': [{
+                # A field or a parameter of the subreport, or the document of its query
+                'target': self._link_target(self._expect(link, dict).get('target')),
+                'value': self._path(link.get('value'), '@?'),
+            } for link in links],
+            # Only its text is printed. It is opened with a click
+            'on_demand': self._expect(element.get('on_demand', False), bool),
+        }
+        if len({link['target'] for link in result['links']}) != len(links):
+            raise ValidationError(self.env._("A field of a subreport can only be linked once."))
+        return result
+
+    def _link_target(self, target):
+        return target if target == RECORD_TARGET else self._path(target, '?')
 
     def _dimension(self, dimension):
         """ Return what a chart or a cross-tab groups by. """

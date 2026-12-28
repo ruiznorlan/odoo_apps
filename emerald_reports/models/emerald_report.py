@@ -2,6 +2,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import copy
+from functools import partial
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -10,6 +11,7 @@ from odoo.fields import Command
 from odoo.addons.emerald_reports.engine import (
     ELEMENT_CONDITIONS,
     MAX_QUERY_LENGTH,
+    RECORD_TARGET,
     SECTION_CONDITIONS,
     Column,
     FormulaSet,
@@ -32,6 +34,7 @@ from odoo.addons.emerald_reports.engine import (
     render_xlsx,
     render_xlsx_data,
     resolve_path,
+    subreport_elements,
 )
 
 DEFAULT_MAX_RECORDS = 50000
@@ -155,6 +158,50 @@ class EmeraldReport(models.Model):
                 raise ValidationError(self.env._("The data model of this report is not available."))
             if report.model_id:  # otherwise, see _check_source
                 check_definition_fields(self.env[report.model], report.definition)
+
+    @api.constrains('definition')
+    def _check_subreports(self):
+        # The constraints run as superuser
+        Report = self.with_env(self.env(su=False, user=self.env.uid))
+        for report in self:
+            ids = {element['report_id'] for element in subreport_elements(report.definition) if element['report_id']}
+            if not ids:
+                continue
+            if report.id in ids:
+                raise ValidationError(self.env._("A report cannot contain itself."))
+            subreports = Report.browse(ids)
+            if subreports.exists() != subreports or subreports._filtered_access('read') != subreports:
+                raise ValidationError(self.env._("One of the subreports does not exist, or you cannot open it."))
+            for element in subreport_elements(report.definition):
+                if element['report_id']:
+                    subreports.browse(element['report_id'])._check_links(element['links'])
+
+    def _get_subreports(self):
+        """ Return the reports that this one prints. """
+        self.ensure_one()
+        return self.browse({element['report_id'] for element in subreport_elements(self.definition) if element['report_id']}).exists()
+
+    def _check_links(self, links):
+        """ Check that the report can be printed inside another one, and what it is linked by. """
+        report = self.sudo()
+        if subreport_elements(report.definition):
+            raise ValidationError(self.env._("“%s” already contains subreports. It cannot be placed in another report.", report.name))
+        parameters = {parameter['name']: parameter for parameter in report.definition.get('parameters', [])}
+        uses_document = report.source_type == 'sql' and bool(report.model_id)
+        for link in links:
+            target = link['target']
+            if target == RECORD_TARGET:
+                is_valid = uses_document
+            elif target.startswith('?'):
+                is_valid = target[1:] in parameters and not parameters[target[1:]]['range']
+            else:
+                is_valid = report.source_type == 'model'
+                if is_valid:
+                    resolve_path(self.env[report.model], target)
+            if not is_valid:
+                raise ValidationError(self.env._("“%(report)s” cannot be linked by “%(target)s”.", report=report.name, target=target))
+        if uses_document and RECORD_TARGET not in [link['target'] for link in links]:
+            raise ValidationError(self.env._("“%s” prints a document: link its document with a field of this report.", report.name))
 
     def _prepare_create_values(self, vals_list):
         # Once completed with the default values, that may come from the context
@@ -301,16 +348,18 @@ class EmeraldReport(models.Model):
         return ParameterSet(self.env, self._read_definition(definition), values, is_draft=True).describe()
 
     @api.readonly
-    def get_page(self, number=1, definition=None, parameters=None, with_groups=False):
+    def get_page(self, number=1, definition=None, parameters=None, with_groups=False, record_ids=None):
         """ Return one composed page and the size of the report.
 
         :param int number: page to compose, moved to the last one if there are fewer
         :param dict definition: unsaved definition to use instead of the stored one,
             only for the users that could save it
         :param dict parameters: values of the parameters, the initial ones by default
-        :param bool with_groups: also return the groups, with their page
+        :param bool with_groups: also return the groups, with their page, and the alerts
+        :param list record_ids: records to print, all of them by default
         """
-        run = self._prepare_preview(definition, parameters)
+        run = self._prepare_preview(definition, parameters, record_ids)
+        run.is_interactive = True
         # The rows of a query are not records
         run.has_links = self.source_type == 'model'
         number = min(max(int(number), 1), run.page_count)
@@ -323,23 +372,33 @@ class EmeraldReport(models.Model):
             'height': run.page_height,
             'items': run.compose_page(number),
             'images': {key: image.data_uri for key, image in run.images.items()},
-            **({'groups': run.get_outline(MAX_GROUPS_IN_OUTLINE)} if with_groups else {}),
+            **({
+                'groups': run.get_outline(MAX_GROUPS_IN_OUTLINE),
+                'alerts': [{**alert, 'ids': alert['ids'] if run.has_links else []} for alert in run.get_alerts()],
+            } if with_groups else {}),
         }
 
-    def _prepare_preview(self, definition, parameters):
+    def _prepare_preview(self, definition, parameters, record_ids=None):
         self.ensure_one()
         if definition is not None:
             self.check_access('write')
-        return self._prepare_run(definition, parameters=parameters)
+        return self._prepare_run(definition, self._clean_record_ids(record_ids), parameters=parameters)
+
+    def _clean_record_ids(self, record_ids):
+        if record_ids is not None and not (
+            isinstance(record_ids, list) and all(type(record_id) is int and 0 < record_id < 2**31 for record_id in record_ids)
+        ):
+            raise UserError(self.env._("The records to print are not valid."))
+        return record_ids
 
     @api.readonly
-    def find_text(self, text, definition=None, parameters=None):
+    def find_text(self, text, definition=None, parameters=None, record_ids=None):
         """ Return where a text is printed, as in :meth:`ReportRun.find_text`. The other arguments are the ones of :meth:`get_page`. """
         text = str(text or '').strip()[:MAX_SEARCH_LENGTH]
-        return self._prepare_preview(definition, parameters).find_text(text, MAX_MATCHES) if text else []
+        return self._prepare_preview(definition, parameters, record_ids).find_text(text, MAX_MATCHES) if text else []
 
     @api.readonly
-    def get_group_action(self, number, definition=None, parameters=None):
+    def get_group_action(self, number, definition=None, parameters=None, record_ids=None):
         """ Return the action that opens the records of a group, the ones that its totals add up.
 
         :param int number: group of the links of :meth:`get_page`; the first one is the whole report
@@ -347,7 +406,7 @@ class EmeraldReport(models.Model):
         self.ensure_one()
         if self.source_type != 'model':
             raise UserError(self.env._("The rows of a query cannot be opened."))
-        run = self._prepare_preview(definition, parameters)
+        run = self._prepare_preview(definition, parameters, record_ids)
         name, ids = run.get_group_ids(int(number))
         return {
             'type': 'ir.actions.act_window',
@@ -358,14 +417,31 @@ class EmeraldReport(models.Model):
             'context': {'active_test': False, 'create': False},
         }
 
-    def _render(self, file_format, parameters=None):
+    @api.readonly
+    def get_subreport_action(self, element_id, index, definition=None, parameters=None, record_ids=None):
+        """ Return the action that opens a subreport on demand.
+
+        :param str element_id: object of the report
+        :param int index: position of the record that prints it
+        """
+        run = self._prepare_preview(definition, parameters, record_ids)
+        report_id, values, ids = run.get_subreport_options(element_id, int(index))
+        report = self.browse(report_id)
+        report._check_subreport_access()
+        return {
+            **report.action_open_viewer(),
+            'params': {'parameters': values, 'record_ids': ids},
+        }
+
+    def _render(self, file_format, parameters=None, record_ids=None):
         """ Return the content of a file with the report, with the data the current user can read.
 
         :param str file_format: one of ``EXPORT_FORMATS``
         :param dict parameters: values of the parameters, the initial ones by default
+        :param list record_ids: records to print, all of them by default
         """
         self.ensure_one()
-        return self._render_run(self._prepare_run(parameters=parameters), file_format)
+        return self._render_run(self._prepare_run(record_ids=record_ids, parameters=parameters), file_format)
 
     def _render_run(self, run, file_format):
         match file_format:
@@ -431,9 +507,14 @@ class EmeraldReport(models.Model):
     def _prepare_run(self, definition=None, record_ids=None, check_report=True, parameters=None):
         if check_report:
             self.check_access('read')
+        definition = normalize_definition(self.env, self.sudo().definition if definition is None else definition)
+        return self._make_run(
+            definition, record_ids, check_report, parameters, open_subreport=partial(self._open_subreport, check_report=check_report),
+        )
+
+    def _make_run(self, definition, record_ids, check_report, parameters, **options):
         # Only for the report itself: its data are read as the user
         report_sudo = self.sudo()
-        definition = normalize_definition(self.env, report_sudo.definition if definition is None else definition)
         max_records = self.env['ir.config_parameter'].sudo().get_int(
             'emerald_reports.max_records', DEFAULT_MAX_RECORDS,
         )
@@ -442,7 +523,33 @@ class EmeraldReport(models.Model):
         return ReportRun(
             self.env, report_sudo.name, report_sudo.model, definition, max_records,
             None if source else record_ids, source, image_owner=None if check_report else report_sudo,
-            parameters=parameters,
+            parameters=parameters, **options,
+        )
+
+    def _check_subreport_access(self):
+        if not self.exists():
+            raise UserError(self.env._("A subreport of this report no longer exists."))
+        if not self.has_access('read'):
+            raise UserError(self.env._("You cannot open one of the subreports of this report. Ask for access to it."))
+
+    def _open_subreport(self, report_id, parent, domain, link_paths, parameters, record_id, check_report):
+        """ Return the :class:`ReportRun` of a report that is printed inside this one. See :class:`Subreport`.
+
+        :param bool check_report: whether the user needs access to it, as to this one
+        """
+        report = self.browse(report_id)
+        if check_report:
+            report._check_subreport_access()
+        elif not report.exists():
+            raise UserError(self.env._("A subreport of this report no longer exists."))
+        report_sudo = report.sudo()
+        definition = normalize_definition(self.env, report_sudo.definition)
+        # It could have changed since it was placed
+        if subreport_elements(definition):
+            raise UserError(self.env._("“%s” already contains subreports. It cannot be placed in another report.", report_sudo.name))
+        return report._make_run(
+            definition, [record_id] if record_id else None, check_report, parameters,
+            parent=parent, domain=domain if link_paths else None, link_paths=link_paths,
         )
 
     # -------------------------------------------------------------------------

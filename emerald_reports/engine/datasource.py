@@ -24,6 +24,7 @@ from .definition import (
     pivot_groups,
     pivot_paths,
     pivot_specs,
+    subreport_elements,
     summary_specs,
 )
 from .formats import format_day, format_moment, format_number
@@ -322,6 +323,10 @@ def check_formulas(env, definition, get_type):
     for path in [*field_paths(definition), *pivot_paths(definition)]:
         formulas.get_type(path)
     formulas.check_groups(definition, summary_specs(definition))
+    for element in subreport_elements(definition):
+        for link in element['links']:
+            if formulas.uses_totals(link['value']):
+                raise ValidationError(env._("“%s” uses totals: it cannot be linked with a subreport.", link['value']))
     return formulas
 
 

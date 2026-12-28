@@ -17,5 +17,6 @@ from . import (
     test_print_menu,
     test_report_run,
     test_sql,
+    test_subreports,
     test_text_layout,
 )

@@ -26,7 +26,7 @@ class EmeraldReportsController(Controller):
         :param file_format: one of ``EXPORT_FORMATS``
         :param company_ids: active companies in the web client, separated by
             commas, to print the same records as the preview
-        :param record_ids: records to print, separated by commas, all by default. Only as PDF
+        :param record_ids: records to print, separated by commas, all by default
         :param parameters: values of the parameters, as JSON
         """
         if file_format not in EXPORT_FORMATS:
@@ -43,12 +43,11 @@ class EmeraldReportsController(Controller):
                 values = json.loads(parameters) if parameters else None
             except ValueError:
                 raise UserError(request.env._("The values of the parameters are not valid.")) from None
-            if record_ids is None or file_format != 'pdf':
-                content = report._render(file_format, values)
+            ids = None if record_ids is None else [int(record_id) for record_id in record_ids.split(',') if record_id.isdecimal()]
+            if ids is None or file_format != 'pdf':
+                content = report._render(file_format, values, ids)
             else:
-                content = report._render_pdf([
-                    int(record_id) for record_id in record_ids.split(',') if record_id.isdecimal()
-                ], values)
+                content = report._render_pdf(ids, values)
             filename = f"{report.name}.{extension}"
         except Exception as error:
             _logger.warning("Error while printing the report %s", report_id, exc_info=True)

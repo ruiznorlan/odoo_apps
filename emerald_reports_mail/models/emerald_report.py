@@ -38,7 +38,9 @@ class EmeraldReport(models.Model):
         """ Return what identifies the data that the report reads and how it shows them. """
         report = self.sudo()
         content = json.dumps(
-            [report.source_type, report.model_id.model or '', report.sql_query or '', report.definition], sort_keys=True,
+            [report.source_type, report.model_id.model or '', report.sql_query or '', report.definition,
+             # What they print is part of the report
+             *(subreport._get_fingerprint() for subreport in report._get_subreports())], sort_keys=True,
         )
         return hashlib.sha256(content.encode()).hexdigest()
 
