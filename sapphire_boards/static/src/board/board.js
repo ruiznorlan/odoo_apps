@@ -27,8 +27,10 @@ import { getColors, readDarkMode, saveDarkMode } from "../core/theme";
 import { PiecePanel } from "../panel/piece_panel";
 import { Piece } from "../piece/piece";
 
-const COLUMNS = 12;
-const SIZES = { kpi: { w: 3, h: 2 }, bar: { w: 6, h: 4 }, line: { w: 6, h: 4 }, pie: { w: 4, h: 4 }, table: { w: 4, h: 4 } };
+// Small cells, for the pieces to stay almost where they are dropped. The limit of the columns is also in sapphire.piece
+const COLUMNS = 24;
+const ROW_HEIGHT = 20;
+const SIZES = { kpi: { w: 6, h: 7 }, bar: { w: 12, h: 15 }, line: { w: 12, h: 15 }, pie: { w: 8, h: 15 }, table: { w: 8, h: 15 } };
 const SPEC_FIELDS = ["name", "piece_type", "model", "domain", "measure", "groupby", "limit", "sort"];
 
 /** The first gap where a new piece fits, from top to bottom and from left to right. */
@@ -56,6 +58,7 @@ export class Board extends Component {
     setup() {
         this.orm = useService("orm");
         this.dialog = useService("dialog");
+        this.ui = useService("ui");
         this.boardId = this.props.action.context.active_id;
         this.queue = new RequestQueue();
         this.saveMutex = new Mutex();
@@ -66,8 +69,8 @@ export class Board extends Component {
         onPatched(() => this.updateGrid());
         onWillUnmount(() => this.destroyGrid());
         useOnChange(
-            () => [this.state.isEditing],
-            (isEditing) => this.grid?.setStatic(!isEditing)
+            () => [this.canArrange()],
+            (canArrange) => this.grid?.setStatic(!canArrange)
         );
         this.loadData = (piece) => this.loadPieceData(piece);
         this.modify = (piece) => this.openPanel(piece);
@@ -91,6 +94,11 @@ export class Board extends Component {
     // Grid: Owl owns the elements and GridStack only places them
     // -------------------------------------------------------------------------
 
+    /** Not on a phone: the pieces are in one column and dragging them would prevent scrolling */
+    canArrange() {
+        return this.state.isEditing && !this.ui.isSmall;
+    }
+
     updateGrid() {
         const el = this.gridRef();
         if (!el) {
@@ -104,11 +112,12 @@ export class Board extends Component {
             this.grid = window.GridStack.init(
                 {
                     column: COLUMNS,
-                    cellHeight: 76,
+                    cellHeight: ROW_HEIGHT,
                     margin: 7,
-                    staticGrid: !this.state.isEditing,
-                    handle: ".o_sapphire_piece_header",
-                    columnOpts: { breakpoints: [{ w: 700, c: 1 }] },
+                    mode: "float",
+                    staticGrid: !this.canArrange(),
+                    resizable: { handles: "all" },
+                    columnOpts: { columnMax: COLUMNS, breakpoints: [{ w: 700, c: 1 }] },
                 },
                 el
             );
@@ -125,6 +134,13 @@ export class Board extends Component {
     destroyGrid() {
         this.grid?.destroy(false);
         this.grid = null;
+    }
+
+    /** Move the pieces up to fill the gaps, each one in its columns */
+    tidyUp() {
+        this.grid.mode("top");
+        this.grid.mode("float");
+        return this.saveLayout();
     }
 
     saveLayout() {

@@ -19,6 +19,7 @@ registry.category("web_tour.tours").add("sapphire_boards_create", {
         { trigger: ".o_sapphire_save", run: "click" },
         { trigger: ".grid-stack .o_sapphire_chart svg" },
         { trigger: ".o_sapphire_edit", run: "click" },
+        { trigger: ".o_sapphire_arranging .o_sapphire_tidy", run: "click" },
         { trigger: "input.o_sapphire_title", run: "edit Contacts of the company && press Tab" },
         { trigger: ".o_sapphire_edit", run: "click" },
         { trigger: "h1.o_sapphire_title:contains(Contacts of the company)" },

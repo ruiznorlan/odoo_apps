@@ -7,7 +7,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
-COLUMNS = 12
+COLUMNS = 24
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 500
 DATE_GRANULARITIES = ('day', 'week', 'month', 'quarter', 'year')
@@ -45,11 +45,11 @@ class SapphirePiece(models.Model):
     )
     x = fields.Integer()
     y = fields.Integer()
-    w = fields.Integer(default=4)
-    h = fields.Integer(default=4)
+    w = fields.Integer(default=8)
+    h = fields.Integer(default=15)
 
     _place = models.Constraint(
-        'CHECK (x >= 0 AND y >= 0 AND h BETWEEN 1 AND 50 AND w >= 1 AND x + w <= 12)',
+        f'CHECK (x >= 0 AND y >= 0 AND h BETWEEN 1 AND 200 AND w >= 1 AND x + w <= {COLUMNS})',
         "The piece is outside of the board.",
     )
 

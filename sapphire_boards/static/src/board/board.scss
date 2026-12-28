@@ -145,8 +145,46 @@
     border-style: dashed;
 }
 
-.o_sapphire_editing .o_sapphire_piece_header {
-    cursor: grab;
+.o_sapphire_help {
+    padding: 0 18px 6px;
+    background: var(--Sapphire-background);
+    color: var(--Sapphire-muted);
+}
+
+.o_sapphire_arranging {
+    .grid-stack {
+        min-height: 100%;
+    }
+
+    // The cells of the grid, that is one column on a narrow board
+    .grid-stack:not(.gs-1) {
+        background-image:
+            linear-gradient(to right, var(--Sapphire-line) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--Sapphire-line) 1px, transparent 1px);
+        background-size: calc(100% / 24) 20px;
+    }
+
+    .o_sapphire_piece {
+        cursor: grab;
+        user-select: none;
+    }
+
+    // The charts and the tables would take the mouse to themselves
+    .o_sapphire_piece > :not(.o_sapphire_piece_header) {
+        pointer-events: none;
+    }
+
+    // Above the corners that change the size
+    .o_sapphire_icon {
+        position: relative;
+        z-index: 101;
+    }
+
+    .grid-stack-placeholder > .placeholder-content {
+        background: var(--Sapphire-tint);
+        border: 2px solid var(--Sapphire-main);
+        border-radius: 10px;
+    }
 }
 
 .o_sapphire_piece {

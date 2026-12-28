@@ -1,9 +1,12 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from psycopg2.errors import CheckViolation
+
 from odoo import Command
 from odoo.exceptions import AccessError
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
 
 
 @tagged('post_install', '-at_install')
@@ -84,6 +87,11 @@ class TestAccess(TransactionCase):
         self.assertEqual(piece.sudo().name, 'Changed piece')
         self.as_user(self.board, self.editor).save_layout({str(piece.id): {'x': 2, 'y': 3, 'w': 5, 'h': 6}})
         self.assertRecordValues(piece.sudo(), [{'x': 2, 'y': 3, 'w': 5, 'h': 6}])
+        # The whole width, and not one column more
+        self.as_user(self.board, self.editor).save_layout({str(piece.id): {'x': 0, 'y': 0, 'w': 24, 'h': 200}})
+        with self.assertRaises(CheckViolation), mute_logger('odoo.sql_db'), self.cr.savepoint():
+            self.as_user(self.board, self.editor).save_layout({str(piece.id): {'x': 1, 'y': 0, 'w': 24, 'h': 6}})
+            piece.sudo().flush_recordset()
         self.as_user(piece, self.editor).unlink()
         self.assertFalse(piece.sudo().exists())
         with self.assertRaises(AccessError):

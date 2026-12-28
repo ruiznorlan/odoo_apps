@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Board">
         <t t-set="board" t-value="this.state.board"/>
-        <div class="o_action o_sapphire_board d-flex flex-column h-100" t-att-class="{ o_sapphire_dark: this.state.isDark, o_sapphire_editing: this.state.isEditing }">
+        <div class="o_action o_sapphire_board d-flex flex-column h-100" t-att-class="{ o_sapphire_dark: this.state.isDark, o_sapphire_editing: this.state.isEditing, o_sapphire_arranging: this.canArrange() }">
             <ControlPanel/>
             <div class="o_sapphire_bar">
                 <input t-if="this.state.isEditing" type="text" class="o_sapphire_title o_sapphire_input" aria-label="Name of the board" t-att-value="board.name" t-on-change="(ev) => this.rename(ev)"/>
@@ -11,6 +11,7 @@
                     <t t-if="this.state.isDark">Light</t><t t-else="">Dark</t>
                 </button>
                 <button t-if="board.can_share" type="button" class="o_sapphire_button o_sapphire_share" t-on-click="() => this.share()">Share</button>
+                <button t-if="this.canArrange() and board.pieces.length" type="button" class="o_sapphire_button o_sapphire_tidy" title="Move the pieces up to fill the gaps" t-on-click="() => this.tidyUp()">Tidy up</button>
                 <t t-if="board.can_edit">
                     <button t-if="board.pieces.length" type="button" class="o_sapphire_button o_sapphire_edit" t-on-click="() => this.toggleEditing()">
                         <t t-if="this.state.isEditing">Done</t><t t-else="">Edit</t>
@@ -18,6 +19,7 @@
                     <button type="button" class="o_sapphire_button o_sapphire_button_main o_sapphire_add" t-on-click="() => this.openPanel({})">Add piece</button>
                 </t>
             </div>
+            <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size.</div>
             <div class="o_sapphire_work">
                 <div class="o_sapphire_scroll">
                     <div t-if="!board.pieces.length" class="o_sapphire_empty">
@@ -28,7 +30,7 @@
                     </div>
                     <div t-else="" class="grid-stack" t-ref="this.gridRef">
                         <div t-foreach="board.pieces" t-as="piece" t-key="piece.id" class="grid-stack-item" t-att-data-id="piece.id"
-                             t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h">
+                             t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" gs-min-w="3" gs-min-h="5">
                             <div class="grid-stack-item-content">
                                 <Piece piece="piece" colors="this.colors()" isEditing="this.state.isEditing" loadData="this.loadData" onModify="this.modify" onRemove="this.remove"/>
                             </div>
