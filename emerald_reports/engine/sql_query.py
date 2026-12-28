@@ -14,6 +14,7 @@ itself can restore it. What protects the database is, in this order:
 """
 
 import configparser
+import json
 import logging
 import math
 import re
@@ -45,10 +46,11 @@ TOKEN_RE = re.compile(rf"""
     | (?<![\w$])\$(?P<tag>(?:[^\W\d]\w*)?)\$.*?\$(?P=tag)\$
     | (?P<comment>/\*)
     # Not preceded by a colon, as the casts, nor by a name, as the slices
-    | (?<![:\w]):(?P<parameter>{'|'.join(PARAMETERS)})\b
+    | (?<![:\w]):(?P<parameter>{'|'.join(PARAMETERS)}|p_\w+)\b
 """, re.DOTALL | re.VERBOSE)
 COMMENT_LIMIT_RE = re.compile(r"/\*|\*/")
 
+# The parameters of the report go after these ones, see _make_cursor
 OPEN_CURSOR = """
     DO $emerald$
     DECLARE
@@ -59,7 +61,8 @@ OPEN_CURSOR = """
             string_to_array(current_setting('emerald.company_ids'), ',')::int[],
             current_setting('emerald.lang'),
             current_setting('emerald.tz'),
-            nullif(current_setting('emerald.record_id'), '')::int;
+            nullif(current_setting('emerald.record_id'), '')::int
+            %s;
     END
     $emerald$
 """
@@ -120,20 +123,41 @@ def _iter_parameters(query):
                 return
 
 
-def _number_parameters(query):
+def _number_parameters(env, query, names):
     """ Return the query with the parameters as PostgreSQL expects them: ``$1``, ``$2``... """
     parts, position = [], 0
     for match in _iter_parameters(query):
-        parts += query[position:match.start()], f"${PARAMETERS.index(match['parameter']) + 1}"
+        if match['parameter'] not in names:
+            raise UserError(env._("The query uses :%s, but the report has no parameter with that name.", match['parameter']))
+        parts += query[position:match.start()], f"${names.index(match['parameter']) + 1}"
         position = match.end()
     return ''.join([*parts, query[position:]])
 
 
-def run_query(env, query, limit, record_id=None):
+def _make_cursor(parameters):
+    """ Return the statement that opens the query.
+
+    The names and the types are checked by the definition of the report. The values never
+    get here: they are read from a setting, so they cannot change the statement.
+    """
+    values = []
+    for name, sql_type, _value in parameters:
+        if not re.fullmatch(r'p_\w+', name, re.ASCII) or not re.fullmatch(r'[a-z]+(\[\])?', sql_type):
+            raise ValueError(name)
+        source = "current_setting('emerald.parameters')::jsonb"
+        if sql_type.endswith('[]'):
+            values.append(f", (SELECT array_agg(v) FROM jsonb_array_elements_text({source} -> '{name}') v)::{sql_type}")
+        else:
+            values.append(f", ({source} ->> '{name}')::{sql_type}")
+    return OPEN_CURSOR % '\n            '.join(values)
+
+
+def run_query(env, query, limit, record_id=None, parameters=()):
     """ Run a query and return its columns and rows.
 
     :param int limit: maximum number of rows to return
     :param int record_id: document to print
+    :param list parameters: ``(name, type, value)`` of the parameters of the report
     :return: ``([(name, type)], [row])``
     :raise UserError: if the query cannot be run
     """
@@ -142,7 +166,8 @@ def run_query(env, query, limit, record_id=None):
         raise UserError(env._("The SQL reports are not configured in this server. Ask your administrator."))
     timeout = max(1, env['ir.config_parameter'].sudo().get_int('emerald_reports.sql_timeout', DEFAULT_TIMEOUT))
     values = {
-        'query': _number_parameters(query),
+        'query': _number_parameters(env, query, [*PARAMETERS, *(name for name, _type, _value in parameters)]),
+        'parameters': json.dumps({name: value for name, _type, value in parameters}, default=str),
         'user_id': str(env.uid),
         'company_ids': ','.join(map(str, env.companies.ids)),
         'lang': get_lang(env).code,
@@ -168,7 +193,7 @@ def run_query(env, query, limit, record_id=None):
         for name, value in values.items():
             cursor.execute("SELECT set_config(%s, %s, true)", [f'emerald.{name}', value])
         try:
-            cursor.execute(OPEN_CURSOR)
+            cursor.execute(_make_cursor(parameters))
             cursor.execute("FETCH FORWARD %s FROM emerald_rows", [limit])
             columns = [(column.name, TYPES_BY_OID.get(column.type_code, 'char')) for column in cursor.description]
             rows = cursor.fetchall()

@@ -45,7 +45,7 @@ class Paginator:
         self.pages = [PagePlan(1)]
         self.free = body
         self._break_pending = False
-        self._last_headers = {}  # level: block of its last header
+        self._last_headers = {}  # position of the group: block of its last header
 
     def add(self, block, needed=0):
         """ Print ``block``.
@@ -70,7 +70,7 @@ class Paginator:
         self._break_pending = bool(section.get('new_page_after'))
         self._append(block)
         if section['type'] == 'group_header':
-            self._last_headers[block.group.level] = block
+            self._last_headers[block.group.position] = block
 
     def _new_page(self, block):
         self.pages.append(PagePlan(len(self.pages) + 1))
@@ -84,16 +84,16 @@ class Paginator:
         """ Return the headers to print again when ``block`` begins a page: those of the groups that continue. """
         match block.section['type']:
             case 'detail':
-                levels = len(self._last_headers) and max(self._last_headers) + 1
+                positions = len(self._last_headers) and max(self._last_headers) + 1
             case 'group_header':
-                levels = block.group.level
+                positions = block.group.position
             case 'group_footer':
-                levels = block.group.level + 1
+                positions = block.group.position + 1
             case _:
                 return []
         return [
-            header for level, header in sorted(self._last_headers.items())
-            if level < levels and level in self.repeated_levels and block.record < header.group.end
+            header for position, header in sorted(self._last_headers.items())
+            if position < positions and header.group.level in self.repeated_levels and block.record < header.group.end
         ]
 
     def _append(self, block):

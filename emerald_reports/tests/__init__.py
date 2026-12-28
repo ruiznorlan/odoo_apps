@@ -3,6 +3,7 @@
 
 from . import (
     test_access,
+    test_analysis,
     test_controller,
     test_definition,
     test_designer,
@@ -10,6 +11,7 @@ from . import (
     test_grouping,
     test_objects,
     test_pagination,
+    test_parameters,
     test_print_menu,
     test_report_run,
     test_sql,

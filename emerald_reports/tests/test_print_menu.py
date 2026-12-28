@@ -48,7 +48,9 @@ class TestPrintMenu(HttpCase, EmeraldReportsCommon):
         context = {'active_model': 'res.partner', 'active_ids': self.partners[:2].ids, 'active_id': self.partners[0].id}
         result = self.env['ir.actions.server'].browse(action.id).with_user(self.report_user).with_context(**context).run()
         self.assertEqual(result['tag'], 'emerald_reports.print')
-        self.assertEqual(result['params'], {'report_id': self.report.id, 'record_ids': self.partners[:2].ids})
+        self.assertEqual(result['params'], {
+            'report_id': self.report.id, 'name': "Test Report", 'record_ids': self.partners[:2].ids, 'has_parameters': False,
+        })
         with self.assertRaises(AccessError):
             self.env['ir.actions.server'].browse(action.id).with_user(self.internal_user).with_context(**context).run()
 

@@ -33,9 +33,12 @@ $o-emerald-reports-accent: #03af89;
         gap: 6px;
     }
 
-    .o_emerald_reports_special_list,
-    .o_emerald_reports_formula_list {
+    .o_emerald_reports_special_list {
         max-height: 220px;
+    }
+
+    .o_emerald_reports_item_list {
+        max-height: 130px;
     }
 }
 
@@ -294,4 +297,22 @@ $o-emerald-reports-accent: #03af89;
 .o_emerald_reports_formula_dialog select {
     // The options are much longer than their title
     max-width: 135px;
+}
+
+.o_emerald_reports_parameters {
+    width: 260px;
+    flex-shrink: 0;
+}
+
+.o_emerald_reports_end {
+    width: 45px;
+    flex-shrink: 0;
+}
+
+.o_emerald_reports_checkboxes {
+    max-height: 160px;
+}
+
+.o_emerald_reports_limit {
+    width: 80px;
 }

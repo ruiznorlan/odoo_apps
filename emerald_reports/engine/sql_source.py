@@ -12,6 +12,8 @@ from odoo.exceptions import UserError, ValidationError
 
 from .datasource import Source, check_attachments, check_formulas, check_operations
 from .definition import field_paths, image_paths, summary_specs
+from .parameters import check_parameters
+from .references import is_field
 from .sql_query import run_query
 
 # Names that a definition can use
@@ -39,11 +41,12 @@ class SqlSource(Source):
     """ The rows of a query. What identifies each one is its position.
 
     :param dict columns: ``{name: Column}`` chosen by the designer
+    :param list parameters: see :meth:`ParameterSet.get_sql_values`
     """
 
-    def __init__(self, env, query, columns, max_records, record_id=None):
+    def __init__(self, env, query, columns, max_records, record_id=None, parameters=()):
         super().__init__(env)
-        found, self._rows = run_query(env, query, max_records + 1, record_id)
+        found, self._rows = run_query(env, query, max_records + 1, record_id, parameters)
         self._positions = {name: position for position, (name, _type) in enumerate(found)}
         self._columns = {name: merge_column(name, found_type, columns.get(name)) for name, found_type in found}
         types = dict(found)
@@ -54,7 +57,7 @@ class SqlSource(Source):
     def check_definition(self, definition):
         check_columns(self.env, definition, {name: column.type for name, column in self._columns.items()})
 
-    def search_ids(self, data, limit, ids=None):
+    def search_ids(self, data, limit, ids=None, domain=None):
         positions = list(range(len(self._rows)))
         # By the last column first, as the sort is stable. Without a value, always at the end
         for item in reversed(data['order']):
@@ -121,6 +124,7 @@ def check_columns(env, definition, types):
         *(path for path, _operation in summary_specs(definition)),
         *(group['field'] for group in definition['groups']),
         *(item['field'] for item in definition['data']['order']),
+        *(total['field'] for total in definition['running_totals']),
     ]
 
     def get_type(name):
@@ -129,15 +133,18 @@ def check_columns(env, definition, types):
         return types[name]
 
     for name in names:
-        if not name.startswith('@'):
+        if is_field(name):
             get_type(name)
+    if definition['data']['rules']:
+        raise ValidationError(env._("In an SQL report, the parameters are used in its query, as :p_name."))
+    check_parameters(env, definition)
     check_attachments(env, definition)
     check_operations(env, definition, check_formulas(env, definition, get_type).get_type)
 
 
-def detect_columns(env, query, record_id=None, limit=100):
+def detect_columns(env, query, record_id=None, parameters=(), limit=100):
     """ Run a query and return the name and type of its columns, and how many rows it has up to ``limit``. """
-    columns, rows = run_query(env, query, limit, record_id)
+    columns, rows = run_query(env, query, limit, record_id, parameters)
     if not columns:
         raise UserError(env._("The query returns no column."))
     for name, _type in columns:

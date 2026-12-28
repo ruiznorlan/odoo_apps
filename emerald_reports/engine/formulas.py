@@ -92,21 +92,23 @@ class Formula:
         return FIELD_TYPES[self.node.type]
 
 
-def parse_formula(env, text, get_type, special_types=None):
+def parse_formula(env, text, get_type, special_types=None, parameters=None):
     """ Return the :class:`Formula` written in ``text``.
 
     :param get_type: function that returns the type of a field, or raises ValidationError
     :param dict special_types: type of each special field, by name
+    :param dict parameters: parameters of the report, by name
     :raise FormulaError: at the first mistake
     """
-    return _Parser(env, text, get_type, special_types or {}).parse()
+    return _Parser(env, text, get_type, special_types or {}, parameters or {}).parse()
 
 
 class _Parser:
-    def __init__(self, env, text, get_type, special_types):
+    def __init__(self, env, text, get_type, special_types, parameters):
         self.env = env
         self.get_type = get_type
         self.special_types = special_types
+        self.parameters = parameters
         self.formula = Formula(None)
         self.depth = 0
         if len(text) > MAX_FORMULA_LENGTH:
@@ -230,6 +232,10 @@ class _Parser:
         return self._make_comparison(operator, left, self.parse_concatenation(), position)
 
     def _parse_in(self, left, position):
+        kind, value, _position = self.tokens[self.index]
+        if kind == 'reference' and value[1:-1].strip()[1:] in self.parameters:
+            self.index += 1
+            return self._make_match(left, self.parameters[value[1:-1].strip()[1:]], position)
         self.expect('[')
         items = [self.parse_concatenation()]
         while self.accept(','):
@@ -239,6 +245,17 @@ class _Parser:
         return self.make(
             'boolean', partial(_combine, comparisons, True), position, left, *items,
         )
+
+    def _make_match(self, left, parameter, position):
+        """ Compare with any of the values of a parameter, or with its range. An empty one admits everything. """
+        name, value_type = parameter['name'], parameter['type']
+        if value_type == 'record':
+            if not left.reference or self.get_type(left.reference) != 'many2one':
+                raise FormulaError(self.env._("A field that is a relation is expected before a parameter of records."), left.position)
+            reference = left.reference
+            return self.make('boolean', lambda context: _match_record(context, name, reference), position, left)
+        self.check(left, value_type, *{'number': ('money',), 'date': ('datetime',)}.get(value_type, ()))
+        return self.make('boolean', partial(_match, left.run, name, parameter['range']), position, left)
 
     def _make_comparison(self, operator, left, right, position):
         self.unify(left, right)
@@ -653,6 +670,27 @@ def _compare(operator, left, right, context):
             return first > second
         case '>=':
             return first >= second
+
+
+def _match_record(context, name, reference):
+    matches = context.get_matches(name)
+    return True if matches is None else context.get_code(reference) in matches
+
+
+def _match(run, name, is_range, context):
+    matches = context.get_matches(name)
+    if matches is None:
+        return True
+    value = run(context)
+    if value is None:
+        return None
+
+    def compare(operator, other):
+        return _compare(operator, lambda _context: value, lambda _context: other, context)
+    if is_range:
+        first, last = matches
+        return (first is None or compare('>=', first)) and (last is None or compare('<=', last))
+    return any(compare('=', other) for other in matches)
 
 
 def _to_text(node, decimals=None):

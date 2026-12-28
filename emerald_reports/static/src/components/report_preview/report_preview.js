@@ -1,13 +1,15 @@
 // Copyright 2026 Norlan Ruiz
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import { Component, onWillStart, proxy, t, useProps } from "@odoo/owl";
+import { Component, onMounted, proxy, t, useProps } from "@odoo/owl";
 import { download } from "@web/core/network/download";
 import { RPCError } from "@web/core/network/rpc";
 import { Pager } from "@web/core/pager/pager";
 import { user } from "@web/core/user";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { useService } from "@web/core/utils/hooks";
+import { ParameterForm } from "../parameter_form/parameter_form";
+import { getMissingMessage, useParameters } from "../parameter_form/print_parameters";
 import { PIXELS_PER_POINT } from "../../core/units";
 
 /**
@@ -16,7 +18,7 @@ import { PIXELS_PER_POINT } from "../../core/units";
  */
 export class ReportPreview extends Component {
     static template = "emerald_reports.ReportPreview";
-    static components = { Pager };
+    static components = { Pager, ParameterForm };
 
     props = useProps({
         reportId: t.number(),
@@ -27,12 +29,31 @@ export class ReportPreview extends Component {
     });
 
     zoomLevels = [50, 75, 100, 125, 150, 200];
-    state = proxy({ page: null, error: "", zoom: 100, isLoading: false, isDownloading: false });
+    state = proxy({ page: null, error: "", zoom: 100, isLoading: false, isDownloading: false, showParameters: true });
 
     setup() {
         this.orm = useService("orm");
         this.keepLast = new KeepLast();
-        onWillStart(() => this.loadPage(1));
+        this.parameters = useParameters(this.props.reportId, () => this.props.definition);
+        // After the one of the parameters. The panel is not left waiting for the first page
+        onMounted(() => this.applyParameters());
+    }
+
+    get hasParameters() {
+        return this.parameters.state.parameters.length > 0;
+    }
+
+    /** Open the report with the values of the panel. */
+    async applyParameters() {
+        const missing = this.parameters.getMissing();
+        if (missing) {
+            this.state.page = null;
+            this.state.error = getMissingMessage(missing);
+            return;
+        }
+        // The following pages and the PDF have these ones, even if the panel changes
+        this.values = this.hasParameters ? this.parameters.save() : undefined;
+        await this.loadPage(1);
     }
 
     /** The errors are shown in place of the page, to keep the designer usable. */
@@ -44,6 +65,7 @@ export class ReportPreview extends Component {
                 this.orm.call("emerald.report", "get_page", [this.props.reportId], {
                     number,
                     definition: this.props.definition,
+                    parameters: this.values,
                 })
             );
         } catch (error) {
@@ -74,7 +96,10 @@ export class ReportPreview extends Component {
             }
             await download({
                 url: `/emerald_reports/${this.props.reportId}/pdf`,
-                data: { company_ids: user.activeCompanies.map(({ id }) => id).join(",") },
+                data: {
+                    company_ids: user.activeCompanies.map(({ id }) => id).join(","),
+                    ...(this.values && { parameters: JSON.stringify(this.values) }),
+                },
             });
         } finally {
             this.state.isDownloading = false;

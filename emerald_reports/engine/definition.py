@@ -11,14 +11,16 @@ section. The definition comes from the browser, so it is never trusted:
 import ast
 import contextlib
 import re
+from datetime import date
+from functools import partial
 
 from odoo.exceptions import ValidationError
 
 from .formats import DATE_FORMATS, DEFAULT_FORMAT, MAX_DECIMALS, NEGATIVE_FORMATS
 from .formulas import MAX_FORMULA_LENGTH
-from .references import escape_formulas, escape_text, parse_references
+from .references import escape_names, escape_text, parse_references
 
-DEFINITION_VERSION = 4
+DEFINITION_VERSION = 5
 
 PAGE_FORMATS = {
     'letter': (612.0, 792.0),
@@ -50,6 +52,22 @@ MAX_LENGTH = 2000.0  # points, larger than any supported page
 MAX_FIELD_DEPTH = 6
 MAX_BORDER = 10
 MAX_FORMULAS = 100
+MAX_PARAMETERS = 30
+MAX_OPTIONS = 200
+MAX_PARAMETER_TEXT = 1000
+MAX_RULES = 30
+MAX_RUNNING_TOTALS = 30
+MAX_GROUPS_SHOWN = 10000
+
+PARAMETER_TYPES = ('text', 'number', 'date', 'boolean', 'record')
+RULE_OPERATORS = ('=', '!=', '<', '<=', '>', '>=', 'ilike', 'child_of')
+RELATIVE_DATES = (
+    'today', 'yesterday', 'tomorrow',
+    *(
+        f'{previous}{interval}_{limit}'
+        for interval in ('week', 'month', 'quarter', 'year') for previous in ('', 'previous_') for limit in ('start', 'end')
+    ),
+)
 
 ELEMENT_CONDITIONS = ('hidden', 'color', 'background', 'border_color', 'bold', 'italic', 'underline')
 SECTION_CONDITIONS = ('hidden', 'background', 'new_page_before', 'new_page_after')
@@ -58,6 +76,14 @@ COLOR_RE = re.compile(r'#[0-9a-fA-F]{6}')
 FIELD_PATH_RE = re.compile(r'\w+(\.\w+)*', re.ASCII)
 ELEMENT_ID_RE = re.compile(r'\w{1,64}', re.ASCII)
 FORMULA_NAME_RE = re.compile(r'[A-Za-z]\w{0,63}', re.ASCII)
+# What is printed as a field, by its first character
+NAME_RES = {
+    '@': FORMULA_NAME_RE,
+    '#': FORMULA_NAME_RE,
+    '?': re.compile(r'[A-Za-z]\w{0,63}(\.(from|to))?', re.ASCII),
+}
+PREFIXES = tuple(NAME_RES)
+MODEL_NAME_RE = re.compile(r'[a-z0-9_]+(\.[a-z0-9_]+)*', re.ASCII)
 
 
 def page_size(page):
@@ -113,13 +139,22 @@ def attachment_ids(definition):
 
 
 def summary_specs(definition):
-    """ Return the distinct ``(field path, operation)`` of the summaries. """
-    return list(dict.fromkeys(
-        (element['field'], element['operation'])
-        for section in definition['sections']
-        for element in section['elements']
-        if element['type'] == 'summary'
-    ))
+    """ Return the distinct ``(field path, operation)`` of the summaries, and of the ones that sort the groups. """
+    return list(dict.fromkeys([
+        *(
+            (element['field'], element['operation'])
+            for section in definition['sections']
+            for element in section['elements']
+            if element['type'] == 'summary'
+        ),
+        *((group['sort']['field'], group['sort']['operation']) for group in definition['groups'] if group['sort']),
+    ]))
+
+
+def get_sql_names(parameter):
+    """ Return the names of a parameter in a query, without the colon. """
+    name = f"p_{parameter['name']}"
+    return [f'{name}_from', f'{name}_to'] if parameter['range'] else [name]
 
 
 def parse_domain(env, text):
@@ -148,7 +183,12 @@ def upgrade_definition(definition):
         # 4: formulas and conditions, both optional. {@name} becomes a reference
         definition = {**definition, 'version': 4}
         if isinstance(definition.get('sections'), list):
-            definition['sections'] = [_replace_texts(section, escape_formulas) for section in definition['sections']]
+            definition['sections'] = [_replace_texts(section, partial(escape_names, prefixes='@')) for section in definition['sections']]
+    if isinstance(definition, dict) and definition.get('version') == 4:
+        # 5: parameters, rules, running totals and more options of the groups, all of them optional
+        definition = {**definition, 'version': 5}
+        if isinstance(definition.get('sections'), list):
+            definition['sections'] = [_replace_texts(section, partial(escape_names, prefixes='#?')) for section in definition['sections']]
     return definition
 
 
@@ -209,6 +249,7 @@ class _Normalizer:
     def __init__(self, env):
         self.env = env
         self.element_ids = set()
+        self.group_ids = []
 
     def normalize(self, definition):
         definition = upgrade_definition(definition)
@@ -216,9 +257,12 @@ class _Normalizer:
         if definition.get('version') != DEFINITION_VERSION:
             raise ValidationError(self.env._("This report was saved with an unsupported format version."))
         page = self._page(definition.get('page'))
-        data = self._data(definition.get('data', {}))
+        parameters = self._parameters(definition.get('parameters', []))
+        data = self._data(definition.get('data', {}), parameters)
         formulas = self._formulas(definition.get('formulas', []))
         groups = self._groups(definition.get('groups', []))
+        self.group_ids = [group['id'] for group in groups]
+        running_totals = self._running_totals(definition.get('running_totals', []))
         sections = self._expect(definition.get('sections'), list)
         keys = [(self._expect(section, dict).get('type'), section.get('group')) for section in sections]
         if keys != section_keys(groups):
@@ -228,8 +272,10 @@ class _Normalizer:
         return {
             'version': DEFINITION_VERSION,
             'page': page,
+            'parameters': parameters,
             'data': data,
             'formulas': formulas,
+            'running_totals': running_totals,
             'groups': groups,
             'sections': [self._section(section) for section in sections],
         }
@@ -276,7 +322,7 @@ class _Normalizer:
             raise ValidationError(self.env._("The margins leave no room to print."))
         return result
 
-    def _data(self, data):
+    def _data(self, data, parameters):
         self._expect(data, dict)
         domain = self._expect(data.get('domain', '[]'), str)
         parse_domain(self.env, domain)
@@ -289,7 +335,142 @@ class _Normalizer:
                 'field': self._match(self._expect(item, dict).get('field'), ELEMENT_ID_RE),
                 'direction': self._choice(item.get('direction', 'asc'), DIRECTIONS),
             } for item in order],
+            'rules': self._rules(data.get('rules', []), parameters),
         }
+
+    def _rules(self, rules, parameters):
+        """ Return the conditions of the filter that depend on a parameter. """
+        if len(self._expect(rules, list)) > MAX_RULES:
+            self._fail()
+        parameters = {parameter['name']: parameter for parameter in parameters}
+        result = []
+        for rule in rules:
+            parameter = parameters[self._choice(self._expect(rule, dict).get('parameter'), parameters)]
+            operators = ['=']
+            if not parameter['range']:
+                operators.append('!=')
+                if parameter['type'] == 'record':
+                    operators.append('child_of')
+                elif not parameter['multiple'] and parameter['type'] in ('number', 'date'):
+                    operators += ['<', '<=', '>', '>=']
+                elif not parameter['multiple'] and parameter['type'] == 'text':
+                    operators.append('ilike')
+            result.append({
+                'field': self._path(rule.get('field')),
+                'operator': self._choice(rule.get('operator', '='), operators),
+                'parameter': rule['parameter'],
+            })
+        return result
+
+    def _label(self, value):
+        if not (value := self._expect(value, str).strip()) or len(value) > MAX_PARAMETER_TEXT:
+            self._fail()
+        return value
+
+    def _parameters(self, parameters):
+        if len(self._expect(parameters, list)) > MAX_PARAMETERS:
+            raise ValidationError(self.env._("A report cannot have more than %s parameters.", MAX_PARAMETERS))
+        result = []
+        for parameter in parameters:
+            result.append(self._parameter(self._expect(parameter, dict), result))
+        names = [name for parameter in result for name in get_sql_names(parameter)]
+        if len({parameter['name'] for parameter in result}) != len(result) or len(set(names)) != len(names):
+            raise ValidationError(self.env._("Two parameters have the same name."))
+        return result
+
+    def _parameter(self, parameter, previous):
+        """ Return a clean parameter.
+
+        :param list previous: the ones before it, that it can depend on
+        """
+        parameter_type = self._choice(parameter.get('type'), PARAMETER_TYPES)
+        name = self._match(parameter.get('name'), FORMULA_NAME_RE)
+        options = self._expect(parameter.get('options', []), list)
+        if len(options) > MAX_OPTIONS or (options and parameter_type in ('boolean', 'record')):
+            self._fail()
+        result = {
+            'name': name,
+            'label': self._label(parameter.get('label') or name),
+            'type': parameter_type,
+            'required': self._expect(parameter.get('required', False), bool),
+            'multiple': self._expect(parameter.get('multiple', False), bool) and parameter_type != 'boolean',
+            'range': self._expect(parameter.get('range', False), bool) and parameter_type in ('number', 'date'),
+            'options': [{
+                'value': self._parameter_value(parameter_type, self._expect(option, dict).get('value')),
+                'label': self._label(option.get('label') or str(option.get('value'))),
+            } for option in options],
+            'model': '', 'domain': '[]', 'parent': '', 'parent_field': '',
+        }
+        if result['range'] and (result['multiple'] or options):
+            raise ValidationError(self.env._("The parameter “%s” cannot be a range and also a list.", result['label']))
+        if parameter_type == 'record':
+            domain = self._expect(parameter.get('domain') or '[]', str)
+            parse_domain(self.env, domain)
+            result.update({'model': self._match(parameter.get('model'), MODEL_NAME_RE), 'domain': domain})
+            if parameter.get('parent'):
+                parents = [item['name'] for item in previous if item['type'] == 'record']
+                if parameter['parent'] not in parents:
+                    raise ValidationError(self.env._(
+                        "“%s” must go after the parameter that it depends on.", result['label'],
+                    ))
+                result.update({
+                    'parent': parameter['parent'], 'parent_field': self._match(parameter.get('parent_field'), ELEMENT_ID_RE),
+                })
+        default = parameter.get('default')
+        if result['range']:
+            default = self._expect({} if default is None else default, dict)
+            result['default'] = {
+                end: self._parameter_value(parameter_type, default.get(end), can_be_empty=True) for end in ('from', 'to')
+            }
+        elif result['multiple']:
+            default = self._expect([] if default is None else default, list)
+            if len(default) > MAX_OPTIONS:
+                self._fail()
+            result['default'] = [self._parameter_value(parameter_type, item) for item in default]
+        else:
+            result['default'] = self._parameter_value(parameter_type, default, can_be_empty=True)
+        return result
+
+    def _parameter_value(self, parameter_type, value, can_be_empty=False):
+        if value in (None, ''):
+            if not can_be_empty:
+                self._fail()
+            return None
+        match parameter_type:
+            case 'text':
+                if len(self._expect(value, str)) > MAX_PARAMETER_TEXT:
+                    self._fail()
+            case 'boolean':
+                self._expect(value, bool)
+            case 'number':
+                # Also false for NaN
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not abs(value) <= 1e15:
+                    self._fail()
+            case 'record':
+                if type(value) is not int or not 0 < value < 2**31:
+                    self._fail()
+            case 'date':
+                if self._expect(value, str) not in RELATIVE_DATES:
+                    try:
+                        value = date.fromisoformat(value).isoformat()
+                    except ValueError:
+                        self._fail()
+        return value
+
+    def _running_totals(self, running_totals):
+        if len(self._expect(running_totals, list)) > MAX_RUNNING_TOTALS:
+            raise ValidationError(self.env._("A report cannot have more than %s running totals.", MAX_RUNNING_TOTALS))
+        result = [{
+            'name': self._match(self._expect(total, dict).get('name'), FORMULA_NAME_RE),
+            'field': self._path(total.get('field'), '@'),
+            'operation': self._choice(total.get('operation'), OPERATIONS),
+            # Group where it starts again, none if it never does
+            'reset': self._choice(total['reset'], self.group_ids) if total.get('reset') else None,
+            'condition': self._formula(total.get('condition') or ''),
+        } for total in running_totals]
+        if len({total['name'] for total in result}) != len(result):
+            raise ValidationError(self.env._("Two running totals have the same name."))
+        return result
 
     def _formulas(self, formulas):
         if len(self._expect(formulas, list)) > MAX_FORMULAS:
@@ -321,19 +502,35 @@ class _Normalizer:
             raise ValidationError(self.env._("A report cannot have more than %s groups.", MAX_GROUPS))
         result = [{
             'id': self._match(self._expect(group, dict).get('id'), ELEMENT_ID_RE),
-            'field': self._path(group.get('field'), can_be_formula=True),
+            'field': self._path(group.get('field'), '@'),
             'interval': self._choice(group['interval'], INTERVALS) if group.get('interval') else None,
             'direction': self._choice(group.get('direction', 'asc'), DIRECTIONS),
             'keep_together': self._expect(group.get('keep_together', False), bool),
             'repeat_header': self._expect(group.get('repeat_header', False), bool),
+            # Summary that sorts the groups, instead of their name
+            'sort': {
+                'field': self._path(self._expect(group['sort'], dict).get('field'), '@'),
+                'operation': self._choice(group['sort'].get('operation'), OPERATIONS),
+            } if group.get('sort') else None,
+            'limit': self._limit(group.get('limit')),
+            'others': self._expect(group.get('others', False), bool),
+            'hierarchical': self._expect(group.get('hierarchical', False), bool),
         } for group in groups]
+        if any(group['hierarchical'] and group['limit'] for group in result):
+            raise ValidationError(self.env._("A hierarchical group must show all of its values."))
         if len({group['id'] for group in result}) != len(result):
             self._fail()
         return result
 
-    def _path(self, path, can_be_formula=False):
-        if can_be_formula and isinstance(path, str) and path.startswith('@'):
-            self._match(path[1:], FORMULA_NAME_RE)
+    def _limit(self, value):
+        if value is not None and (type(value) is not int or not 0 < value <= MAX_GROUPS_SHOWN):
+            self._fail()
+        return value
+
+    def _path(self, path, prefixes=''):
+        """ Return the path of a field, or a name with one of the prefixes. """
+        if isinstance(path, str) and path and path[0] in prefixes:
+            self._match(path[1:], NAME_RES[path[0]])
             return path
         self._match(path, FIELD_PATH_RE)
         if path.count('.') >= MAX_FIELD_DEPTH:
@@ -344,7 +541,7 @@ class _Normalizer:
         return self._match(value, COLOR_RE).upper() if value else None
 
     def _section(self, section):
-        elements = [self._element(element, section['type']) for element in section['elements']]
+        elements = [self._element(element, section['type'], section.get('group')) for element in section['elements']]
         # Objects never stick out of their section
         height = max(
             [self._number(section.get('height'))]
@@ -372,7 +569,7 @@ class _Normalizer:
             result['alternate_background'] = self._color(section.get('alternate_background'))
         return result
 
-    def _element(self, element, section_type):
+    def _element(self, element, section_type, group_id=None):
         self._expect(element, dict)
         element_type = self._choice(element.get('type'), ELEMENT_TYPES)
         element_id = self._match(element.get('id'), ELEMENT_ID_RE)
@@ -399,16 +596,18 @@ class _Normalizer:
                 if is_special:
                     self._special(name, section_type)
                 else:
-                    self._path(name, can_be_formula=True)
+                    self._path(name, PREFIXES)
         elif element_type == 'field':
-            result['field'] = self._path(element.get('field'), can_be_formula=True)
+            result['field'] = self._path(element.get('field'), PREFIXES)
         elif element_type == 'summary':
             if section_type not in SUMMARY_SECTIONS:
                 raise ValidationError(self.env._(
                     "Summaries can only be placed in the headers and footers of the groups and of the report.",
                 ))
-            result['field'] = self._path(element.get('field'), can_be_formula=True)
+            result['field'] = self._path(element.get('field'), '@')
             result['operation'] = self._choice(element.get('operation'), OPERATIONS)
+            if percent_of := element.get('percent_of'):
+                result['percent_of'] = self._percent_of(percent_of, result['operation'], group_id)
         elif element_type == 'special':
             result['special'] = self._special(element.get('special'), section_type)
         elif element_type == 'image':
@@ -425,6 +624,13 @@ class _Normalizer:
         if element_type in ('text', 'field', 'summary') and section_type not in ('page_header', 'page_footer'):
             result['can_grow'] = self._expect(element.get('can_grow', False), bool)
         return result
+
+    def _percent_of(self, value, operation, group_id):
+        """ Return what is the 100 % of a summary: ``report``, or the id of a group that contains its own. """
+        containers = self.group_ids[:self.group_ids.index(group_id)] if group_id else []
+        if operation not in ('sum', 'count') or (value != 'report' and value not in containers):
+            raise ValidationError(self.env._("A percentage needs a sum or a count, and a group that contains the one of its section."))
+        return value
 
     def _special(self, name, section_type):
         if not isinstance(name, str) or name not in SPECIAL_FIELDS:

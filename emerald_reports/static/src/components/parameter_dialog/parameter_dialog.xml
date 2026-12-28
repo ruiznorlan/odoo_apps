@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ParameterDialog">
+        <Dialog title="this.props.parameter ? this.props.parameter.label : this.newTitle" size="'lg'">
+            <div class="o_emerald_reports_parameter_dialog">
+                <div t-if="this.canFilter" class="mb-3">
+                    <h4 class="h6">Fields that it filters</h4>
+                    <div t-foreach="this.state.rules" t-as="rule" t-key="rule_index" class="o_emerald_reports_rule d-flex align-items-center gap-2 mb-1">
+                        <span class="flex-grow-1 text-truncate" t-out="this.props.design.fieldLabels[rule.field] or rule.field" t-att-title="rule.field"/>
+                        <select class="form-select form-select-sm w-auto" name="rule_operator" aria-label="Comparison" t-on-change="(ev) => rule.operator = ev.target.value">
+                            <option t-foreach="this.getOperators(rule)" t-as="operator" t-key="operator" t-att-value="operator" t-att-selected="rule.operator === operator"
+                                    t-out="this.operatorLabels[operator]"/>
+                        </select>
+                        <button class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.state.rules.splice(rule_index, 1)">
+                            <i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                    </div>
+                    <button class="o_emerald_reports_add_rule btn btn-sm btn-secondary" t-on-click="(ev) => this.onClickAddRule(ev)">
+                        <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Choose a field</button>
+                    <p t-if="!this.state.rules.length" class="text-muted small mt-1 mb-0">The field decides the type and the list of values. Without fields, the parameter can still be used in formulas and texts.</p>
+                </div>
+                <p t-else="" class="text-muted small">Use it in the query as <code t-out="':p_' + (this.parameter.name or '…') + (this.parameter.range ? '_from, :p_' + (this.parameter.name or '…') + '_to' : '')"/>.
+                    Without a value it is NULL. With several, compare it with <code>= ANY(…)</code>.</p>
+                <div class="row">
+                    <label class="col-6 small text-muted mb-3">Question
+                        <input type="text" class="form-control" name="parameter_label" maxlength="200" placeholder="e.g. Country" t-att-value="this.parameter.label" t-on-change="(ev) => this.onLabelChange(ev)"/>
+                    </label>
+                    <label class="col-6 small text-muted mb-3">Name
+                        <input type="text" class="form-control" name="parameter_name" maxlength="64" placeholder="e.g. country" t-att-value="this.parameter.name" t-on-change="(ev) => this.onNameChange(ev)"/>
+                    </label>
+                    <label class="col-6 small text-muted mb-3">Type
+                        <select class="form-select" name="parameter_type" t-on-change="(ev) => this.onTypeChange(ev)">
+                            <option t-foreach="this.types" t-as="type" t-key="type[0]" t-att-value="type[0]" t-att-selected="this.parameter.type === type[0]" t-out="type[1]"/>
+                        </select>
+                    </label>
+                    <div class="col-6 mb-3 d-flex flex-column justify-content-end gap-1">
+                        <label class="d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input m-0" name="parameter_required" t-att-checked="this.parameter.required"
+                            t-on-change="(ev) => this.parameter.required = ev.target.checked"/>Required</label>
+                        <label t-if="this.canBeRange()" class="d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input m-0" name="parameter_range" t-att-checked="this.parameter.range"
+                            t-on-change="(ev) => this.onShapeChange('range', ev.target.checked)"/>Range: from and to</label>
+                        <label t-if="this.canBeMultiple()" class="d-flex align-items-center gap-2"><input type="checkbox" class="form-check-input m-0" name="parameter_multiple" t-att-checked="this.parameter.multiple"
+                            t-on-change="(ev) => this.onShapeChange('multiple', ev.target.checked)"/>Several values</label>
+                    </div>
+                </div>
+                <t t-if="this.parameter.type === 'record'">
+                    <div class="mb-3">
+                        <div class="small text-muted">Records</div>
+                        <ModelSelector value="this.state.modelLabel" onModelSelected="(model) => this.onModelSelected(model)"/>
+                    </div>
+                    <label t-if="this.state.parentFields.length" class="d-block small text-muted mb-3">Depends on
+                        <select class="form-select" name="parameter_parent" t-on-change="(ev) => this.onParentChange(ev)">
+                            <option value="">Nothing: show all of them</option>
+                            <option t-foreach="this.state.parentFields" t-as="item" t-key="item_index" t-att-value="item_index" t-out="item.label"
+                                    t-att-selected="item.parent === this.parameter.parent and item.field === this.parameter.parent_field"/>
+                        </select>
+                    </label>
+                </t>
+                <label t-if="['text', 'number', 'date'].includes(this.parameter.type) and !this.parameter.range" class="d-block small text-muted mb-3">List of values, one per line. Optionally, with the text to show: value | text
+                    <textarea class="form-control" name="parameter_options" rows="3" t-att-value="this.state.optionLines" t-on-change="(ev) => this.onOptionsChange(ev)"/>
+                </label>
+                <h4 class="h6">Initial value</h4>
+                <div t-foreach="this.parameter.range ? ['from', 'to'] : ['']" t-as="end" t-key="end" class="o_emerald_reports_default d-flex align-items-center gap-2 mb-2" t-att-data-end="end">
+                    <span t-if="end" class="o_emerald_reports_end small text-muted" t-out="this.ends[end]"/>
+                    <select t-if="this.parameter.type === 'date' and !this.parameter.multiple and !this.parameter.options.length" class="form-select form-select-sm w-50" name="relative_date" aria-label="Relative date"
+                            t-on-change="(ev) => this.onRelativeChange(end, ev)">
+                        <option value="">Fixed date or none</option>
+                        <option t-foreach="this.relativeDates" t-as="item" t-key="item[0]" t-att-value="item[0]" t-att-selected="this.getDefault(end) === item[0]" t-out="item[1]"/>
+                    </select>
+                    <div t-if="!this.isRelative(this.getDefault(end)) and (this.parameter.type !== 'record' or this.parameter.model)" class="flex-grow-1">
+                        <ParameterInput t-key="this.parameter.type + this.parameter.model + this.parameter.multiple" parameter="this.described" value="this.getDefault(end)" update="(value) => this.setDefault(end, value)"/>
+                    </div>
+                </div>
+                <div t-if="this.state.error" class="o_emerald_reports_parameter_error text-danger" role="alert" t-out="this.state.error"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_parameter_save btn btn-primary" t-on-click="() => this.onClickSave()">Apply</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

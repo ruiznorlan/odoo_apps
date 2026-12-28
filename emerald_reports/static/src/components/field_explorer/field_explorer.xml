@@ -36,31 +36,31 @@
                 </t>
                 <p t-if="!this.getRows().length" class="text-muted text-center p-3">No field found</p>
             </div>
-            <div class="border-top">
+            <div t-foreach="this.lists" t-as="list" t-key="list.key" class="border-top">
                 <div class="d-flex align-items-center">
-                    <button class="o_emerald_reports_formulas btn btn-link flex-grow-1 text-start"
-                            t-att-aria-expanded="this.state.formulasOpen ? 'true' : 'false'"
-                            t-on-click="() => this.state.formulasOpen = !this.state.formulasOpen">
-                        <i class="oi me-1" t-att-data-icon="this.state.formulasOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'" role="img" aria-hidden="true"/>Formulas
+                    <button t-attf-class="o_emerald_reports_{{ list.key }} btn btn-link flex-grow-1 text-start py-1"
+                            t-att-aria-expanded="this.isOpen(list) ? 'true' : 'false'"
+                            t-on-click="() => this.state.open[list.key] = !this.isOpen(list)">
+                        <i class="oi me-1" t-att-data-icon="this.isOpen(list) ? 'keyboard_arrow_down' : 'keyboard_arrow_right'" role="img" aria-hidden="true"/><t t-out="list.label"/>
                     </button>
-                    <button class="o_emerald_reports_add_formula btn btn-link" title="New formula" aria-label="New formula" t-on-click="() => this.onEditFormula()">
+                    <button t-attf-class="o_emerald_reports_add_{{ list.kind }} btn btn-link py-1" t-att-title="list.addLabel" t-att-aria-label="list.addLabel" t-on-click="() => this.onEdit(list)">
                         <i class="oi" data-icon="add" role="img" aria-hidden="true"/></button>
                 </div>
-                <div t-if="this.state.formulasOpen" class="o_emerald_reports_formula_list overflow-auto px-1">
-                    <div t-foreach="this.getFormulas()" t-as="item" t-key="item.name" class="o_emerald_reports_item d-flex align-items-center rounded px-3 py-1" role="button" tabindex="0"
-                         t-att-title="item.formula.text" t-att-data-kind="item.kind" t-att-data-name="item.name" t-att-data-label="item.label" t-att-data-field-type="item.fieldType"
+                <div t-if="this.isOpen(list)" class="o_emerald_reports_item_list overflow-auto px-1">
+                    <div t-foreach="this.getItems(list)" t-as="item" t-key="item.name" class="o_emerald_reports_item d-flex align-items-center rounded px-3 py-1" role="button" tabindex="0"
+                         t-att-title="item.title" t-att-data-kind="item.kind" t-att-data-name="item.name" t-att-data-label="item.label" t-att-data-field-type="item.fieldType"
                          t-on-dblclick="() => this.props.onAdd(item)" t-on-keydown="(ev) => this.onKeydown(ev, item)">
-                        <i class="oi text-muted me-1" data-icon="functions" role="img" aria-hidden="true"/>
+                        <i class="oi text-muted me-1" t-att-data-icon="list.icon" role="img" aria-hidden="true"/>
                         <span class="text-truncate flex-grow-1" t-out="item.label"/>
-                        <button class="o_emerald_reports_edit_formula o_emerald_reports_toggle btn btn-link p-0 lh-1" title="Edit" aria-label="Edit"
-                                t-on-click.stop="() => this.onEditFormula(item.formula)" t-on-dblclick.stop="" t-on-keydown.stop=""><i class="oi" data-icon="edit" role="img" aria-hidden="true"/></button>
-                        <button class="o_emerald_reports_remove_formula o_emerald_reports_toggle btn btn-link p-0 lh-1" title="Remove" aria-label="Remove"
-                                t-on-click.stop="() => this.onRemoveFormula(item.formula)" t-on-dblclick.stop="" t-on-keydown.stop=""><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+                        <button t-attf-class="o_emerald_reports_edit_{{ list.kind }} o_emerald_reports_toggle btn btn-link p-0 lh-1" title="Edit" aria-label="Edit"
+                                t-on-click.stop="() => this.onEdit(list, item.source)" t-on-dblclick.stop="" t-on-keydown.stop=""><i class="oi" data-icon="edit" role="img" aria-hidden="true"/></button>
+                        <button t-attf-class="o_emerald_reports_remove_{{ list.kind }} o_emerald_reports_toggle btn btn-link p-0 lh-1" title="Remove" aria-label="Remove"
+                                t-on-click.stop="() => this.onRemove(list, item.source)" t-on-dblclick.stop="" t-on-keydown.stop=""><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
                     </div>
                 </div>
             </div>
             <div class="border-top">
-                <button class="o_emerald_reports_specials btn btn-link w-100 text-start"
+                <button class="o_emerald_reports_specials btn btn-link w-100 text-start py-1"
                         t-att-aria-expanded="this.state.specialsOpen ? 'true' : 'false'"
                         t-on-click="() => this.state.specialsOpen = !this.state.specialsOpen">
                     <i class="oi me-1" t-att-data-icon="this.state.specialsOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_right'" role="img" aria-hidden="true"/>Special fields

@@ -3,8 +3,12 @@
     <t t-name="emerald_reports.ReportPreview">
         <div class="o_emerald_reports_preview d-flex flex-column flex-grow-1 overflow-hidden">
             <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom bg-view">
-                <button class="o_emerald_reports_download btn btn-secondary btn-sm" t-att-disabled="this.state.isDownloading" t-on-click="this.downloadPdf">
+                <button class="o_emerald_reports_download btn btn-secondary btn-sm" t-att-disabled="this.state.isDownloading or !this.state.page" t-on-click="this.downloadPdf">
                     <i class="oi me-1" data-icon="download" role="img" aria-hidden="true"/>Download PDF
+                </button>
+                <button t-if="this.hasParameters" class="o_emerald_reports_toggle_parameters btn btn-secondary btn-sm" t-att-class="{ active: this.state.showParameters }"
+                        t-att-aria-pressed="this.state.showParameters ? 'true' : 'false'" t-on-click="() => this.state.showParameters = !this.state.showParameters">
+                    <i class="oi me-1" data-icon="tune" role="img" aria-hidden="true"/>Parameters
                 </button>
                 <select class="o_emerald_reports_zoom form-select form-select-sm w-auto" aria-label="Zoom"
                         t-on-change="this.onZoomChange">
@@ -17,6 +21,16 @@
                            onUpdate="({ offset }) => this.loadPage(offset + 1)"/>
                 </t>
             </div>
+            <div class="d-flex flex-grow-1 overflow-hidden">
+            <form t-if="this.hasParameters and this.state.showParameters" class="o_emerald_reports_parameters d-flex flex-column border-end bg-view" aria-label="Parameters"
+                  t-on-submit.prevent="() => this.applyParameters()">
+                <div class="flex-grow-1 overflow-auto p-3">
+                    <ParameterForm parameters="this.parameters.state.parameters" values="this.parameters.state.values"/>
+                </div>
+                <div class="p-3 border-top">
+                    <button type="submit" class="o_emerald_reports_apply btn btn-primary w-100" t-att-disabled="this.state.isLoading">Show report</button>
+                </div>
+            </form>
             <div class="o_emerald_reports_pages flex-grow-1 overflow-auto p-4" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
                 <div t-if="this.state.error" class="alert alert-warning mx-auto" role="alert" t-out="this.state.error"/>
                 <svg t-if="this.state.page" class="o_emerald_reports_page d-block mx-auto shadow" t-att-style="this.getSvgStyle(this.state.page)"
@@ -30,6 +44,7 @@
                               t-att-font-weight="item.bold ? 700 : 400" t-att-font-style="item.italic ? 'italic' : 'normal'" t-out="item.text"/>
                     </t>
                 </svg>
+            </div>
             </div>
         </div>
     </t>

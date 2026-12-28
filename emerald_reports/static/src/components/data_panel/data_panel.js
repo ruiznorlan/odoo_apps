@@ -7,7 +7,8 @@ import { DomainSelector } from "@web/core/domain_selector/domain_selector";
 import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_selector_dialog";
 import { useService } from "@web/core/utils/hooks";
 import { useFieldChooser } from "../column_popover/column_popover";
-import { DATE_TYPES, FIELD_WIDTHS, INTERVALS, MAX_GROUPS } from "../../core/report_design";
+import { DATE_TYPES, FIELD_WIDTHS, INTERVALS, isField, MAX_GROUPS, NUMERIC_TYPES } from "../../core/report_design";
+import { ParameterDialog } from "../parameter_dialog/parameter_dialog";
 
 /** Chooses the records of the report: filter, groups and order. */
 export class DataPanel extends Component {
@@ -37,7 +38,7 @@ export class DataPanel extends Component {
 
     async loadField(path) {
         // The columns of a query are already loaded
-        if (!this.props.columns && !path.startsWith("@")) {
+        if (!this.props.columns && isField(path)) {
             await this.props.design.loadField(this.fieldService, this.props.resModel, path);
         }
     }
@@ -77,12 +78,84 @@ export class DataPanel extends Component {
         this.definition.data.domain = domain;
     }
 
+    /** Ask for a value when the report is opened, instead of a fixed filter. */
+    onClickAsk() {
+        const { columns, design, resModel } = this.props;
+        this.dialog.add(ParameterDialog, {
+            design,
+            resModel,
+            columns,
+            onSave: (parameter, rules) => design.setParameter(parameter, rules),
+        });
+    }
+
     // -------------------------------------------------------------------------
     // Groups
     // -------------------------------------------------------------------------
 
     canChooseInterval({ field }) {
         return DATE_TYPES.includes(this.props.design.fieldTypes[field]);
+    }
+
+    isRelation({ field }) {
+        return this.props.design.fieldTypes[field] === "many2one";
+    }
+
+    getSortOperations({ sort }) {
+        const { design } = this.props;
+        return design.getOperations(sort?.field || this.getAmounts()[0]);
+    }
+
+    /** Return the fields of the report that can sort the groups, the numbers first. */
+    getAmounts() {
+        const { design } = this.props;
+        const paths = this.definition.sections.flatMap(({ elements }) =>
+            elements
+                .filter(({ type, field }) => ["field", "summary"].includes(type) && !["?", "#"].includes(field[0]))
+                .map(({ field }) => field)
+        );
+        const isNumber = (path) => NUMERIC_TYPES.includes(design.fieldTypes[path]);
+        return [...new Set([...paths.filter(isNumber), ...paths])];
+    }
+
+    onSortChange(ev, group) {
+        const operation = ev.target.value;
+        if (!operation) {
+            group.sort = null;
+            return;
+        }
+        const field = group.sort?.field || this.getAmounts()[0] || group.field;
+        if (!group.sort) {
+            // The largest ones are usually the interesting ones
+            group.direction = "desc";
+        }
+        group.sort = { field, operation };
+    }
+
+    onClickSortField(ev, group) {
+        this.chooseField(ev.currentTarget, (path) => this.setSortField(group, path), {
+            filter: ({ type }) => NUMERIC_TYPES.includes(type) || group.sort.operation === "count",
+        });
+    }
+
+    async setSortField(group, path) {
+        await this.loadField(path);
+        group.sort = { ...group.sort, field: path };
+    }
+
+    onLimitChange(ev, group) {
+        const value = ev.target.valueAsNumber;
+        group.limit = Number.isInteger(value) && value > 0 && value <= 10000 ? value : null;
+        group.others = Boolean(group.limit) && group.others;
+        ev.target.value = group.limit ?? "";
+    }
+
+    onHierarchicalChange(ev, group) {
+        group.hierarchical = ev.target.checked;
+        if (group.hierarchical) {
+            group.limit = null;
+            group.others = false;
+        }
     }
 
     onClickAddGroup(ev) {

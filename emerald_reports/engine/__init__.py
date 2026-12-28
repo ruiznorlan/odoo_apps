@@ -12,6 +12,7 @@ from .definition import (
     upgrade_definition,
 )
 from .formula_source import FormulaSet
+from .parameters import ParameterSet
 from .pdf import render_pdf
 from .report_run import ReportRun
 from .sql_query import MAX_QUERY_LENGTH, get_credentials, get_parameters

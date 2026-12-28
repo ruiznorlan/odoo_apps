@@ -13,6 +13,7 @@ from odoo.addons.emerald_reports.engine import (
     SECTION_CONDITIONS,
     Column,
     FormulaSet,
+    ParameterSet,
     ReportRun,
     SqlSource,
     attachment_ids,
@@ -226,7 +227,10 @@ class EmeraldReport(models.Model):
         return {
             'type': 'ir.actions.client',
             'tag': 'emerald_reports.print',
-            'params': {'report_id': self.id, 'record_ids': list(record_ids)},
+            'params': {
+                'report_id': self.id, 'name': self.name, 'record_ids': list(record_ids),
+                'has_parameters': bool(self.sudo().definition.get('parameters')),
+            },
         }
 
     def _normalize_vals(self, vals):
@@ -265,18 +269,33 @@ class EmeraldReport(models.Model):
             'context': {'active_id': self.id, 'active_model': self._name},
         }
 
+    def _read_definition(self, definition=None):
+        """ Return the stored definition or, for those who could save it, the given one. """
+        self.ensure_one()
+        self.check_access('read' if definition is None else 'write')
+        return normalize_definition(self.env, self.sudo().definition if definition is None else definition)
+
     @api.readonly
-    def get_page(self, number=1, definition=None):
+    def get_parameters(self, values=None, definition=None):
+        """ Return what has to be asked for before opening the report.
+
+        :param dict values: the ones already chosen. Those that are not valid are ignored
+        """
+        return ParameterSet(self.env, self._read_definition(definition), values, is_draft=True).describe()
+
+    @api.readonly
+    def get_page(self, number=1, definition=None, parameters=None):
         """ Return one composed page and the size of the report.
 
         :param int number: page to compose, moved to the last one if there are fewer
         :param dict definition: unsaved definition to use instead of the stored one,
             only for the users that could save it
+        :param dict parameters: values of the parameters, the initial ones by default
         """
         self.ensure_one()
         if definition is not None:
             self.check_access('write')
-        run = self._prepare_run(definition)
+        run = self._prepare_run(definition, parameters=parameters)
         number = min(max(int(number), 1), run.page_count)
         return {
             'number': number,
@@ -288,15 +307,16 @@ class EmeraldReport(models.Model):
             'images': {key: image.data_uri for key, image in run.images.items()},
         }
 
-    def _render_pdf(self, record_ids=None):
+    def _render_pdf(self, record_ids=None, parameters=None):
         """ Return the PDF as bytes, with the data the current user can read.
 
         :param list record_ids: records to print, among those of the report
+        :param dict parameters: values of the parameters, the initial ones by default
         """
         self.ensure_one()
         if self.source_type == 'sql':
-            return render_pdf(self._iter_sql_runs(record_ids))
-        return render_pdf([self._prepare_run(record_ids=record_ids)])
+            return render_pdf(self._iter_sql_runs(record_ids, parameters))
+        return render_pdf([self._prepare_run(record_ids=record_ids, parameters=parameters)])
 
     def _render_document(self, record_id):
         """ Return the PDF of one document, for whoever can read it.
@@ -315,18 +335,18 @@ class EmeraldReport(models.Model):
             ))
         return render_pdf([run])
 
-    def _iter_sql_runs(self, record_ids):
+    def _iter_sql_runs(self, record_ids, parameters=None):
         """ Yield one run per document, each one with its own page numbers. """
         self.check_access('read')
         if not self.model_id or record_ids is None:
-            yield self._prepare_run()
+            yield self._prepare_run(parameters=parameters)
             return
         if not record_ids:
             raise UserError(self.env._("Select the documents to print."))
         # All of them before printing the first one
         self._check_documents(record_ids)
         for record_id in record_ids:
-            yield self._prepare_run(record_ids=[record_id])
+            yield self._prepare_run(record_ids=[record_id], parameters=parameters)
 
     def _check_documents(self, record_ids):
         """ The query ignores the access rights, so they are checked on the documents. """
@@ -335,7 +355,7 @@ class EmeraldReport(models.Model):
             raise UserError(self.env._("Some of the documents to print no longer exist."))
         documents.check_access('read')
 
-    def _prepare_run(self, definition=None, record_ids=None, check_report=True):
+    def _prepare_run(self, definition=None, record_ids=None, check_report=True, parameters=None):
         if check_report:
             self.check_access('read')
         # Only for the report itself: its data are read as the user
@@ -344,10 +364,12 @@ class EmeraldReport(models.Model):
         max_records = self.env['ir.config_parameter'].sudo().get_int(
             'emerald_reports.max_records', DEFAULT_MAX_RECORDS,
         )
-        source = self._make_sql_source(max_records, record_ids) if report_sudo.source_type == 'sql' else None
+        parameters = ParameterSet(self.env, definition, parameters)
+        source = self._make_sql_source(max_records, record_ids, parameters) if report_sudo.source_type == 'sql' else None
         return ReportRun(
             self.env, report_sudo.name, report_sudo.model, definition, max_records,
             None if source else record_ids, source, image_owner=None if check_report else report_sudo,
+            parameters=parameters,
         )
 
     # -------------------------------------------------------------------------
@@ -380,7 +402,7 @@ class EmeraldReport(models.Model):
         """
         definition = normalize_definition(self.env, definition)
         if not isinstance(text, str) or not isinstance(name, str) or (
-            condition and condition not in {*ELEMENT_CONDITIONS, *SECTION_CONDITIONS}
+            condition and condition not in {*ELEMENT_CONDITIONS, *SECTION_CONDITIONS, 'running'}
         ):
             raise ValidationError(self.env._("The formula is not valid."))
         return self._make_formulas(definition).check(text, name, condition, definition)
@@ -402,7 +424,7 @@ class EmeraldReport(models.Model):
     # SQL reports
     # -------------------------------------------------------------------------
 
-    def _make_sql_source(self, max_records, record_ids=None):
+    def _make_sql_source(self, max_records, record_ids=None, parameters=None):
         # Who can open the report can run its query, but not read it
         report_sudo = self.sudo()
         record_id = None
@@ -415,7 +437,7 @@ class EmeraldReport(models.Model):
             column.name: Column(column.name, column.type, column.currency_column or '')
             for column in report_sudo.sql_column_ids
         }
-        return SqlSource(self.env, report_sudo.sql_query, columns, max_records, record_id)
+        return SqlSource(self.env, report_sudo.sql_query, columns, max_records, record_id, parameters.get_sql_values() if parameters else ())
 
     def _check_sql_designer(self):
         self.ensure_one()
@@ -432,7 +454,8 @@ class EmeraldReport(models.Model):
             if not self.sql_sample_id:
                 raise UserError(self.env._("There is no document to test the query with."))
             self._check_documents([self.sql_sample_id])
-        found, count = detect_columns(self.env, self.sql_query, self.sql_sample_id if self.model_id else None)
+        parameters = ParameterSet(self.env, normalize_definition(self.env, self.definition), is_draft=True)
+        found, count = detect_columns(self.env, self.sql_query, self.sql_sample_id if self.model_id else None, parameters.get_sql_values())
         types = dict(found)
         # First, as the others are updated one by one
         self.sql_column_ids.filtered(

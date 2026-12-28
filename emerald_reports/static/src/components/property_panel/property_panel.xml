@@ -50,8 +50,8 @@
                 <select class="form-select form-select-sm w-50" name="insert_special" aria-label="Insert a special field" t-on-change="(ev) => this.onInsertSpecial(ev, element)">
                     <option value="">Special...</option>
                     <option t-foreach="this.getSpecialFields(section)" t-as="special" t-key="special[0]" t-attf-value="{{ '{:' + special[0] + '}' }}" t-out="special[1].label"/>
-                    <optgroup t-if="this.design.state.definition.formulas.length" label="Formulas">
-                        <option t-foreach="this.design.state.definition.formulas" t-as="formula" t-key="formula.name" t-attf-value="{{ '{@' + formula.name + '}' }}" t-out="formula.name"/>
+                    <optgroup t-foreach="this.design.getReferences()" t-as="references" t-key="references_index" t-att-label="references.label">
+                        <option t-foreach="references.items" t-as="reference" t-key="reference.value" t-att-value="reference.value" t-out="reference.label"/>
                     </optgroup>
                 </select>
             </div>
@@ -68,14 +68,20 @@
                 <span class="btn btn-sm btn-secondary w-100"><i class="oi me-1" data-icon="upload" role="img" aria-hidden="true"/>Upload image</span>
             </FileInput>
         </div>
-        <label t-if="['field', 'summary'].includes(element.type) and this.design.canSummarize(section)" class="d-block small text-muted mb-3">Show
+        <label t-if="this.canSummarize(element) and this.design.canSummarize(section)" class="d-block small text-muted mb-3">Show
             <select class="form-select form-select-sm" name="operation" t-on-change="(ev) => this.design.setOperation(element, ev.target.value)">
                 <option value="" t-att-selected="element.type === 'field'">Value</option>
                 <option t-foreach="this.getOperations(element)" t-as="operation" t-key="operation[0]" t-att-value="operation[0]"
                         t-att-selected="element.operation === operation[0]" t-out="operation[1]"/>
             </select>
         </label>
-        <label t-if="element.type === 'field' and section.type === 'detail'" class="d-block small text-muted mb-3">Add a summary to the footers
+        <label t-if="['sum', 'count'].includes(element.operation)" class="d-block small text-muted mb-3">As
+            <select class="form-select form-select-sm" name="percent_of" t-on-change="(ev) => this.onPercentageChange(ev, element)">
+                <option value="" t-att-selected="!element.percent_of">Amount</option>
+                <option t-foreach="this.getPercentages(section)" t-as="item" t-key="item[0]" t-att-value="item[0]" t-att-selected="element.percent_of === item[0]" t-out="item[1]"/>
+            </select>
+        </label>
+        <label t-if="element.type === 'field' and this.canSummarize(element) and section.type === 'detail'" class="d-block small text-muted mb-3">Add a summary to the footers
             <select class="form-select form-select-sm" name="add_summaries" t-on-change="(ev) => this.onAddSummaries(ev, element)">
                 <option value="">Choose...</option>
                 <option t-foreach="this.getOperations(element)" t-as="operation" t-key="operation[0]" t-att-value="operation[0]" t-out="operation[1]"/>

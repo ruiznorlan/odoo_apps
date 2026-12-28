@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ParameterInput">
+        <t t-set="kind" t-value="this.kind"/>
+        <select t-if="kind === 'select'" class="form-select form-select-sm" t-att-aria-label="this.label" t-on-change="(ev) => this.onSelect(ev)">
+            <option value="" t-att-selected="this.selectedIndex === -1"/>
+            <option t-foreach="this.options" t-as="option" t-key="option_index" t-att-value="option_index"
+                    t-att-selected="this.selectedIndex === option_index" t-out="option.label"/>
+        </select>
+        <div t-elif="kind === 'checkboxes'" class="o_emerald_reports_checkboxes overflow-auto" role="group" t-att-aria-label="this.label">
+            <label t-foreach="this.options" t-as="option" t-key="option_index" class="d-flex align-items-center gap-2">
+                <input type="checkbox" class="form-check-input m-0" t-att-checked="(this.props.value or []).includes(option.value)"
+                       t-on-change="(ev) => this.onToggle(option, ev.target.checked)"/><t t-out="option.label"/>
+            </label>
+        </div>
+        <RecordSelector t-elif="kind === 'record'" resModel="this.props.parameter.model" resId="this.props.value or false" domain="this.props.domain"
+                        fieldString="this.label" update="(id) => this.props.update(id or null)"/>
+        <MultiRecordSelector t-elif="kind === 'records'" resModel="this.props.parameter.model" resIds="this.props.value or []" domain="this.props.domain"
+                             fieldString="this.label" update="(ids) => this.props.update(ids)"/>
+        <DateTimeInput t-elif="kind === 'date'" type="'date'" value="this.date" class="'form-control form-control-sm'" onChange="(value) => this.onDateChange(value)"/>
+        <t t-elif="kind === 'lines'">
+            <textarea class="form-control form-control-sm" rows="3" t-att-aria-label="this.label" t-att-value="(this.props.value or []).join('\n')"
+                      t-on-change="(ev) => this.onLinesChange(ev)"/>
+            <small class="text-muted">One value per line</small>
+        </t>
+        <input t-else="" class="form-control form-control-sm" t-att-type="kind === 'number' ? 'number' : 'text'" step="any" maxlength="1000" t-att-aria-label="this.label"
+               t-att-value="this.props.value ?? ''" t-on-change="(ev) => this.onChange(ev)"/>
+    </t>
+</templates>

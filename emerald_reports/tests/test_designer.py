@@ -156,3 +156,33 @@ class TestDesigner(HttpCase, EmeraldReportsCommon):
             'color': 'If {@double} > 10 Then "#C00000"', 'bold': 'If {@double} > 10 Then true', 'hidden': '{color} = 1',
         })
         self.assertEqual(self.texts(report.get_page()), ["Ano_doble", "4", "14"])
+
+    def test_parameters_tour(self):
+        countries = self.env.ref('base.pa'), self.env.ref('base.cr'), self.env.ref('base.cr')
+        self.env['res.partner'].create([
+            {'name': f"Emerald {color}", 'ref': "parameter", 'color': color, 'city': f"City {color}", 'country_id': country.id}
+            for color, country in zip((1, 2, 7), countries, strict=True)
+        ])
+        report = self.create_report()
+        report.definition = self.grouped_definition([{'field': 'city'}], {
+            'report_header': (20, []), 'page_header': (20, []), ('group_header', 'g1'): (15, [self.element('g', 'special', special='group_name')]),
+            'detail': (20, [self.element('n', 'field', field='name'), self.element('c', 'field', field='color', x=150)]),
+        }, domain="[('ref', '=', 'parameter')]")
+        self.start_tour(
+            f'/odoo/{report.id}/action-emerald_reports.emerald_report_action_designer',
+            'emerald_reports_parameters', login='emerald_designer',
+        )
+        definition = report.definition
+        country, title = definition['parameters']
+        self.assertEqual((country['name'], country['type'], country['model'], country['multiple']), ('country', 'record', 'res.country', True))
+        self.assertEqual((title['name'], title['label'], title['required']), ('title', "Título del reporte", True))
+        self.assertEqual(definition['data']['rules'], [{'field': 'country_id', 'operator': '=', 'parameter': 'country'}])
+        self.assertEqual(definition['sections'][0]['elements'][0]['field'], '?title')
+        [group] = definition['groups']
+        self.assertEqual((group['sort'], group['limit'], group['others']), ({'field': 'color', 'operation': 'sum'}, 1, True))
+        [total] = definition['running_totals']
+        self.assertEqual((total['field'], total['condition']), ('color', '{color} > 1'))
+        page = report.get_page(parameters={'title': "Top", 'country': [self.env.ref('base.cr').id]})
+        self.assertEqual(
+            [text for text in self.texts(page) if text.startswith(("City", "Others", "Top"))], ["Top", "City 7", "Others"],
+        )

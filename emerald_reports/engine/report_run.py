@@ -24,17 +24,26 @@ from odoo.exceptions import UserError
 from odoo.tools.misc import format_time
 
 from .datasource import DataSource, resolve_path
-from .definition import COLOR_RE, field_paths, image_paths, page_size, summary_specs
+from .definition import (
+    COLOR_RE,
+    GROUP_SECTIONS,
+    field_paths,
+    image_paths,
+    page_size,
+    summary_specs,
+)
 from .formats import NEGATIVE_COLOR, format_day
 from .formula_source import FormulaContext, FormulaSet, FormulaSource
-from .grouping import Grouping
+from .grouping import Grouping, get_running_paths
 from .images import make_image
 from .pagination import EPSILON, Block, Paginator
-from .references import fill_text, parse_references
+from .parameters import ParameterSet
+from .references import fill_text, is_field, parse_references
 from .text_layout import get_growth, get_padding, layout_text
 
 RECORDS_PER_BATCH = 1000
 MAX_OBJECTS_PER_PAGE = 20000
+INDENT = 12  # points, of the names of a hierarchical group
 UNKNOWN = '000'  # page numbers during the pagination, to measure the texts that contain them
 # That a condition can return, besides the ones as #0F5C66
 COLORS = {
@@ -58,10 +67,11 @@ class ReportRun:
 
     :param list ids: records to print, all of them by default
     :param Source source: where to read the values, the records of the model by default
+    :param ParameterSet parameters: values of this execution, the initial ones by default
     :param image_owner: report as superuser, to print its own uploaded images whoever the user is
     """
 
-    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_owner=None):
+    def __init__(self, env, name, model_name, definition, max_records, ids=None, source=None, image_owner=None, parameters=None):
         self.env = env
         self.image_owner = image_owner
         self.name = name
@@ -72,6 +82,7 @@ class ReportRun:
         }
         self.groups = definition['groups']
         self.paths = field_paths(definition)
+        self.parameters = parameters or ParameterSet(env, definition)
         self.image_paths = image_paths(definition)
         specs = summary_specs(definition)
         if not source and model_name not in env:
@@ -80,21 +91,27 @@ class ReportRun:
             env, definition, source.get_type if source else lambda path: resolve_path(env[model_name], path)[-1].type,
         )
         specs = list(dict.fromkeys(specs + self.formulas.get_totals(self.paths)))
+        running_totals = self.formulas.get_running_totals(self.paths)
         source = source or DataSource(env, model_name, self.formulas.get_fields(
-            [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs)],
+            [*self.paths, *(group['field'] for group in self.groups), *(path for path, _operation in specs),
+             *(path for total in running_totals for path in get_running_paths(total))],
         ), self.image_paths)
         source.check_definition(definition)
-        self.source = FormulaSource(source, self.formulas, name)
+        self.source = FormulaSource(source, self.formulas, name, self.parameters)
         # With its record, group and totals
         self._conditions = self.formulas.conditions
 
-        ids = self.source.search_ids(definition['data'], limit=max_records + 1, ids=ids)
+        rules = definition['data']['rules']
+        ids = self.source.search_ids(
+            definition['data'], limit=max_records + 1, ids=ids,
+            domain=self.parameters.make_domain(env[model_name], rules) if rules else None,
+        )
         if len(ids) > max_records:
             raise UserError(env._(
                 "This report has more than %s records, the limit set by the administrator.",
                 self.source.format_integer(max_records),
             ))
-        self.grouping = Grouping(self.source, self.groups, specs, ids)
+        self.grouping = Grouping(self.source, self.groups, specs, ids, running_totals)
         self.ids = self.grouping.ids
 
         page = definition['page']
@@ -210,7 +227,7 @@ class ReportRun:
                 continue
             groups = self.grouping.groups_by_record[block.record]
             if section_type != 'detail':
-                groups = groups[:block.group.level + 1]
+                groups = groups[:block.group.position + 1]
             for group in groups:
                 result[id(group)] = index
         return result
@@ -350,7 +367,12 @@ class ReportRun:
         """
         result = {}
         growths = []  # (bottom of the element in the design, displacement of what is below it)
+        indent = min(group.depth * INDENT, self.content_width / 2) if section['type'] in GROUP_SECTIONS else 0
         for element in sorted(section['elements'], key=lambda element: element['y']):
+            if indent and _prints_group_name(element):
+                # Only the name, so that the amounts stay in their column
+                width = max(element['width'] - indent, 1)
+                element = {**element, 'x': element['x'] + element['width'] - width, 'width': width}  # noqa: PLW2901
             shift = max((extra for bottom, extra in growths if bottom <= element['y'] + 0.01), default=0)
             if 'conditions' in element:
                 element = self._apply_conditions(element, record, index, group)  # noqa: PLW2901
@@ -396,9 +418,35 @@ class ReportRun:
         return {**section, **dict(self._evaluate_conditions(key, record, index, group))}
 
     def _read(self, record, path, index, group):
-        if path.startswith('@'):
+        if not is_field(path):
             return FormulaContext(self.source, record, self, index, group).read(path)
         return self.source.read(record, path) if record else None
+
+    def get_running_total(self, name, index):
+        """ Return the values of a running total, one per currency, once the record at ``index`` is added. """
+        values = self.grouping.running_totals[name]
+        return values[index] if index < len(values) else []
+
+    def _get_percentages(self, element, group, index):
+        """ Return the values of a summary as percentages of the ones of the report or of an outer group. """
+        spec = element['field'], element['operation']
+        container = self.grouping.root
+        if element['percent_of'] != 'report' and self.record_count:
+            # The outermost one, if they are hierarchical
+            container = next(
+                item for item in self.grouping.groups_by_record[index]
+                if self.groups[item.level]['id'] == element['percent_of']
+            )
+        result = []
+        for value in group.summaries[spec]:
+            amount, currency = value if isinstance(value, tuple) else (value, None)
+            total = next((
+                other[0] if isinstance(other, tuple) else other for other in container.summaries[spec]
+                if not isinstance(other, tuple) or other[1] == currency
+            ), 0)
+            if total:
+                result.append(amount / total * 100)
+        return result
 
     def _layout_element(self, section, element, record, index, group, page, shift):
         max_height = 0
@@ -412,7 +460,9 @@ class ReportRun:
                 def get_value(is_special, name):
                     if is_special:
                         return self._get_special(name, record, index, group, page)[0]
-                    return self.source.format(name, self._read(record, name, index, group)) if record or name.startswith('@') else ''
+                    if name.startswith('#'):
+                        return ' + '.join(self.source.format(name, value) for value in self.get_running_total(name[1:], index))
+                    return self.source.format(name, self._read(record, name, index, group)) if record or not is_field(name) else ''
                 return layout_text(fill_text(element['text'], get_value), element, max_height=max_height)
             case 'text':
                 # Always the same: a long text is not measured again for each record
@@ -423,6 +473,12 @@ class ReportRun:
                         fill_text(element['text'], None), element, max_height=max_height,
                     )
                 return self._text_layouts[key]
+            case 'field' if element['field'].startswith('#'):
+                path = element['field']
+                values = self.get_running_total(path[1:], index)
+                return self._layout_values(
+                    element, values, lambda value: self.source.format(path, value, element['format']), max_height,
+                )
             case 'field':
                 path = element['field']
                 value = self._read(record, path, index, group)
@@ -433,15 +489,25 @@ class ReportRun:
             case 'summary':
                 # One line per currency
                 path, operation = element['field'], element['operation']
-                values = group.summaries[path, operation]
-                texts = [self.source.format_summary(path, operation, value, element['format']) for value in values]
-                printed = [(text, _get_color(element, value, text)) for text, value in zip(texts, values, strict=True) if text]
-                return layout_text(
-                    '\n'.join(text for text, _color in printed), element, is_number=True,
-                    colors=[color for _text, color in printed],
+                if element.get('percent_of'):
+                    return self._layout_values(
+                        element, self._get_percentages(element, group, index),
+                        lambda value: self.source.format_percentage(value, element['format']), max_height,
+                    )
+                return self._layout_values(
+                    element, group.summaries[path, operation],
+                    lambda value: self.source.format_summary(path, operation, value, element['format']), max_height,
                 )
         text, is_number = self._get_special(element['special'], record, index, group, page, element.get('format'))
         return layout_text(text, element, is_number)
+
+    def _layout_values(self, element, values, format_value, max_height):
+        """ Lay out one line per currency. """
+        printed = [(text, _get_color(element, value, text)) for value in values if (text := format_value(value))]
+        return layout_text(
+            '\n'.join(text for text, _color in printed), element, is_number=True, max_height=max_height,
+            colors=[color for _text, color in printed],
+        )
 
     def _get_special(self, name, record, index, group, page, options=None):
         """ Return the text of a special field and whether it is a number. """
@@ -554,6 +620,12 @@ def _get_color(element, value, text):
     return NEGATIVE_COLOR if is_negative else None
 
 
+def _prints_group_name(element):
+    return element.get('special') == 'group_name' or (
+        element['type'] == 'text' and (True, 'group_name') in parse_references(element['text'])
+    )
+
+
 def can_grow(element):
     # Hiding one of the currencies of a summary would show a wrong total
-    return element['type'] == 'summary' or element.get('can_grow', False)
+    return element['type'] == 'summary' or element.get('field', '').startswith('#') or element.get('can_grow', False)

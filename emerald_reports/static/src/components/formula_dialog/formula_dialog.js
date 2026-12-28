@@ -64,6 +64,14 @@ export class FormulaDialog extends Component {
         );
     }
 
+    get references() {
+        // A running total is calculated record by record, before the other ones
+        return this.props.design.getReferences({
+            formula: this.props.name,
+            withTotals: this.props.condition !== "running",
+        });
+    }
+
     onInput(ev) {
         this.state.text = ev.target.value;
         this.state.error = this.state.result = "";

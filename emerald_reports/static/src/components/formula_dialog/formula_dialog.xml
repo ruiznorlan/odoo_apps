@@ -10,9 +10,11 @@
                 <p t-if="this.props.hint" class="text-muted small" t-out="this.props.hint"/>
                 <div class="d-flex flex-wrap gap-2 mb-2">
                     <button class="o_emerald_reports_formula_field btn btn-sm btn-secondary" t-on-click="(ev) => this.onClickInsertField(ev)">Insert field</button>
-                    <select t-if="this.otherFormulas.length" class="form-select form-select-sm w-auto" name="insert_formula" aria-label="Insert a formula" t-on-change="(ev) => this.onSelect(ev)">
-                        <option value="">Formula...</option>
-                        <option t-foreach="this.otherFormulas" t-as="formula" t-key="formula.name" t-attf-value="{{ '{@' + formula.name + '}' }}" t-out="formula.name"/>
+                    <select t-if="this.references.length" class="form-select form-select-sm w-auto" name="insert_reference" aria-label="Insert a parameter or a formula" t-on-change="(ev) => this.onSelect(ev)">
+                        <option value="">Of the report...</option>
+                        <optgroup t-foreach="this.references" t-as="references" t-key="references_index" t-att-label="references.label">
+                            <option t-foreach="references.items" t-as="reference" t-key="reference.value" t-att-value="reference.value" t-out="reference.label"/>
+                        </optgroup>
                     </select>
                     <select t-foreach="this.functions" t-as="group" t-key="group_index" class="form-select form-select-sm w-auto" t-att-aria-label="group.label"
                             t-on-change="(ev) => this.onSelect(ev)">

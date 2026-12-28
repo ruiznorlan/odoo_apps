@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.ParameterForm">
+        <div t-foreach="this.props.parameters" t-as="parameter" t-key="parameter.name" class="o_emerald_reports_parameter mb-3" t-att-data-name="parameter.name">
+            <div class="small fw-bold mb-1"><t t-out="parameter.label"/><span t-if="parameter.required" class="text-danger" title="Required"> *</span></div>
+            <div t-if="parameter.range" class="d-flex flex-column gap-1">
+                <div t-foreach="Object.keys(this.ends)" t-as="end" t-key="end" class="d-flex align-items-center gap-2" t-att-data-end="end">
+                    <span class="o_emerald_reports_end small text-muted" t-out="this.ends[end]"/>
+                    <ParameterInput parameter="parameter" value="this.props.values[parameter.name]?.[end]" label="parameter.label + ' - ' + this.ends[end]"
+                                    update="(value) => this.updateEnd(parameter, end, value)"/>
+                </div>
+            </div>
+            <ParameterInput t-else="" parameter="parameter" value="this.props.values[parameter.name]" domain="this.getDomain(parameter)"
+                            update="(value) => this.update(parameter, value)"/>
+        </div>
+    </t>
+</templates>

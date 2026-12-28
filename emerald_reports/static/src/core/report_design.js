@@ -4,6 +4,7 @@
 import { computed, proxy, signal, untrack } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { clamp } from "@web/core/utils/numbers";
+import { getParameterFieldType } from "./parameters";
 import { roundPoints, snap } from "./units";
 
 /** Must match PAGE_FORMATS in engine/definition.py */
@@ -63,6 +64,14 @@ export const IMAGE_SOURCES = {
     file: _t("Uploaded file"),
     company_logo: _t("Company logo"),
 };
+
+/** Where the definition keeps the names with each prefix */
+const NAMED_ITEMS = { "@": "formulas", "?": "parameters", "#": "running_totals" };
+
+/** Whether a path is a field of the source: not a formula, a parameter nor a running total. */
+export function isField(path) {
+    return !(path[0] in NAMED_ITEMS);
+}
 
 /** The braces of a text enclose a field. */
 export function escapeText(text) {
@@ -282,7 +291,7 @@ export class ReportDesign {
     }
 
     // -------------------------------------------------------------------------
-    // Formulas
+    // Parameters, formulas and running totals
     // -------------------------------------------------------------------------
 
     /**
@@ -291,76 +300,149 @@ export class ReportDesign {
      * @param {{ name: string, text: string, type: string }} formula
      */
     setFormula({ name, text, type }, previousName) {
-        const { formulas } = this.state.definition;
-        if (previousName && previousName !== name) {
-            this.renameFormula(previousName, name);
-        }
-        const formula = formulas.find((item) => item.name === name);
-        if (formula) {
-            formula.text = text;
-        } else {
-            formulas.push({ name, text });
-        }
-        this.fieldLabels[`@${name}`] = name;
+        this.setItem("@", { name, text }, previousName);
         this.fieldTypes[`@${name}`] = type;
+        // Their type can depend on the one of the formula
+        this.loadNames();
     }
 
-    renameFormula(previousName, name) {
-        const { definition } = this.state;
-        const pattern = new RegExp(`\\{\\s*@${previousName}\\s*\\}`, "g");
-        const replace = (text) => text.replace(pattern, `{@${name}}`);
-        const updateElement = (element) => {
-            update(element);
-            if (element.type === "text") {
-                element.text = replace(element.text);
-            }
-        };
-        const update = (item) => {
-            if (item.field === `@${previousName}`) {
-                item.field = `@${name}`;
-            }
-            for (const [property, text] of Object.entries(item.conditions || {})) {
-                item.conditions[property] = replace(text);
-            }
-        };
-        for (const formula of definition.formulas) {
-            formula.text = replace(formula.text);
-            if (formula.name === previousName) {
-                formula.name = name;
+    /** Add a parameter, or change the one called `previousName`, with the fields that it filters. */
+    setParameter(parameter, rules, previousName) {
+        this.setItem("?", parameter, previousName);
+        const { data } = this.state.definition;
+        data.rules = [...data.rules.filter((rule) => rule.parameter !== parameter.name), ...rules];
+        this.loadNames();
+    }
+
+    setRunningTotal(total, previousName) {
+        this.setItem("#", total, previousName);
+        this.loadNames();
+    }
+
+    /** Set the labels and the types of the parameters and of the running totals. */
+    loadNames() {
+        const { formulas, parameters, running_totals: totals } = this.state.definition;
+        for (const { name } of formulas) {
+            this.fieldLabels[`@${name}`] = name;
+        }
+        for (const parameter of parameters) {
+            this.fieldLabels[`?${parameter.name}`] = parameter.label;
+            this.fieldTypes[`?${parameter.name}`] = getParameterFieldType(parameter);
+        }
+        for (const { name, field, operation } of totals) {
+            const type = this.fieldTypes[field];
+            this.fieldLabels[`#${name}`] = name;
+            this.fieldTypes[`#${name}`] =
+                operation === "count" ? "integer" : operation === "average" && type === "integer" ? "float" : type;
+        }
+    }
+
+    setItem(prefix, item, previousName) {
+        if (previousName && previousName !== item.name) {
+            this.rename(prefix, previousName, item.name);
+        }
+        const items = this.state.definition[NAMED_ITEMS[prefix]];
+        const index = items.findIndex(({ name }) => name === item.name);
+        items.splice(index < 0 ? items.length : index, index < 0 ? 0 : 1, item);
+    }
+
+    /** Change a name in everything that uses it. */
+    rename(prefix, previousName, name) {
+        const replace = (content) =>
+            content
+                .replace(
+                    new RegExp(`(\\{\\s*[${prefix}])${previousName}(?=(\\.(from|to))?\\s*\\})`, "g"),
+                    `$1${name}`
+                )
+                .replace(new RegExp(`("field":"[${prefix}])${previousName}(?=(\\.(from|to))?")`, "g"), `$1${name}`);
+        const definition = JSON.parse(replace(this.serialize()));
+        definition[NAMED_ITEMS[prefix]].find((item) => item.name === previousName).name = name;
+        if (prefix === "?") {
+            for (const item of [...definition.data.rules, ...definition.parameters]) {
+                for (const key of ["parameter", "parent"]) {
+                    if (item[key] === previousName) {
+                        item[key] = name;
+                    }
+                }
             }
         }
-        definition.groups.forEach(update);
-        for (const section of definition.sections) {
-            update(section);
-            section.elements.forEach(updateElement);
-        }
-        this.clipboard = this.clipboard.map((copied) => {
-            const element = JSON.parse(copied.element);
-            updateElement(element);
-            return { ...copied, element: JSON.stringify(element) };
-        });
+        this.state.definition = definition;
+        this.clipboard = this.clipboard.map((copied) => ({
+            ...copied,
+            element: replace(copied.element),
+        }));
     }
 
-    isFormulaUsed(name) {
-        const { formulas, groups, sections } = this.state.definition;
-        const others = formulas.filter((formula) => formula.name !== name);
-        const content = JSON.stringify([others, groups, sections]);
-        return this.usesFormula(content, name);
-    }
-
-    /** Whether a part of the definition, as JSON, uses a formula. */
-    usesFormula(content, name) {
+    /** Whether something else uses a name. The fields that a parameter filters do not count. */
+    isNameUsed(prefix, name) {
+        const definition = JSON.parse(this.serialize());
+        const key = NAMED_ITEMS[prefix];
+        definition[key] = definition[key].filter((item) => item.name !== name);
         return (
-            content.includes(`"field":"@${name}"`) ||
-            new RegExp(`\\{\\s*@${name}\\s*\\}`).test(content)
+            this.usesName(JSON.stringify(definition), prefix, name) ||
+            (prefix === "?" && definition.parameters.some(({ parent }) => parent === name))
         );
     }
 
-    removeFormula(name) {
+    /** Whether a part of the definition, as JSON, uses a name. */
+    usesName(content, prefix, name) {
+        return new RegExp(`(\\{\\s*|"field":")[${prefix}]${name}(\\.(from|to))?(\\s*\\}|")`).test(content);
+    }
+
+    removeName(prefix, name) {
         const { definition } = this.state;
-        definition.formulas = definition.formulas.filter((formula) => formula.name !== name);
+        const key = NAMED_ITEMS[prefix];
+        definition[key] = definition[key].filter((item) => item.name !== name);
+        if (prefix === "?") {
+            definition.data.rules = definition.data.rules.filter(({ parameter }) => parameter !== name);
+        }
         // A copied object could still use it
-        this.clipboard = this.clipboard.filter(({ element }) => !this.usesFormula(element, name));
+        this.clipboard = this.clipboard.filter(({ element }) => !this.usesName(element, prefix, name));
+    }
+
+    /**
+     * Return what can be inserted in a text or a formula, besides the fields.
+     *
+     * @returns {{ label: string, items: { value: string, label: string }[] }[]}
+     */
+    getReferences({ formula, withTotals = true } = {}) {
+        const { formulas, parameters, running_totals: totals } = this.state.definition;
+        const make = (prefix, name, label = name) => ({ value: `{${prefix}${name}}`, label });
+        return [
+            {
+                label: _t("Parameters"),
+                items: parameters.flatMap(({ name, label, range }) => [
+                    make("?", name, label),
+                    ...(range
+                        ? [make("?", `${name}.from`, `${label} (${_t("from")})`), make("?", `${name}.to`, `${label} (${_t("to")})`)]
+                        : []),
+                ]),
+            },
+            {
+                label: _t("Formulas"),
+                items: formulas.filter(({ name }) => name !== formula).map(({ name }) => make("@", name)),
+            },
+            {
+                label: _t("Running totals"),
+                items: withTotals ? totals.map(({ name }) => make("#", name)) : [],
+            },
+        ].filter(({ items }) => items.length);
+    }
+
+    /** Operations allowed by the type of a field. */
+    getOperations(field) {
+        const type = this.fieldTypes[field];
+        return Object.entries(OPERATIONS).filter(([operation]) => {
+            switch (operation) {
+                case "sum":
+                case "average":
+                    return NUMERIC_TYPES.includes(type);
+                case "minimum":
+                case "maximum":
+                    return NUMERIC_TYPES.includes(type) || DATE_TYPES.includes(type);
+            }
+            return true;
+        });
     }
 
     /** Set the formula of a property of an object or a section, or remove it without `text`. */
@@ -849,6 +931,7 @@ export class ReportDesign {
         if (["page_header", "page_footer"].includes(section.type)) {
             delete element.can_grow;
         }
+        this.cleanPercentages();
     }
 
     // -------------------------------------------------------------------------
@@ -865,6 +948,7 @@ export class ReportDesign {
             element.type = "field";
             delete element.operation;
         }
+        this.cleanPercentages();
         if (this.getFormatKind(element) !== kind) {
             element.format = {};
         }
@@ -901,6 +985,7 @@ export class ReportDesign {
             // They depend on each record
             delete summary.conditions;
             this.setOperation(summary, operation);
+            delete summary.percent_of;
             section.elements.push(summary);
             this.fitSection(section);
         }
@@ -921,6 +1006,10 @@ export class ReportDesign {
             direction: "asc",
             keep_together: false,
             repeat_header: false,
+            sort: null,
+            limit: null,
+            others: false,
+            hierarchical: false,
         });
         const detail = sections.findIndex(({ type }) => type === "detail");
         const name = this.createElement({ kind: "special", name: "group_name" });
@@ -942,6 +1031,33 @@ export class ReportDesign {
         this.selection.set(null);
         definition.groups = definition.groups.filter(({ id }) => id !== groupId);
         definition.sections = definition.sections.filter(({ group }) => group !== groupId);
+        for (const total of definition.running_totals) {
+            if (total.reset === groupId) {
+                total.reset = null;
+            }
+        }
+        this.cleanPercentages();
+    }
+
+    /** Return the groups that contain the one of a section, whose total can be the 100 % of its summaries. */
+    getOuterGroups({ group }) {
+        const { groups } = this.state.definition;
+        return groups.slice(0, Math.max(groups.findIndex(({ id }) => id === group), 0));
+    }
+
+    /** Show again the amount of the summaries whose 100 % is no longer right. */
+    cleanPercentages() {
+        for (const section of this.state.definition.sections) {
+            const allowed = ["report", ...this.getOuterGroups(section).map(({ id }) => id)];
+            for (const element of section.elements) {
+                if (
+                    element.percent_of &&
+                    (!["sum", "count"].includes(element.operation) || !allowed.includes(element.percent_of))
+                ) {
+                    delete element.percent_of;
+                }
+            }
+        }
     }
 
     /** Move a group one level up, that is, outside the previous one. */
@@ -961,6 +1077,7 @@ export class ReportDesign {
             single("page_footer"),
         ];
         definition.groups = groups;
+        this.cleanPercentages();
     }
 
     resizeSection(section, height) {

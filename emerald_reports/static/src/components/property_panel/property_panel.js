@@ -6,11 +6,8 @@ import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import {
     DATE_FORMATS,
-    DATE_TYPES,
     FIELD_WIDTHS,
     IMAGE_SOURCES,
-    NUMERIC_TYPES,
-    OPERATIONS,
     PAGE_FORMATS,
     SPECIAL_FIELDS,
 } from "../../core/report_design";
@@ -92,18 +89,29 @@ export class PropertyPanel extends Component {
 
     /** Operations allowed by the type of the field. */
     getOperations({ field }) {
-        const type = this.design.fieldTypes[field];
-        return Object.entries(OPERATIONS).filter(([operation]) => {
-            switch (operation) {
-                case "sum":
-                case "average":
-                    return NUMERIC_TYPES.includes(type);
-                case "minimum":
-                case "maximum":
-                    return NUMERIC_TYPES.includes(type) || DATE_TYPES.includes(type);
-            }
-            return true;
-        });
+        return this.design.getOperations(field);
+    }
+
+    /** The parameters and the running totals are not summarized. */
+    canSummarize({ type, field }) {
+        return ["field", "summary"].includes(type) && !["?", "#"].includes(field[0]);
+    }
+
+    getPercentages(section) {
+        return [
+            ["report", _t("% of the report")],
+            ...this.design
+                .getOuterGroups(section)
+                .map(({ id, field }) => [id, _t("% of %s", this.design.fieldLabels[field] || field)]),
+        ];
+    }
+
+    onPercentageChange(ev, element) {
+        if (ev.target.value) {
+            element.percent_of = ev.target.value;
+        } else {
+            delete element.percent_of;
+        }
     }
 
     onAddSummaries(ev, element) {

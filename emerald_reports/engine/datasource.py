@@ -13,6 +13,7 @@ from psycopg2 import DataError
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
+from odoo.tools.misc import NON_BREAKING_SPACE
 
 from .definition import (
     attachment_ids,
@@ -50,8 +51,12 @@ class Source:
         """
         raise NotImplementedError
 
-    def search_ids(self, data, limit, ids=None):
+    def search_ids(self, data, limit, ids=None, domain=None):
         """ Return what identifies each record to print, in order. """
+        raise NotImplementedError
+
+    def get_hierarchy(self, path, ids):
+        """ Return ``{id: (id of its parent or None, name)}`` of the values of a relation, with all their ancestors. """
         raise NotImplementedError
 
     def load(self, ids, paths):
@@ -83,6 +88,10 @@ class Source:
         if operation == 'average' and self.get_type(path) == 'integer':
             return format_number(self.env, value, 2, options)
         return self.format(path, value, options)
+
+    def format_percentage(self, value, options=None):
+        text = format_number(self.env, value, 2, options)
+        return f'{text}{NON_BREAKING_SPACE}%' if text and (options or {}).get('symbol', True) else text
 
     def format_value(self, field_type, value, options=None):
         """ Return as text a value that does not come from a field of Odoo. """
@@ -137,12 +146,13 @@ class DataSource(Source):
     def check_definition(self, definition):
         check_definition_fields(self.model, definition)
 
-    def search_ids(self, data, limit, ids=None):
+    def search_ids(self, data, limit, ids=None, domain=None):
         """ Return the ids of the records that match the filter, in order.
 
         :param list ids: records to choose from, all of them by default
+        :param Domain domain: more conditions, those of the parameters
         """
-        domain = Domain(parse_domain(self.env, data['domain']))
+        domain = Domain(parse_domain(self.env, data['domain'])) & (domain or Domain.TRUE)
         if ids is not None:
             domain &= Domain('id', 'in', ids)
             if active_name := self.model._active_name:
@@ -157,6 +167,26 @@ class DataSource(Source):
         except (DataError, ValueError) as error:
             # A value that does not match the type of its field
             raise UserError(self.env._("The filter of the report is not valid.")) from error
+
+    def get_hierarchy(self, path, ids):
+        """ The ancestors that the user cannot read are ignored, as if there were none. """
+        model = self.env[self._fields[path].comodel_name]
+        result, seen = {}, set()
+        pending = model.browse(ids)
+        is_ancestor = False
+        while pending:
+            seen.update(pending.ids)
+            records = pending._filtered_access('read') if is_ancestor else pending
+            for record in records:
+                # The names of the values have already been read, whatever the access to them is
+                parent = record.sudo()[model._parent_name]
+                result[record.id] = parent.id or None, record.sudo().display_name or ''
+            pending = model.browse(sorted({parent for parent, _name in result.values() if parent} - seen))
+            is_ancestor = True
+        # Only the ones that have been found
+        return {
+            record_id: (parent if parent in result else None, name) for record_id, (parent, name) in result.items()
+        }
 
     def load(self, ids, paths):
         """ Return the records, with the given field paths already fetched.
@@ -284,7 +314,9 @@ def check_formulas(env, definition, get_type):
 
 def check_operations(env, definition, get_type):
     """ Check that each summary and group suits the type of its field. """
-    for path, operation in summary_specs(definition):
+    for path, operation in [
+        *summary_specs(definition), *((total['field'], total['operation']) for total in definition['running_totals']),
+    ]:
         field_type = get_type(path)
         if (
             (operation in ('sum', 'average') and field_type not in NUMERIC_TYPES)
@@ -295,6 +327,8 @@ def check_operations(env, definition, get_type):
         field_type = get_type(group['field'])
         if group['interval'] and field_type not in DATE_TYPES:
             raise ValidationError(env._("Only dates can be grouped by interval."))
+        if group['hierarchical'] and field_type != 'many2one':
+            raise ValidationError(env._("“%s” is not a relation with a hierarchy.", group['field']))
 
 
 def check_definition_fields(model, definition):
@@ -302,12 +336,20 @@ def check_definition_fields(model, definition):
 
     :raise ValidationError: at the first one that is not right
     """
+    from .parameters import check_parameters, check_rules  # noqa: PLC0415 it needs the functions of this file
     env = model.env
     formulas = check_formulas(env, definition, lambda path: resolve_path(model, path)[-1].type)
     for path in image_paths(definition):
         resolve_path(model, path, IMAGE_TYPES)
     check_attachments(env, definition)
     check_operations(env, definition, formulas.get_type)
+    for group in definition['groups']:
+        if group['hierarchical']:
+            comodel = env[resolve_path(model, group['field'])[-1].comodel_name]
+            if comodel._parent_name not in comodel._fields:
+                raise ValidationError(env._("“%s” is not a relation with a hierarchy.", group['field']))
+    check_parameters(env, definition)
+    check_rules(model, definition)
     for item in definition['data']['order']:
         field = model._fields.get(item['field'])
         if field is None or not field.store or not field.column_type:

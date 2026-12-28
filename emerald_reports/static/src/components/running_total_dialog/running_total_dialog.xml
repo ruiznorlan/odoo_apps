@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.RunningTotalDialog">
+        <Dialog title="this.props.total ? this.props.total.name : this.newTitle" size="'md'">
+            <label class="d-block small text-muted mb-3">Name
+                <input type="text" class="form-control" name="total_name" maxlength="64" placeholder="e.g. balance" t-att-value="this.state.name" t-on-change="(ev) => this.onNameChange(ev)"/>
+            </label>
+            <div class="small text-muted">Field</div>
+            <div class="d-flex gap-2 mb-3">
+                <button class="btn btn-secondary flex-fill text-truncate" name="total_field" t-att-title="this.state.field" t-on-click="(ev) => this.onClickField(ev)" t-out="this.getFieldLabel()"/>
+                <select t-if="this.formulas.length" class="form-select w-50" name="total_formula" aria-label="Use a formula" t-on-change="(ev) => this.onSelectFormula(ev)">
+                    <option value="">Formula...</option>
+                    <option t-foreach="this.formulas" t-as="formula" t-key="formula.name" t-attf-value="@{{ formula.name }}" t-out="formula.name"/>
+                </select>
+            </div>
+            <label class="d-block small text-muted mb-3">Operation
+                <select class="form-select" name="total_operation" t-att-disabled="!this.state.field" t-on-change="(ev) => this.state.operation = ev.target.value">
+                    <option t-foreach="this.operations" t-as="operation" t-key="operation[0]" t-att-value="operation[0]" t-att-selected="this.state.operation === operation[0]" t-out="operation[1]"/>
+                </select>
+            </label>
+            <label class="d-block small text-muted mb-3">Start again
+                <select class="form-select" name="total_reset" t-on-change="(ev) => this.state.reset = ev.target.value or null">
+                    <option value="" t-att-selected="!this.state.reset">Never</option>
+                    <option t-foreach="this.design.state.definition.groups" t-as="group" t-key="group.id" t-att-value="group.id" t-att-selected="this.state.reset === group.id"
+                            t-out="this.groupPrefix + ' ' + (this.design.fieldLabels[group.field] or group.field)"/>
+                </select>
+            </label>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <button class="btn btn-sm btn-secondary" name="total_condition" t-on-click="() => this.onEditCondition()"><i class="oi me-1" data-icon="functions" role="img" aria-hidden="true"/>Only some records...</button>
+                <code class="text-truncate flex-grow-1" t-att-title="this.state.condition" t-out="this.state.condition"/>
+                <button t-if="this.state.condition" class="btn btn-sm btn-link p-0" title="Remove" aria-label="Remove" t-on-click="() => this.state.condition = ''"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
+            </div>
+            <div t-if="this.state.error" class="text-danger" role="alert" t-out="this.state.error"/>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_total_save btn btn-primary" t-on-click="() => this.onClickSave()">Apply</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

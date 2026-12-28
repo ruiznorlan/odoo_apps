@@ -17,6 +17,9 @@
             <button class="o_emerald_reports_edit_filter btn btn-sm btn-secondary w-100" t-on-click="this.onEditFilter">
                 <i class="oi me-1" data-icon="filter_alt" role="img" aria-hidden="true"/>Edit filter
             </button>
+            <button class="o_emerald_reports_ask btn btn-sm btn-secondary w-100 mt-2" t-on-click="() => this.onClickAsk()">
+                <i class="oi me-1" data-icon="help" role="img" aria-hidden="true"/>Ask when opening...
+            </button>
         </section>
         <section class="mb-4">
             <h3 class="h5">Groups</h3>
@@ -35,6 +38,29 @@
                     <option t-foreach="Object.entries(this.intervals)" t-as="interval" t-key="interval[0]" t-att-value="interval[0]"
                             t-att-selected="group.interval === interval[0]" t-out="interval[1]"/>
                 </select>
+                <label class="d-block small text-muted mb-2">Order
+                    <select class="form-select form-select-sm" name="group_sort" t-on-change="(ev) => this.onSortChange(ev, group)">
+                        <option value="" t-att-selected="!group.sort">By its value</option>
+                        <option t-foreach="this.getSortOperations(group)" t-as="operation" t-key="operation[0]" t-att-value="operation[0]"
+                                t-att-selected="group.sort?.operation === operation[0]" t-out="operation[1]"/>
+                    </select>
+                </label>
+                <button t-if="group.sort" class="btn btn-sm btn-secondary w-100 text-truncate mb-2" name="sort_field" t-att-title="group.sort.field"
+                        t-on-click="(ev) => this.onClickSortField(ev, group)" t-out="this.props.design.fieldLabels[group.sort.field] or group.sort.field"/>
+                <div t-if="!group.hierarchical" class="d-flex align-items-center gap-2 small mb-1">
+                    <label class="d-flex align-items-center gap-2">Only the first
+                        <input type="number" class="o_emerald_reports_limit form-control form-control-sm" name="group_limit" min="1" max="10000" placeholder="All" t-att-value="group.limit ?? ''"
+                               t-on-change="(ev) => this.onLimitChange(ev, group)"/>
+                    </label>
+                </div>
+                <label t-if="group.limit" class="d-flex align-items-center gap-2 small">
+                    <input type="checkbox" class="form-check-input m-0" name="group_others" t-att-checked="group.others"
+                           t-on-change="(ev) => group.others = ev.target.checked"/>The rest together, as “Others”
+                </label>
+                <label t-if="this.isRelation(group)" class="d-flex align-items-center gap-2 small">
+                    <input type="checkbox" class="form-check-input m-0" name="hierarchical" t-att-checked="group.hierarchical"
+                           t-on-change="(ev) => this.onHierarchicalChange(ev, group)"/>Hierarchical, with subtotals
+                </label>
                 <label class="d-flex align-items-center gap-2 small">
                     <input type="checkbox" class="form-check-input m-0" name="keep_together" t-att-checked="group.keep_together"
                            t-on-change="(ev) => group.keep_together = ev.target.checked"/>Keep together on a page

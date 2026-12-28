@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports.PrintParametersDialog">
+        <Dialog title="this.props.title" size="'md'">
+            <ParameterForm parameters="this.parameters.state.parameters" values="this.parameters.state.values"/>
+            <div t-if="this.state.error" class="text-danger" role="alert" t-out="this.state.error"/>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_print btn btn-primary" t-on-click="() => this.onClickPrint()">Print</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

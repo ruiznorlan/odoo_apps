@@ -8,6 +8,8 @@ import { useService } from "@web/core/utils/hooks";
 import { fuzzyLookup } from "@web/core/utils/search";
 import { FIELD_WIDTHS, SPECIAL_FIELDS } from "../../core/report_design";
 import { FormulaDialog } from "../formula_dialog/formula_dialog";
+import { ParameterDialog } from "../parameter_dialog/parameter_dialog";
+import { RunningTotalDialog } from "../running_total_dialog/running_total_dialog";
 
 const MAX_DEPTH = 6;
 
@@ -24,7 +26,13 @@ export class FieldExplorer extends Component {
         onAdd: t.function(),
     });
 
-    state = proxy({ query: "", fields: [], formulasOpen: true, specialsOpen: false });
+    state = proxy({ query: "", fields: [], open: {}, specialsOpen: false });
+
+    lists = [
+        { kind: "parameter", key: "parameters", prefix: "?", icon: "help", label: _t("Parameters"), addLabel: _t("New parameter") },
+        { kind: "formula", key: "formulas", prefix: "@", icon: "functions", label: _t("Formulas"), addLabel: _t("New formula") },
+        { kind: "running_total", key: "running_totals", prefix: "#", icon: "show_chart", label: _t("Running totals"), addLabel: _t("New running total") },
+    ];
 
     objects = [
         { kind: "text", label: _t("Text"), icon: "text_fields" },
@@ -65,43 +73,66 @@ export class FieldExplorer extends Component {
         return this.props.columns ? items : sortBy(items, "label");
     }
 
-    getFormulas() {
-        const { fieldTypes, state } = this.props.design;
-        return state.definition.formulas.map((formula) => ({
+    /** Return the items of the report itself of each kind, as fields. */
+    getItems({ key, prefix }) {
+        const { fieldLabels, fieldTypes, state } = this.props.design;
+        return state.definition[key].map((source) => ({
             kind: "field",
-            name: `@${formula.name}`,
-            label: formula.name,
-            fieldType: fieldTypes[`@${formula.name}`] || "char",
-            formula,
+            name: prefix + source.name,
+            label: fieldLabels[prefix + source.name] || source.name,
+            fieldType: fieldTypes[prefix + source.name] || "char",
+            title: source.text || prefix + source.name,
+            source,
         }));
     }
 
-    onEditFormula(formula) {
+    onEdit({ kind }, source) {
         const { columns, design, reportId, resModel } = this.props;
-        this.dialog.add(FormulaDialog, {
-            design,
-            reportId,
-            resModel,
-            columns,
-            title: formula ? _t("Formula") : _t("New Formula"),
-            name: formula?.name,
-            text: formula?.text,
-            onSave: (values) => design.setFormula(values, formula?.name),
-        });
+        const props = { design, resModel, columns };
+        switch (kind) {
+            case "parameter":
+                this.dialog.add(ParameterDialog, {
+                    ...props,
+                    parameter: source,
+                    onSave: (parameter, rules) => design.setParameter(parameter, rules, source?.name),
+                });
+                break;
+            case "formula":
+                this.dialog.add(FormulaDialog, {
+                    ...props,
+                    reportId,
+                    title: source ? _t("Formula") : _t("New Formula"),
+                    name: source?.name,
+                    text: source?.text,
+                    onSave: (values) => design.setFormula(values, source?.name),
+                });
+                break;
+            case "running_total":
+                this.dialog.add(RunningTotalDialog, {
+                    ...props,
+                    reportId,
+                    total: source,
+                    onSave: (total) => design.setRunningTotal(total, source?.name),
+                });
+        }
     }
 
-    onRemoveFormula({ name }) {
-        if (this.props.design.isFormulaUsed(name)) {
-            this.notification.add(_t("The report uses the formula “%s”. Remove first what uses it.", name), {
+    onRemove({ prefix }, { name }) {
+        if (this.props.design.isNameUsed(prefix, name)) {
+            this.notification.add(_t("The report uses “%s”. Remove first what uses it.", name), {
                 type: "warning",
             });
         } else {
-            this.props.design.removeFormula(name);
+            this.props.design.removeName(prefix, name);
         }
     }
 
     canOpen(item) {
         return item.relation && item.depth < MAX_DEPTH - 1;
+    }
+
+    isOpen({ key }) {
+        return this.state.open[key] ?? true;
     }
 
     async toggle(item) {
