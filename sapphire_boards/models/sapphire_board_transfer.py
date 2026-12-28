@@ -199,6 +199,10 @@ class SapphireBoard(models.Model):
         )
         if not is_valid:
             raise ValidationError(self.env._("The piece has a value that is not valid."))
+        options = json.dumps(piece.get('options') or {}, ensure_ascii=False)
+        # Texts that PostgreSQL does not store: the encoding fails with half a character
+        if b'\\u0000' in options.encode():
+            raise ValidationError(self.env._("The options of the piece are not valid."))
         values = {name: spec[name] or EMPTY_SPEC.get(name, False) for name in SPEC_FIELDS}
         values.update(place, name=piece['name'].strip(), options=piece.get('options') or {})
         if values['piece_type'] in OWN_TYPES:
