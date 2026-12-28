@@ -1,0 +1,132 @@
+# Copyright 2026 Norlan Ruiz
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+from datetime import datetime
+
+from freezegun import freeze_time
+
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests import tagged
+from odoo.tools import mute_logger
+
+from .common import EmeraldReportsMailCommon
+
+
+@tagged('post_install', '-at_install')
+class TestSchedule(EmeraldReportsMailCommon):
+
+    def create_schedule(self, user=None, **values):
+        return self.env['emerald.report.schedule'].with_user(user or self.report_user).create({
+            'report_id': self.report.id, 'file_format': 'csv', 'partner_ids': self.partners.ids, **values,
+        }).sudo()
+
+    def test_send(self):
+        schedule = self.create_schedule(parameters={'person': "ana"}, body="<p>Hello</p>", name="Monthly")
+        with self.mock_mail_gateway(mail_unlink_sent=False):
+            schedule.with_user(self.report_user).action_send_now()
+        mail = self._new_mails
+        self.assertEqual((mail.subject, mail.recipient_ids, mail.author_id), ("Monthly", self.partners, self.report_user.partner_id))
+        self.assertEqual(mail.attachment_ids.name, f"{self.report.name}.csv")
+        content = mail.attachment_ids.raw.content.decode()
+        self.assertIn("Ana", content)
+        self.assertNotIn("Bea", content)
+        self.assertEqual(len(self._mails), 2)
+        self.assertFalse(schedule.has_failed)
+        self.assertTrue(schedule.last_date)
+
+    def test_dates(self):
+        self.report_user.tz = 'America/New_York'
+        with freeze_time('2026-01-10'):
+            schedule = self.create_schedule(start_date='2026-01-31 14:00:00', interval_type='months')
+            self.assertEqual(schedule.nextcall, datetime(2026, 1, 31, 14))
+        for now, expected in (
+            ('2026-01-31 14:00:00', datetime(2026, 2, 28, 14)),
+            # At nine in the morning, also in summer, and again the 31st
+            ('2026-02-28 14:00:00', datetime(2026, 3, 31, 13)),
+            # Without the ones that the server has missed
+            ('2027-05-05 00:00:00', datetime(2027, 5, 31, 13)),
+        ):
+            with self.subTest(now=now):
+                self.assertEqual(schedule._get_next_date(datetime.fromisoformat(now)), expected)
+        schedule.write({'interval_type': 'days', 'interval_number': 10})
+        self.assertEqual(schedule._get_next_date(datetime(2026, 2, 10, 13, 59)), datetime(2026, 2, 10, 14))
+
+    def test_cron(self):
+        with freeze_time('2026-01-10'):
+            schedule = self.create_schedule(start_date='2026-01-31 14:00:00')
+        with freeze_time('2026-01-31 14:05:00'), self.mock_mail_gateway():
+            due = self.env['emerald.report.schedule'].search([('nextcall', '<=', datetime.now())])
+            self.assertEqual(due, schedule)
+            due._send()
+        self.assertEqual(len(self._new_mails), 1)
+        self.assertEqual(schedule.nextcall, datetime(2026, 2, 28, 14))
+
+    def test_without_records(self):
+        schedule = self.create_schedule(parameters={'person': "nobody"})
+        with self.mock_mail_gateway():
+            schedule._send()
+        self.assertFalse(self._new_mails)
+        self.assertIn("no records", schedule.last_result)
+        schedule.send_empty = True
+        with self.mock_mail_gateway():
+            schedule._send()
+        self.assertEqual(len(self._new_mails), 1)
+
+    @mute_logger('odoo.addons.emerald_reports_mail.models.emerald_report_schedule')
+    def test_the_user_loses_the_access(self):
+        schedule = self.create_schedule()
+        self.report_user.group_ids -= self.env.ref('emerald_reports.emerald_reports_group_user')
+        with self.mock_mail_gateway():
+            schedule._send()
+        # Only the notification to the user
+        self.assertFalse(self._new_mails.filtered('attachment_ids'))
+        self.assertTrue(schedule.has_failed)
+        self.assertTrue(schedule.nextcall)
+        self.assertTrue(self.env['mail.message'].search([('partner_ids', 'in', self.report_user.partner_id.ids), ('subject', 'ilike', "could not be sent")]))
+
+    @mute_logger('odoo.addons.emerald_reports_mail.models.emerald_report_schedule')
+    def test_recipient_without_email(self):
+        schedule = self.create_schedule()
+        self.partners[0].email = False
+        with self.mock_mail_gateway():
+            schedule._send()
+        self.assertFalse(self._new_mails.filtered('attachment_ids'))
+        self.assertIn("Ana", schedule.last_result)
+
+    def test_other_users(self):
+        """ Nobody sends what others can read, except the administrators. """
+        with self.assertRaises(AccessError):
+            self.create_schedule(user_id=self.designer.id)
+        schedule = self.create_schedule()
+        with self.assertRaises(AccessError):
+            schedule.with_user(self.report_user).user_id = self.designer
+        with self.assertRaises(AccessError):
+            schedule.with_user(self.designer).read(['name'])
+        schedule = self.create_schedule(
+            self.env.ref('base.user_admin'), user_id=self.report_user.id, company_ids=self.report_user.company_ids.ids,
+        )
+        self.assertEqual(schedule.user_id, self.report_user)
+
+    def test_companies(self):
+        company = self.env['res.company'].create({'name': "Not allowed"})
+        with self.assertRaises(AccessError):
+            self.create_schedule(company_ids=company.ids)
+        # Neither when they are chosen by an administrator
+        with self.assertRaisesRegex(UserError, "Not allowed"):
+            self.create_schedule(self.env.ref('base.user_root'), user_id=self.report_user.id, company_ids=company.ids)
+
+    def test_wrong_schedules(self):
+        for values, error in (
+            ({'parameters': {'person': 3}}, UserError), ({'partner_ids': []}, ValidationError),
+        ):
+            with self.subTest(values=values), self.assertRaises(error):
+                self.create_schedule(**values)
+
+    def test_action_schedule(self):
+        report = self.report.with_user(self.report_user)
+        since = report.get_parameters()[1]['value']
+        action = report.action_schedule({'person': "ana", 'since': since, 'other': 1})
+        # The relative date is not fixed
+        self.assertEqual(action['context']['default_parameters'], {'person': "ana"})
+        action = report.action_schedule({'person': None, 'since': '2020-01-01'})
+        self.assertEqual(action['context']['default_parameters'], {'since': '2020-01-01'})

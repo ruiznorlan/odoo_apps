@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+emerald_report_schedule_access_user,Emerald Report Schedule: users manage their own,emerald.report.schedule,emerald_reports.emerald_reports_group_user,crud,"[('user_id', '=', user.id)]"
+emerald_report_schedule_access_system,Emerald Report Schedule: administrators manage all,emerald.report.schedule,base.group_system,crud,
+emerald_report_job_access_user,Emerald Report Job: users see their own,emerald.report.job,emerald_reports.emerald_reports_group_user,rd,"[('user_id', '=', user.id)]"

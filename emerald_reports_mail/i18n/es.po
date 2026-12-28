@@ -1,0 +1,535 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* emerald_reports_mail
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 07:04+0000\n"
+"PO-Revision-Date: 2026-12-28 07:04+0000\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: emerald_reports_mail
+#: model:ir.module.module,description:base.module_emerald_reports_mail
+msgid ""
+"\n"
+"Send reports by email every day, week or month, with the data that a user can\n"
+"read, and generate the large ones in the background.\n"
+"\n"
+"Developed by Norlan Ruiz with the assistance of AI (Claude Code).\n"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report.py:0
+msgid "%(user)s cannot work with these companies: %(companies)s"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid ""
+"A report of documents is printed from each document. It cannot be scheduled."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__active
+msgid "Active"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__send_empty
+msgid "Also send the report when it has no records."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_search
+msgid "Archived"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__file_format__csv
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__file_format__csv
+msgid "CSV, only data"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Choose the recipients."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__company_ids
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__company_ids
+msgid "Companies"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__create_uid
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__create_date
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__interval_type__days
+msgid "Days"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.xml:0
+msgid "Discard"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report__display_name
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__display_name
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_job_view_list
+msgid "Download"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "Email"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model,name:emerald_reports_mail.model_emerald_report
+msgid "Emerald Report"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.module.module,shortdesc:base.module_emerald_reports_mail
+msgid "Emerald Reports - Email"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.actions.server,name:emerald_reports_mail.ir_cron_run_jobs_ir_actions_server
+msgid "Emerald Reports: generate the reports in the background"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.actions.server,name:emerald_reports_mail.ir_cron_send_schedules_ir_actions_server
+msgid "Emerald Reports: send the scheduled reports"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__error
+msgid "Error"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__interval_number
+msgid "Every"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__file_format__xlsx_data
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__file_format__xlsx_data
+msgid "Excel, only data"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__file_format__xlsx
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__file_format__xlsx
+msgid "Excel, with the design"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__state__failed
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_search
+msgid "Failed"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__file
+msgid "File"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__file_name
+msgid "File Name"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__start_date
+msgid "First Delivery"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.xml:0
+msgid "For large reports. You will receive a message when the file is ready."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.xml:0
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__file_format
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__file_format
+msgid "Format"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.xml:0
+msgid "Generate"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+msgid "Generate in the background"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+msgid "Generate in the background..."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.actions.act_window,name:emerald_reports_mail.emerald_report_job_action
+#: model:ir.ui.menu,name:emerald_reports_mail.emerald_report_job_menu
+msgid "Generated Files"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__has_failed
+msgid "Has Failed"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report__id
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__id
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__id
+msgid "ID"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__interval_type
+msgid "Interval"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__last_date
+msgid "Last Delivery"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__last_result
+msgid "Last Result"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__write_uid
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__write_date
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__body
+msgid "Message"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__interval_type__months
+msgid "Months"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__nextcall
+msgid "Next Delivery"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Not sent: the report has no records."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.actions.act_window,help:emerald_reports_mail.emerald_report_job_action
+msgid "Nothing generated in the background"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Only an administrator can send reports as another user."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.actions.act_window,help:emerald_reports_mail.emerald_report_job_action
+msgid ""
+"Open a report and choose Export &gt; Generate in the background. The files "
+"are kept for 7 days."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__file_format__pdf
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__file_format__pdf
+msgid "PDF"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__parameters
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__parameters
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "Parameters"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__state__pending
+msgid "Pending"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__state__done
+msgid "Ready"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__partner_ids
+msgid "Recipients"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__report_id
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__report_id
+msgid "Report"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model,name:emerald_reports_mail.model_emerald_report_job
+msgid "Report Generated in the Background"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_job_view_list
+msgid "Requested on"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report.py:0
+msgid "Schedule"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model,name:emerald_reports_mail.model_emerald_report_schedule
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "Scheduled Report"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.actions.act_window,name:emerald_reports_mail.emerald_report_schedule_action
+#: model:ir.ui.menu,name:emerald_reports_mail.emerald_report_schedule_menu
+msgid "Scheduled Reports"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "Send Now"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.actions.act_window,help:emerald_reports_mail.emerald_report_schedule_action
+msgid "Send a report on a schedule"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+msgid "Send on a schedule..."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.module.module,summary:base.module_emerald_reports_mail
+msgid ""
+"Send the reports of Emerald Reports on a schedule, or generate them in the "
+"background"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__send_empty
+msgid "Send without Records"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__user_id
+msgid "Sent as"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "Sent to %s recipients."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__state
+msgid "Status"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_schedule__name
+msgid "Subject"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "Text of the message, optional"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report.py:0
+msgid "The format of the file is not valid."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.constraint,message:emerald_reports_mail.constraint_emerald_report_schedule_check_interval
+msgid "The interval must be between 1 and 1000."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.ui.view,arch_db:emerald_reports_mail.emerald_report_schedule_view_form
+msgid "The last delivery failed."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__start_date
+msgid "The next ones are at the same time of the day."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model_terms:ir.actions.act_window,help:emerald_reports_mail.emerald_report_schedule_action
+msgid ""
+"The recipients receive it by email every day, week or month, with the data "
+"that you can read."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report.py:0
+msgid ""
+"The report could not be generated. The administrator can find the reason in "
+"the log of the server."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__user_id
+msgid "The report has the data that this user can read, in their language."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_job.py:0
+msgid "The report that you asked for is ready:"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report.py:0
+msgid "The user %s is archived."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "These recipients have no email: %s"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/parameters_field.xml:0
+msgid "This report does not ask for anything."
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,field_description:emerald_reports_mail.field_emerald_report_job__user_id
+msgid "User"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields,help:emerald_reports_mail.field_emerald_report_schedule__parameters
+msgid "Values of the parameters that are not the initial ones of the report."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__file_format__html
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__file_format__html
+msgid "Web page (HTML)"
+msgstr ""
+
+#. module: emerald_reports_mail
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__interval_type__weeks
+msgid "Weeks"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-javascript
+#: code:addons/emerald_reports_mail/static/src/export_actions.js:0
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_job__file_format__docx
+#: model:ir.model.fields.selection,name:emerald_reports_mail.selection__emerald_report_schedule__file_format__docx
+msgid "Word"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_job.py:0
+msgid "“%s” could not be generated"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_schedule.py:0
+msgid "“%s” could not be sent"
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report.py:0
+msgid "“%s” is being generated. You will receive a message when it is ready."
+msgstr ""
+
+#. module: emerald_reports_mail
+#. odoo-python
+#: code:addons/emerald_reports_mail/models/emerald_report_job.py:0
+msgid "“%s” is ready"
+msgstr ""

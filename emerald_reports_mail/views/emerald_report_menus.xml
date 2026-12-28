@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="emerald_report_schedule_menu" name="Scheduled Reports" parent="emerald_reports.emerald_reports_menu_root" action="emerald_report_schedule_action" sequence="20"/>
+    <menuitem id="emerald_report_job_menu" name="Generated Files" parent="emerald_reports.emerald_reports_menu_root" action="emerald_report_job_action" sequence="30"/>
+</odoo>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports_mail.BackgroundDialog">
+        <Dialog title="this.title" size="'sm'">
+            <p class="text-muted">For large reports. You will receive a message when the file is ready.</p>
+            <label class="d-block small text-muted">Format
+                <select class="form-select" name="background_format" t-on-change="(ev) => this.state.format = ev.target.value">
+                    <option t-foreach="this.formats" t-as="format" t-key="format[0]" t-att-value="format[0]" t-att-selected="this.state.format === format[0]" t-out="format[1]"/>
+                </select>
+            </label>
+            <t t-set-slot="footer">
+                <button class="o_emerald_reports_background btn btn-primary" t-on-click="() => this.onClickConfirm()">Generate</button>
+                <button class="btn btn-secondary" t-on-click="() => this.props.close()">Discard</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

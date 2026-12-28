@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="emerald_reports_mail.ParametersField">
+        <div class="o_emerald_reports_schedule_parameters">
+            <p t-if="!this.state.parameters.length" class="text-muted">This report does not ask for anything.</p>
+            <ParameterForm parameters="this.state.parameters" values="this.state.values" hasRelativeDates="true" onChange="() => this.onChange()"/>
+        </div>
+    </t>
+</templates>
