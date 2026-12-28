@@ -16,26 +16,22 @@ from odoo.sql_db import connection_info_for
 from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import config
 
-from odoo.addons.sapphire_boards.engine import sql_query
+from odoo.addons.sapphire_boards.engine import sql_check, sql_query
 
 SQL_QUERY = 'odoo.addons.sapphire_boards.engine.sql_query'
 AUTHOR = 'sapphire_boards.sapphire_boards_group_author'
 COUNTRIES = "SELECT id, code, name, phone_code FROM res_country WHERE code IN ('CR', 'PA', 'NI') ORDER BY code"
 
 
-@tagged('post_install', '-at_install')
-class TestSourcesSql(TransactionCase):
-    """ The queries run in another connection: they only see what was already in the database. """
+class SqlSourcesMixin:
+    """ What has to be the same in the two ways to run a query. """
+    allow_inherited_tests_method = True
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if not sql_query.get_credentials():
-            raise SkipTest  # the PostgreSQL user of the SQL sources is not configured
         cls.author = new_test_user(cls.env, login='sapphire_author', groups=AUTHOR, tz='America/Costa_Rica')
         cls.reader = new_test_user(cls.env, login='sapphire_reader', groups='base.group_user')
-        cls.execute_apart("GRANT SELECT (id, code, name, phone_code) ON res_country TO {}")
-        cls.addClassCleanup(cls.execute_apart, "REVOKE ALL ON res_country FROM {}")
         cls.costa_rica, cls.panama = cls.env.ref('base.cr'), cls.env.ref('base.pa')
 
     @classmethod
@@ -43,12 +39,14 @@ class TestSourcesSql(TransactionCase):
         """ Execute and commit in a connection of the owner of the tables. """
         _name, info = connection_info_for(cls.env.cr.dbname)
         with closing(psycopg2.connect(**info)) as connection, connection, connection.cursor() as cursor:
-            cursor.execute(sql.SQL(query).format(sql.Identifier(sql_query.get_credentials()[0])))
+            cursor.execute(query)
             return cursor.fetchall() if cursor.description else None
 
     def setUp(self):
         super().setUp()
         self.startPatcher(patch.object(fields.Date, 'context_today', lambda record, timestamp=None: date(2026, 5, 20)))
+
+    slow_queries = ()
 
     def source(self, query, **values):
         return self.env['sapphire.source'].with_user(self.author).create({
@@ -127,7 +125,6 @@ class TestSourcesSql(TransactionCase):
             "SELECT id FROM res_users",
             "SELECT key FROM ir_config_parameter",
             "SELECT currency_id FROM res_country",
-            "SELECT * FROM res_country",
             f'SET ROLE "{owner}"',
             "RESET SESSION AUTHORIZATION",
             f"SELECT set_config('role', '{owner}', true) AS a",
@@ -144,8 +141,8 @@ class TestSourcesSql(TransactionCase):
     def test_time_limit(self):
         self.env['ir.config_parameter'].sudo().set_int('sapphire_boards.source_timeout', 1)
         for query in (
-            "SELECT pg_sleep(5)::text AS a",
-            "SELECT set_config('statement_timeout', '0', true) AS a, pg_sleep(5)::text AS b",
+            "SELECT count(*) AS a FROM generate_series(1, 100000) x, generate_series(1, 100000) y",
+            *self.slow_queries,
         ):
             with self.subTest(query=query), self.assertRaisesRegex(UserError, "more than 1 seconds"):
                 self.run_source(query)
@@ -251,14 +248,6 @@ class TestSourcesSql(TransactionCase):
                 self.assertEqual(data['status'], 'invalid')
                 self.assertNotIn(detail, data['message'])
 
-    def test_not_configured_or_unsafe_user(self):
-        source = self.source("SELECT 1 AS a")
-        with patch(f'{SQL_QUERY}.get_credentials', return_value=None), self.assertRaisesRegex(UserError, "not configured"):
-            source._run()
-        owner = (self.env.cr._cnx.info.user, config['db_password'])
-        with patch(f'{SQL_QUERY}.get_credentials', return_value=owner), self.assertRaisesRegex(UserError, "too many privileges"):
-            source._run()
-
     def test_too_many_rows(self):
         source = self.checked_source("SELECT n FROM generate_series(1, 10) n")
         source.query = "SELECT n FROM generate_series(1, 10000) n"
@@ -267,6 +256,182 @@ class TestSourcesSql(TransactionCase):
         data = self.read(source)
         self.assertEqual(data['status'], 'invalid')
         self.assertIn("more than 10000 rows", data['message'])
+
+
+@tagged('post_install', '-at_install')
+class TestSourcesSqlUser(SqlSourcesMixin, TransactionCase):
+    """ With another PostgreSQL user. Its connection only sees what was already in the database. """
+    slow_queries = (
+        "SELECT pg_sleep(5)::text AS a",
+        "SELECT set_config('statement_timeout', '0', true) AS a, pg_sleep(5)::text AS b",
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not sql_query.get_credentials():
+            raise SkipTest  # the PostgreSQL user of the SQL sources is not configured
+        role = sql.Identifier(sql_query.get_credentials()[0])
+        cls.execute_apart(sql.SQL("GRANT SELECT (id, code, name, phone_code) ON res_country TO {}").format(role))
+        cls.addClassCleanup(cls.execute_apart, sql.SQL("REVOKE ALL ON res_country FROM {}").format(role))
+
+    def test_every_column(self):
+        with self.assertRaises(UserError):
+            self.run_source("SELECT * FROM res_country")
+
+    def test_unsafe_user(self):
+        source = self.source("SELECT 1 AS a")
+        owner = (self.env.cr._cnx.info.user, config['db_password'])
+        with patch(f'{SQL_QUERY}.get_credentials', return_value=owner), self.assertRaisesRegex(UserError, "too many privileges"):
+            source._run()
+
+
+@tagged('post_install', '-at_install')
+class TestSourcesSqlChecked(SqlSourcesMixin, TransactionCase):
+    """ With the user of Odoo, that can read everything: only the check of the query protects the database. """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not sql_check.is_available():
+            raise SkipTest  # the library pglast is not installed
+
+    def setUp(self):
+        super().setUp()
+        self.startPatcher(patch(f'{SQL_QUERY}.get_credentials', return_value=None))
+        columns = {'res_country': ['id', 'code', 'name', 'phone_code']}
+        self.startPatcher(patch.object(self.registry['sapphire.sql.table'], '_get_allowed_columns', lambda records: columns))
+        self.enterContext(self.registry_test_mode())
+
+    def test_not_configured(self):
+        source = self.source("SELECT 1 AS a")
+        self.assertTrue(source.is_sql_configured)
+        with patch.object(sql_check, 'pglast', None):
+            source.invalidate_recordset(['is_sql_configured'])
+            self.assertFalse(source.is_sql_configured)
+            with self.assertRaisesRegex(UserError, "cannot run SQL sources"):
+                source._run()
+
+    def test_only_the_allowed_columns(self):
+        columns, _rows = self.run_source("SELECT * FROM res_country WHERE code = 'CR'")
+        self.assertEqual([name for name, _type in columns], ['id', 'code', 'name', 'phone_code'])
+        for query in (
+            "SELECT c::text AS a FROM res_country c WHERE code = 'CR'",
+            "SELECT to_jsonb(c) AS a FROM res_country c WHERE code = 'CR'",
+        ):
+            with self.subTest(query=query):
+                _columns, [[value]] = self.run_source(query)
+                self.assertIn('506', str(value))
+                self.assertNotIn('create_uid', str(value))
+
+    def test_attacks_to_the_check(self):
+        for query in (
+            # Other schemas and the catalog
+            "SELECT code FROM public.res_country",
+            "SELECT public.res_country.code FROM res_country",
+            "SELECT login FROM public.res_users",
+            "SELECT rolname FROM pg_roles",
+            "SELECT passwd FROM pg_catalog.pg_shadow",
+            "SELECT query FROM pg_stat_activity",
+            "SELECT table_name FROM information_schema.tables",
+            "TABLE res_users",
+            "WITH pg_authid AS (SELECT 1 AS a) SELECT a FROM pg_authid",
+            "SELECT (WITH pg_roles AS (SELECT 1 AS a) SELECT a FROM pg_roles) AS a, rolname FROM pg_roles",
+            'SELECT login FROM "res_users"',
+            'SELECT login FROM U&"res\\005fusers"',
+            "SELECT a FROM (SELECT login AS a FROM res_users) t",
+            "SELECT 1 AS a WHERE EXISTS (SELECT 1 FROM res_users WHERE login = 'admin')",
+            "SELECT code FROM res_country UNION SELECT login FROM res_users",
+            "SELECT code FROM res_country ORDER BY (SELECT max(login) FROM res_users)",
+            "SELECT 1 AS a LIMIT (SELECT count(*) FROM res_users)",
+            # Functions that read or do something else
+            "SELECT query_to_xml('SELECT login FROM res_users', true, false, '')::text AS a",
+            "SELECT pg_catalog.query_to_xml('SELECT login FROM res_users', true, false, '')::text AS a",
+            "SELECT table_to_xml('res_users', true, false, '')::text AS a",
+            "SELECT * FROM ts_stat('SELECT login::tsvector FROM res_users')",
+            "SELECT current_setting('sapphire.query') AS a",
+            "SELECT set_config('search_path', 'public', true) AS a",
+            "SELECT pg_terminate_backend(1) AS a",
+            "SELECT pg_advisory_lock(1)::text AS a",
+            "SELECT pg_sleep(1)::text AS a",
+            "SELECT nextval('res_users_id_seq') AS a",
+            "SELECT public.sum(1) AS a",
+            "SELECT * FROM ROWS FROM (pg_ls_dir('.')) AS a",
+            # Written as a column
+            "SELECT ('sapphire.query'::text).current_setting AS a",
+            "SELECT (1).pg_terminate_backend AS a",
+            "SELECT (SELECT 1).pg_sleep AS a",
+            # Types, operators and values
+            "SELECT 'res_users'::regclass::text AS a",
+            "SELECT '(1)'::public.res_users AS a",
+            "SELECT 1 OPERATOR(public.+) 1 AS a",
+            "SELECT 1 OPERATOR(public.=) ANY (SELECT 1) AS a",
+            "SELECT 'a' COLLATE public.other AS a",
+            "SELECT current_user::text AS a",
+            "SELECT session_user::text AS a",
+            "SELECT current_schema::text AS a",
+            # More than reading
+            "SELECT code INTO sapphire_copy FROM res_country",
+            "CREATE TEMP TABLE sapphire_copy AS SELECT 1",
+            "SELECT code FROM res_country FOR UPDATE",
+            "DO $$ BEGIN PERFORM 1; END $$",
+            "EXPLAIN SELECT 1",
+            "SELECT 1 AS a) t; SELECT (2",
+            "SELECT 1 AS a) t, (SELECT login FROM res_users",
+            "SELECT xmlelement(name a)::text AS a",
+            "SELECT 1 AS a --\n; DELETE FROM res_country",
+            "",
+            "-- nothing",
+        ):
+            with self.subTest(query=query), patch(f'{SQL_QUERY}._fetch') as fetch:
+                with self.assertRaises(UserError):
+                    self.run_source(query)
+                # It is the check who refuses them, not an error of PostgreSQL
+                fetch.assert_not_called()
+
+    def test_second_barrier(self):
+        """ Without the check, the tables of Odoo cannot be found by their name. """
+        with self.assertRaisesRegex(UserError, "does not exist"):
+            # A name that is only valid in another part of the query
+            self.run_source(
+                "SELECT (WITH res_users AS (SELECT 1 AS login) SELECT login FROM res_users) AS a, login AS b FROM res_users",
+            )
+        with patch.object(sql_check, 'check_query', lambda env, query, *args: query):
+            for query in ("SELECT code FROM res_country", "SELECT login FROM res_users"):
+                with self.subTest(query=query), self.assertRaisesRegex(UserError, "does not exist"):
+                    self.run_source(query)
+            with self.assertRaisesRegex(UserError, "single SELECT|read-only"):
+                self.run_source("DELETE FROM public.res_country RETURNING id")
+
+    def test_length(self):
+        self.assertEqual(self.run_source("SELECT 1" + "+1" * 500 + " AS a")[1], [[501]])
+        with self.assertRaisesRegex(UserError, "stack depth"):
+            # The parser reads the deepest one that is allowed, and PostgreSQL refuses it without closing
+            self.run_source("SELECT 1" + "+1" * 4990)
+        with self.assertRaisesRegex(UserError, "too long"):
+            self.run_source("SELECT 1" + "+1" * 30000)
+
+    def test_queries_of_an_author(self):
+        for query, expected in (
+            ("SELECT count(*) AS a FROM res_country WHERE code IN ('CR', 'PA');", [[2]]),
+            ("SELECT 'ñandú' AS a; -- é", [['ñandú']]),
+            ("SELECT code AS a FROM res_country WHERE code = 'CR' -- the last line", [['CR']]),
+            ("WITH c AS (SELECT code, phone_code FROM res_country WHERE code = 'CR') SELECT c.phone_code FROM c", [[506]]),
+            ("WITH res_country AS (SELECT code FROM res_country WHERE code = 'CR') SELECT code FROM res_country", [['CR']]),
+            ("SELECT a.code FROM res_country a JOIN res_country b USING (id) WHERE b.code = 'CR'", [['CR']]),
+            ("SELECT name->>'en_US' AS a FROM res_country WHERE code = 'CR'", [['Costa Rica']]),
+            ("SELECT extract(year FROM DATE '2026-05-01')::int AS a", [[2026]]),
+            ("SELECT date_trunc('month', TIMESTAMP '2026-05-09' AT TIME ZONE 'UTC' AT TIME ZONE :tz)::date AS a", [[date(2026, 5, 1)]]),
+            ("SELECT (current_date - current_date) + coalesce(NULL, 3) AS a", [[3]]),
+            ("SELECT sum(n) OVER (ORDER BY n) AS a FROM generate_series(1, 2) n", [[1], [3]]),
+            ("SELECT trim(' a ') || upper(substring('bcd' FROM 1 FOR 1)) AS a", [['aB']]),
+            ("SELECT CASE WHEN 'abc' ILIKE 'A%' THEN 1 ELSE 2 END AS a", [[1]]),
+            ("SELECT count(*) FILTER (WHERE n > 1) AS a FROM (VALUES (1), (2)) AS t(n)", [[1]]),
+            ("SELECT (string_to_array('a,b', ','))[2] AS a", [['b']]),
+            ("SELECT DATE '2026-05-01' + INTERVAL '1 month' < DATE '2026-07-01' AS a", [[True]]),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual([list(row) for row in self.run_source(query)[1]], expected)
 
 
 @tagged('post_install', '-at_install')
@@ -311,11 +476,6 @@ class TestSqlTables(TransactionCase):
                 with self.subTest(user=user.login, operation=operation), self.assertRaises(AccessError):
                     calls[operation]()
 
-    def test_forbidden_models(self):
-        for model in ('ir.config_parameter', 'res.users.apikeys'):
-            with self.subTest(model=model), self.assertRaises(ValidationError):
-                self.allow(model)
-
     def test_columns_of_users(self):
         self.allow('res.users')
         for column in ('id', 'partner_id', 'company_id', 'active'):
@@ -333,3 +493,55 @@ class TestSqlTables(TransactionCase):
         self.assertTrue(self.can_read('res_country', 'code'))
         table.unlink()
         self.assertFalse(self.can_read('res_country', 'code'))
+
+
+@tagged('post_install', '-at_install')
+class TestSqlAllowedColumns(TransactionCase):
+    """ What the queries can read, whatever the way to run them is. """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.system = new_test_user(cls.env, login='sapphire_system', groups='base.group_system')
+
+    def allow(self, model):
+        return self.env['sapphire.sql.table'].with_user(self.system).create({'model_id': self.env['ir.model']._get_id(model)})
+
+    def test_forbidden_models(self):
+        for model in ('ir.config_parameter', 'res.users.apikeys'):
+            with self.subTest(model=model), self.assertRaises(ValidationError):
+                self.allow(model)
+
+    def test_allowed_columns(self):
+        Table = self.env['sapphire.sql.table']
+        self.assertEqual(Table._get_allowed_columns(), {})
+        self.allow('res.users')
+        self.assertEqual({name: set(columns) for name, columns in Table._get_allowed_columns().items()}, {
+            'res_users': {'id', 'partner_id', 'company_id', 'active'},
+        })
+        self.allow('res.company')
+        # The table that links two allowed models
+        self.assertEqual(set(Table._get_allowed_columns()['res_company_users_rel']), {'cid', 'user_id'})
+
+    def test_query_with_the_allowed_columns(self):
+        """ From the list of tables to the rows, without replacing anything. """
+        if not sql_check.is_available():
+            self.skipTest("the library pglast is not installed")
+        self.allow('res.users')
+        source = self.env['sapphire.source'].create({'name': 'SQL source', 'query': "SELECT * FROM res_users"})
+        with patch(f'{SQL_QUERY}.get_credentials', return_value=None), self.registry_test_mode():
+            columns, rows = source._run()
+            self.assertEqual({name for name, _type in columns}, {'id', 'partner_id', 'company_id', 'active'})
+            self.assertTrue(rows)
+            for query in ("SELECT password FROM res_users", "SELECT u.login FROM res_users u", "SELECT value FROM ir_config_parameter"):
+                source.query = query
+                with self.subTest(query=query), self.assertRaises(UserError):
+                    source._run()
+
+    def test_allowed_functions_only_calculate(self):
+        """ A volatile function could write or change something, also in other versions of PostgreSQL. """
+        self.env.cr.execute("""
+            SELECT proname FROM pg_proc
+             WHERE pronamespace = 'pg_catalog'::regnamespace AND proname = ANY(%s) AND provolatile = 'v'
+        """, [list(sql_check.ALLOWED_FUNCTIONS)])
+        self.assertEqual(self.env.cr.fetchall(), [])

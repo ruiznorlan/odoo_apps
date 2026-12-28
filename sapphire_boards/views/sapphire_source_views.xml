@@ -37,7 +37,7 @@
                     <button name="action_test" type="object" string="Test" class="btn-primary" help="Run it, read its columns and show the first rows"/>
                 </header>
                 <div class="alert alert-warning mb-0" role="alert" invisible="source_type != 'sql' or is_sql_configured">
-                    The SQL sources are not configured in this server yet: an administrator has to create their PostgreSQL user.
+                    This server cannot run SQL sources yet: an administrator has to install the Python library “pglast”, or create a PostgreSQL user for them.
                 </div>
                 <sheet>
                     <field name="active" invisible="1"/>

@@ -1,0 +1,2 @@
+# Optional: SQL sources of Sapphire Boards without their own PostgreSQL user, as in Odoo.sh
+pglast>=8.9,<9

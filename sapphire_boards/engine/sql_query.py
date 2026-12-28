@@ -1,16 +1,18 @@
 # Copyright 2026 Norlan Ruiz
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-"""Run the query of a source with a PostgreSQL user that can only read what is allowed.
+"""Run the query of a source so that it can only read what is allowed.
 
-An SQL query knows nothing about the access rights of Odoo, so it never runs in the
-connection of Odoo. Changing the role of that connection would not be enough: the query
-itself can restore it. What protects the database is, in this order:
+An SQL query knows nothing about the access rights of Odoo. There are two ways to run it:
 
-* another PostgreSQL user, without any privilege but reading the allowed columns;
-* a read-only transaction that is always rolled back, in a connection used only once;
-* a cursor, that PostgreSQL only opens for a single statement that returns rows;
-* a limit of time and of rows.
+* With another PostgreSQL user, if the configuration file has one. It has no privilege but reading
+  the allowed columns, so PostgreSQL protects the database. Changing the role of the connection of
+  Odoo would not be enough: the query itself can restore it.
+* With the user of Odoo, where another one cannot be created, as in the hosting services. Then
+  ``sql_check`` reads the query first and refuses all that is not known to be safe.
+
+Both have a read-only transaction that is always rolled back, a cursor, that PostgreSQL only opens
+for a single statement that returns rows, and a limit of time and of rows.
 """
 
 import configparser
@@ -26,6 +28,7 @@ from odoo.exceptions import UserError
 from odoo.sql_db import connection_info_for
 from odoo.tools import config
 
+from . import sql_check
 from .values import convert
 
 _logger = logging.getLogger(__name__)
@@ -104,6 +107,11 @@ def get_credentials():
     return (user, password) if user and password else None
 
 
+def is_configured():
+    """ Return whether this server can run queries, in any of the two ways. """
+    return bool(get_credentials()) or sql_check.is_available()
+
+
 def get_parameters(query):
     """ Return the names of the values used by a query, except those in texts and comments. """
     return {match['parameter'] for match in _iter_parameters(query or '')}
@@ -143,8 +151,10 @@ def run_query(env, query, values, limit, timeout, show_errors=False):
     :raise UserError: if the query cannot be run
     """
     credentials = get_credentials()
-    if not credentials:
-        raise UserError(env._("The SQL sources are not configured in this server. Ask your administrator."))
+    if not credentials and not sql_check.is_available():
+        raise UserError(env._(
+            "This server cannot run SQL sources yet: it needs the Python library “pglast”, or a PostgreSQL user for them. Ask your administrator.",
+        ))
     filters = sorted(get_parameters(query) - set(PARAMETERS))
     if not all(FILTER_RE.fullmatch(name) for name in filters):
         raise UserError(env._("The names of the filters can only have letters without accents, digits and underscores."))
@@ -153,7 +163,33 @@ def run_query(env, query, values, limit, timeout, show_errors=False):
         'filters': json.dumps({name: values.get(name) for name in filters}),
         **{name: str(values.get(name) or '') for name in PARAMETERS},
         'company_ids': ','.join(map(str, values['company_ids'])),
+        'statement_timeout': timeout * 1000,
     }
+    if credentials:
+        with closing(_connect(env, credentials)) as connection:
+            # Closed without a commit. It is not reused, as a query can change its session
+            return _fetch(env, connection.cursor(), settings, filters, limit, timeout, show_errors)
+    env.cr.execute("SELECT current_schema()")
+    [schema] = env.cr.fetchone()
+    tables = env['sapphire.sql.table'].sudo()._get_allowed_columns()
+    try:
+        settings['query'] = sql_check.check_query(env, settings['query'], tables, schema)
+    except UserError:
+        if show_errors:
+            raise
+        raise UserError(env._("This source has failed. Ask its author to review it.")) from None
+    # Whatever is not in the query with its schema can only be of the catalog
+    settings['search_path'] = 'pg_catalog, pg_temp'
+    with env.registry.cursor(readonly=True) as cr:
+        # Not left to the way in which the connection is opened: here nothing else stops a function that writes
+        cr.execute("SET TRANSACTION READ ONLY")
+        try:
+            return _fetch(env, cr._obj, settings, filters, limit, timeout, show_errors)
+        finally:
+            cr.rollback()
+
+
+def _connect(env, credentials):
     _name, info = connection_info_for(env.cr.dbname)
     info.update(user=credentials[0], password=credentials[1], connect_timeout=10)
     try:
@@ -162,28 +198,32 @@ def run_query(env, query, values, limit, timeout, show_errors=False):
         # Without the original error, here and below: Odoo sends it to the browser, with the server or the query
         _logger.warning("The user of the SQL sources cannot connect: %s", error)
         raise UserError(env._("The user of the SQL sources cannot connect to the database. Ask your administrator.")) from None
-    # Closed without a commit. It is not reused, as a query can change its session
-    with closing(connection):
-        connection.set_session(readonly=True)
-        cursor = connection.cursor()
+    connection.set_session(readonly=True)
+    with connection.cursor() as cursor:
         cursor.execute(UNSAFE_USER)
-        if cursor.fetchone()[0]:
-            raise UserError(env._("The PostgreSQL user of the SQL sources has too many privileges. Ask your administrator."))
-        cursor.execute("SELECT set_config('statement_timeout', %s, true)", [str(timeout * 1000)])
-        for name, value in settings.items():
-            cursor.execute("SELECT set_config(%s, %s, true)", [f'sapphire.{name}', value])
-        try:
-            cursor.execute(OPEN_CURSOR % ''.join(FILTER_VALUE % {'name': name} for name in filters))
-            cursor.execute("FETCH FORWARD %s FROM sapphire_rows", [limit])
-            columns = [(column.name, TYPES_BY_OID.get(column.type_code, 'char')) for column in cursor.description]
-            return columns, [[convert(value, values['lang']) for value in row] for row in cursor.fetchall()]
-        except errors.QueryCanceled:
-            raise UserError(env._("The source takes more than %s seconds, the limit set by the administrator.", timeout)) from None
-        except psycopg2.Error as error:
-            _logger.info("The query of a source has failed: %s", error)
-            raise UserError(_get_message(env, error, show_errors)) from None
-        except (ValueError, OverflowError):
-            raise UserError(env._("The query returns a date that cannot be shown.")) from None
+        [is_unsafe] = cursor.fetchone()
+    if is_unsafe:
+        connection.close()
+        raise UserError(env._("The PostgreSQL user of the SQL sources has too many privileges. Ask your administrator."))
+    return connection
+
+
+def _fetch(env, cursor, settings, filters, limit, timeout, show_errors):
+    for name, value in settings.items():
+        setting = name if name in ('statement_timeout', 'search_path') else f'sapphire.{name}'
+        cursor.execute("SELECT set_config(%s, %s, true)", [setting, str(value)])
+    try:
+        cursor.execute(OPEN_CURSOR % ''.join(FILTER_VALUE % {'name': name} for name in filters))
+        cursor.execute("FETCH FORWARD %s FROM sapphire_rows", [limit])
+        columns = [(column.name, TYPES_BY_OID.get(column.type_code, 'char')) for column in cursor.description]
+        return columns, [[convert(value, settings['lang']) for value in row] for row in cursor.fetchall()]
+    except errors.QueryCanceled:
+        raise UserError(env._("The source takes more than %s seconds, the limit set by the administrator.", timeout)) from None
+    except psycopg2.Error as error:
+        _logger.info("The query of a source has failed: %s", error)
+        raise UserError(_get_message(env, error, show_errors)) from None
+    except (ValueError, OverflowError):
+        raise UserError(env._("The query returns a date that cannot be shown.")) from None
 
 
 def _get_message(env, error, show_errors):

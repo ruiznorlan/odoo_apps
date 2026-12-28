@@ -8,7 +8,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools import SQL
 from odoo.tools.sql import TableKind, table_kind
 
-from odoo.addons.sapphire_boards.engine.sql_query import get_credentials
+from odoo.addons.sapphire_boards.engine import sql_query
 
 # Models with credentials or with contents that their own access rules protect
 FORBIDDEN_MODELS = {
@@ -99,8 +99,8 @@ class SapphireSqlTable(models.Model):
     def action_apply_privileges(self):
         """ Allow also the columns added by the modules that were updated or installed. """
         self.check_access('write')
-        if not self._apply_privileges():
-            raise UserError(self.env._("The SQL sources are not configured in this server. Ask your administrator."))
+        if not self._apply_privileges() and sql_query.get_credentials():
+            raise UserError(self.env._("The PostgreSQL user of the configuration file does not exist, or it is the one of Odoo."))
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',
@@ -122,7 +122,7 @@ class SapphireSqlTable(models.Model):
 
         :return: whether that user exists
         """
-        credentials = get_credentials()
+        credentials = sql_query.get_credentials()
         cr = self.env.cr
         role = credentials and credentials[0]
         cr.execute("SELECT oid FROM pg_roles WHERE rolname = %s AND rolname != current_user", [role])
@@ -131,31 +131,43 @@ class SapphireSqlTable(models.Model):
         [role_oid] = cr.fetchone()
         role = SQL.identifier(role)
         self._revoke_privileges(role, role_oid)
+        for table, columns in self._get_allowed_columns().items():
+            cr.execute(SQL(
+                "GRANT SELECT (%s) ON %s TO %s", SQL(', ').join(map(SQL.identifier, columns)), SQL.identifier(table), role,
+            ))
+        return True
+
+    @api.model
+    def _get_allowed_columns(self):
+        """ Return the columns that the queries can read, by table, with the tables that link two allowed models. """
         models_by_name = {
             table.model: self.env[table.model]
             for table in self.sudo().search([])
             if table.model in self.env and table.model not in FORBIDDEN_MODELS
-            and table_kind(cr, self.env[table.model]._table) == TableKind.Regular
         }
-        relations = set()
         model_tables = {model._table for model in self.env.values()}
-        for model in models_by_name.values():
-            cr.execute(SQL("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = %s", model._table))
-            existing = {name for [name] in cr.fetchall()}
-            if columns := sorted(self._get_column_names(model) & existing):
-                cr.execute(SQL(
-                    "GRANT SELECT (%s) ON %s TO %s",
-                    SQL(', ').join(map(SQL.identifier, columns)), SQL.identifier(model._table), role,
-                ))
-            relations.update(
-                field.relation for field in model._fields.values()
-                if field.type == 'many2many' and field.store and field.relation and not field.groups
-                and field.comodel_name in models_by_name and field.relation not in model_tables
-            )
-        for relation in sorted(relations):
-            if table_kind(cr, relation) == TableKind.Regular:
-                cr.execute(SQL("GRANT SELECT ON %s TO %s", SQL.identifier(relation), role))
-        return True
+        # None for all the columns
+        names = {
+            field.relation: None
+            for model in models_by_name.values()
+            for field in model._fields.values()
+            if field.type == 'many2many' and field.store and field.relation and not field.groups
+            and field.comodel_name in models_by_name and field.relation not in model_tables
+        }
+        names.update((model._table, self._get_column_names(model)) for model in models_by_name.values())
+        # Without the views: they read the tables that are never allowed
+        self.env.cr.execute("""
+            SELECT c.relname, a.attname
+              FROM pg_class c
+              JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+             WHERE c.relname = ANY(%s) AND c.relkind = 'r' AND c.relnamespace = current_schema()::regnamespace
+             ORDER BY c.relname, a.attnum
+        """, [list(names)])
+        columns = {}
+        for table, column in self.env.cr.fetchall():
+            if names[table] is None or column in names[table]:
+                columns.setdefault(table, []).append(column)
+        return columns
 
     def _revoke_privileges(self, role, role_oid):
         cr = self.env.cr

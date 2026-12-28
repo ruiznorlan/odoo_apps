@@ -23,9 +23,41 @@ Los grupos se asignan en la ficha de cada usuario, en **Sapphire Boards**. El us
 
 Las fuentes Python no necesitan esta sección.
 
-Las consultas no usan la conexión de Odoo. Usan otro usuario de PostgreSQL, que solo puede leer las tablas que usted permita.
+Hay dos formas de ejecutar las consultas SQL:
 
-### Crear el usuario
+| | Sin usuario propio | Con usuario propio de PostgreSQL |
+|---|---|---|
+| Dónde sirve | Cualquier servidor donde se pueda instalar una librería de Python, como Odoo.sh | Servidores donde usted administra PostgreSQL |
+| Qué hay que preparar | La librería `pglast` | Un usuario de PostgreSQL y el archivo de configuración |
+| Quién protege los datos | Sapphire Boards, que revisa cada consulta antes de ejecutarla | PostgreSQL |
+
+Si administra PostgreSQL, elija el usuario propio: protege más. Sapphire Boards lo usa siempre que esté en el archivo de configuración. Si no lo está, usa `pglast`.
+
+En los dos casos hay que [elegir las tablas](#elegir-las-tablas).
+
+### Sin usuario propio: instalar `pglast`
+
+- **Odoo.sh:** ponga esta línea en el archivo `requirements.txt` de la raíz de su repositorio y súbalo. Si añade este repositorio como submódulo, ya incluye ese archivo.
+
+  ```text
+  pglast>=8.9,<9
+  ```
+
+- **Servidor propio:** instálela en el entorno de Python de Odoo y reinicie Odoo:
+
+  ```bash
+  pip install 'pglast>=8.9,<9'
+  ```
+
+Las consultas tienen entonces estas reglas de más:
+
+- Escriba las tablas sin esquema: `sale_order`, no `public.sale_order`.
+- Solo se admiten funciones y tipos de cálculo habituales. Si falta alguno, el mensaje dice cuál.
+- No escriba nombres después de un paréntesis, como `(valor).nombre`.
+- Con `GROUP BY`, incluya todas las columnas que no sume. No basta con agrupar por `id`.
+- La consulta puede tener hasta 10.000 caracteres.
+
+### Con usuario propio: crearlo
 
 Ejecute el script [create_sql_reader.sql](../scripts/create_sql_reader.sql) como administrador de PostgreSQL, con una contraseña larga y aleatoria:
 
@@ -41,7 +73,7 @@ El script crea el usuario `sapphire_boards_reader`. Todavía no puede leer ningu
 docker compose exec -T db psql -U odoo -d postgres -v reader_password='SU_CONTRASEÑA' < create_sql_reader.sql
 ```
 
-### Configurar Odoo
+### Con usuario propio: configurar Odoo
 
 1. Añada esto al final del archivo de configuración de Odoo:
 
@@ -69,7 +101,7 @@ Añada solo lo necesario. Tenga en cuenta:
 - No se admiten las vistas de la base de datos. Añada sus tablas y únalas en la consulta.
 - Si permite los dos modelos de un campo de varios a varios, también se puede leer la tabla que los relaciona.
 
-Después de instalar o actualizar módulos, pulse **Apply Permissions Again** para volver a aplicar los permisos. Púlselo también si eligió tablas antes de configurar el usuario.
+Con usuario propio, después de instalar o actualizar módulos pulse **Apply Permissions Again** para volver a aplicar los permisos. Púlselo también si eligió tablas antes de configurar el usuario.
 
 La lista de tablas es propia de cada base de datos. El usuario de PostgreSQL es el mismo para todo el servidor.
 
@@ -172,7 +204,7 @@ El ejemplo devuelve una fila por pedido. Si puede superar las 10.000 filas, resu
 
 | Nombre | Contenido |
 |---|---|
-| `env` | Para leer modelos, como `env['sale.order']`. También `env.company`, `env.companies`, `env.context`, `env.lang`, `env.ref`, `env.tz`, `env.uid` y `env.user` |
+| `env` | Para leer modelos, como `env['sale.order']`. También `env.company`, `env.companies`, `env.context`, `env.lang`, `env.ref`, `env.tz` y `env.uid`. Para los datos de quien mira, `env['res.users'].browse(user_id)` |
 | `date_from`, `date_until` | El período, como en SQL. `None` si no hay límite |
 | `filters` | Diccionario de filtros. `filters['filter_partner_id']` es una lista de ids o `None`. `False` representa los registros sin ese dato, como en los dominios de Odoo |
 | `company_ids`, `user_id`, `lang`, `tz` | Como en SQL. Aquí `tz` es un texto |
@@ -184,6 +216,8 @@ Escriba los nombres `date_from`, `date_until` y `'filter_...'` tal cual. Así Sa
 
 - Usar `env` de otra forma, por ejemplo llamarlo con `env(...)` o pasarlo como valor.
 - Usar `sudo`, `with_user`, `with_env`, `cr`, `pool`, `registry` o `transaction`, ni `.env` desde un registro.
+- Usar `env.user`: en Odoo tiene todos los permisos, y mostraría datos que quien mira no puede ver.
+- Usar `format` o `format_map` en los textos. Use `f'...'` en su lugar.
 - Usar atributos que empiezan por `_`, como los métodos privados.
 - Importar módulos o asignar atributos a un objeto.
 - Crear, cambiar o borrar datos.
@@ -245,7 +279,7 @@ Un autor avanzado puede mostrar un total a quien no puede leer los datos ni usar
 
 > **El código Python no está aislado por completo.** Odoo lo ejecuta con `safe_eval`, que limita lo que puede hacer pero no es una barrera total. Por eso solo debe tener el grupo **Advanced Author** gente de confianza.
 
-Las consultas SQL se ejecutan con el usuario de solo lectura, en una transacción que siempre se deshace.
+Las consultas SQL se ejecutan en una transacción de solo lectura que siempre se deshace. Sin usuario propio, la protección de las tablas depende de la revisión que hace Sapphire Boards: mantenga actualizados el módulo y `pglast`.
 
 | Límite | Valor |
 |---|---|
@@ -260,8 +294,10 @@ Los autores avanzados ven el detalle del error. Las demás personas ven *This so
 
 | Mensaje | Qué hacer |
 |---|---|
+| *The table “…” is not allowed* | Un administrador puede añadirla en **SQL Tables** |
+| *This function is not allowed* o *This type is not allowed* | Sin usuario propio solo se admiten los de cálculo habituales. Busque otra forma o use una fuente Python |
 | *The query uses something that is not allowed* | Falta permitir la tabla en **SQL Tables**, o usa una columna oculta. Si la columna es nueva, pulse **Apply Permissions Again** |
-| *The SQL sources are not configured in this server* | Revise la sección `[sapphire_boards]` del archivo de configuración y reinicie Odoo |
+| *This server cannot run SQL sources yet* | Instale `pglast` o cree el usuario propio ([sección 2](#2-configurar-sql-una-vez-por-servidor)), y reinicie Odoo |
 | *The user of the SQL sources cannot connect to the database* | Revise la contraseña del archivo de configuración y que PostgreSQL acepte a ese usuario |
 | *The PostgreSQL user of the SQL sources has too many privileges* | El usuario no se creó como indica el script, o recibió permisos aparte. Déjelo solo con la lectura que da Sapphire Boards |
 | *The source takes more than … seconds* | Acorte la consulta o filtre por período. El administrador puede subir el límite |
