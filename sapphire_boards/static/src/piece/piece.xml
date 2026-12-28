@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="sapphire_boards.Chart">
         <div t-if="this.hasFailed()" class="o_sapphire_message">The map could not be loaded.</div>
-        <div class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect, 'd-none': this.hasFailed() }" t-att-aria-label="this.props.label">
+        <div class="o_sapphire_chart" role="img" t-att-class="{ o_sapphire_clickable: this.props.onSelect, 'd-none': this.hasFailed() }" t-att-aria-label="this.props.label" t-att-tabindex="this.minHeight() ? 0 : undefined">
             <div class="o_sapphire_chart_canvas" t-ref="this.rootRef" t-attf-style="min-height: {{ this.minHeight() }}px"/>
         </div>
         <div t-if="this.note()" class="o_sapphire_note" t-out="this.note()"/>
@@ -40,15 +40,21 @@
     </t>
 
     <t t-name="sapphire_boards.Rows">
-        <div class="o_sapphire_rows">
+        <div class="o_sapphire_rows" t-att-tabindex="this.props.onSelect ? undefined : 0">
+            <t t-set="columns" t-value="this.columns()"/>
             <table>
+                <thead t-att-class="{ 'visually-hidden': columns.length === 2 }">
+                    <tr>
+                        <th t-foreach="columns" t-as="column" t-key="column_index" scope="col" t-att-class="{ o_sapphire_value: column.isValue }" t-out="column.label"/>
+                    </tr>
+                </thead>
                 <tbody>
                     <tr t-foreach="this.props.data.rows" t-as="row" t-key="row_index" t-att-class="{ o_sapphire_selected: this.isSelected(row) }">
-                        <td>
+                        <th scope="row">
                             <button t-if="this.props.onSelect" type="button" class="o_sapphire_row" t-att-aria-pressed="this.isSelected(row) ? 'true' : 'false'" t-on-click="() => this.props.onSelect(row)" t-out="row.label"/>
                             <t t-else="" t-out="row.label"/>
-                        </td>
-                        <td class="o_sapphire_value" t-out="this.formatValue(row.value)"/>
+                        </th>
+                        <td t-foreach="columns.slice(1)" t-as="column" t-key="column_index" t-att-class="{ o_sapphire_value: column.isValue }" t-out="column.getText(row, row_index)"/>
                     </tr>
                 </tbody>
             </table>
@@ -84,31 +90,36 @@
         <div t-elif="data.status === 'invalid'" class="o_sapphire_message"><t t-out="data.message"/></div>
         <div t-elif="data.status !== 'ok'" class="o_sapphire_message">The data could not be loaded.</div>
         <div t-elif="this.isEmpty()" class="o_sapphire_message">There are no data to show.</div>
-        <div t-elif="this.problem()" class="o_sapphire_message" t-out="this.problem()"/>
-        <t t-else="" t-component="this.component()" t-key="this.props.type" t-props="this.componentProps()"/>
-        <div t-if="this.hasUsualNote()" class="o_sapphire_note">
-            <t t-if="data.truncated === 'last'">Only the last <t t-out="data.rows.length"/> are shown.</t>
-            <t t-else="">Only the first <t t-out="data.rows.length"/> are shown.</t>
-        </div>
+        <div t-elif="!this.props.isTable and this.problem()" class="o_sapphire_message" t-out="this.problem()"/>
+        <t t-else="" t-component="this.component()" t-key="this.props.type + (this.props.isTable ? '-table' : '')" t-props="this.componentProps()"/>
+        <div t-if="this.hasUsualNote()" class="o_sapphire_note" t-out="this.usualNote()"/>
     </t>
 
     <t t-name="sapphire_boards.Piece">
         <section class="o_sapphire_piece" t-ref="this.rootRef" t-att-class="{ o_sapphire_loading: this.state.isLoading }" t-att-aria-label="this.props.piece.name" t-att-aria-busy="this.state.isLoading ? 'true' : 'false'">
             <header class="o_sapphire_piece_header">
                 <h2 t-out="this.props.piece.name" t-att-title="this.props.piece.name"/>
-                <Dropdown t-if="!this.props.isEditing and this.canSave() and (this.props.canExport or this.isChart())" position="'bottom-end'">
+                <button t-if="!this.props.isEditing and this.canSave() and this.isChart()" type="button" class="o_sapphire_icon o_sapphire_toggle_table" title="View as a table" aria-label="View as a table"
+                        t-att-aria-pressed="this.state.isTable ? 'true' : 'false'" t-on-click="() => { this.state.isTable = !this.state.isTable; }">
+                    <i class="oi" data-icon="table_chart" role="img" aria-hidden="true"/>
+                </button>
+                <Dropdown t-if="!this.props.isEditing and this.canSave() and (this.props.canExport or (this.isChart() and !this.state.isTable))" position="'bottom-end'">
                     <button type="button" class="o_sapphire_icon o_sapphire_save_as" title="Save as" aria-label="Save as">
                         <i class="oi" data-icon="download" role="img" aria-hidden="true"/>
                     </button>
                     <t t-set-slot="content">
                         <DropdownItem t-if="this.props.canExport" class="'o_sapphire_save_excel'" onSelected="() => this.props.onExportExcel(this.props.piece)">Excel</DropdownItem>
-                        <DropdownItem t-if="this.isChart()" class="'o_sapphire_save_image'" onSelected="() => this.saveImage()">Image</DropdownItem>
+                        <DropdownItem t-if="this.isChart() and !this.state.isTable" class="'o_sapphire_save_image'" onSelected="() => this.saveImage()">Image</DropdownItem>
                     </t>
                 </Dropdown>
                 <button t-if="!this.props.isEditing and this.hasRecords()" type="button" class="o_sapphire_icon o_sapphire_records" title="View records" aria-label="View records" t-on-click="() => this.props.onOpenRecords(this.props.piece, this.state.data)">
                     <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
                 </button>
                 <t t-if="this.props.isEditing">
+                    <button t-if="this.props.onArrange" type="button" class="o_sapphire_icon o_sapphire_arrange" title="Move with the arrow keys. With Shift, change the size." aria-label="Move with the arrow keys. With Shift, change the size."
+                            t-on-keydown="(ev) => this.arrange(ev)">
+                        <i class="oi" data-icon="open_with" role="img" aria-hidden="true"/>
+                    </button>
                     <button type="button" class="o_sapphire_icon o_sapphire_modify" title="Modify" aria-label="Modify" t-on-click="() => this.props.onModify(this.props.piece)">
                         <i class="oi" data-icon="edit" role="img" aria-hidden="true"/>
                     </button>
@@ -118,7 +129,7 @@
                 </t>
             </header>
             <PieceContent type="this.props.piece.piece_type" title="this.props.piece.name" data="this.state.data" colors="this.props.colors"
-                          options="this.props.piece.options" pieceId="this.props.piece.id" reload="() => this.load()"
+                          options="this.props.piece.options" isTable="this.state.isTable" pieceId="this.props.piece.id" reload="() => this.load()"
                           selected="this.props.selected" onSelect="this.props.isEditing ? undefined : (row) => this.select(row)"/>
             <div t-if="this.ignoredLabels().length" class="o_sapphire_note o_sapphire_ignored">Not filtered by: <t t-out="this.ignoredLabels().join(', ')"/></div>
             <div t-if="this.state.isOutdated" class="o_sapphire_note" role="status">It could not be updated.</div>

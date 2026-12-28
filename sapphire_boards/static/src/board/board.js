@@ -44,6 +44,12 @@ const ROW_HEIGHT = 20;
 const MIN_TV_ROW_HEIGHT = 10;
 const PRINT_WIDTH = 1160;
 const PRINT_TIMEOUT = 60000;
+const MIN_WIDTH = 4;
+const MIN_HEIGHT = 5;
+// The pieces that fail together, such as without network, are told once
+const ERROR_INTERVAL = 5000;
+// With the keyboard a piece is moved cell by cell: it is saved at the end
+const ARRANGE_DELAY = 600;
 const SPEC_FIELDS = ["name", "options", "shares_total", ...DATA_FIELDS];
 
 /** The first gap where a new piece fits, from top to bottom and from left to right. */
@@ -69,8 +75,10 @@ export class Board extends Component {
         tvBoard: t.object().optional(),
     });
     rootRef = signal.ref();
+    minWidth = MIN_WIDTH;
+    minHeight = MIN_HEIGHT;
     gridRef = signal.ref();
-    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null, choices: null, candidates: [], version: 0, isPrinting: false });
+    state = proxy({ board: null, isEditing: false, isDark: readDarkMode(), draft: null, choices: null, candidates: [], version: 0, isPrinting: false, announcement: "" });
     // On paper, always on white
     isDark = computed(() => this.state.isDark && !this.state.isPrinting);
     colors = computed(() => getColors(this.isDark()));
@@ -88,7 +96,6 @@ export class Board extends Component {
         onWillStart(() => Promise.all([loadBundle("sapphire_boards.board_lib"), this.loadBoard()]));
         onMounted(() => this.updateGrid());
         onPatched(() => this.updateGrid());
-        onWillUnmount(() => this.destroyGrid());
         if (this.props.tvBoard) {
             const onResize = () => this.fitToScreen();
             onMounted(() => window.addEventListener("resize", onResize));
@@ -107,7 +114,14 @@ export class Board extends Component {
         onWillUnmount(() => {
             document.removeEventListener("visibilitychange", this.onVisibilityChange);
             clearInterval(this.refreshTimer);
+            if (this.arrangeTimer) {
+                clearTimeout(this.arrangeTimer);
+                this.saveLayout();
+            }
+            this.destroyGrid();
         });
+        this.arrange = (...args) => this.arrangePiece(...args);
+        this.reportError = (error) => this.reportPieceError(error);
         this.loadData = (piece) => this.loadPieceData(piece);
         this.select = (piece, data, row) => this.selectRow(piece, data, row);
         this.openRecords = (piece, data) => this.openPieceRecords(piece, data);
@@ -302,6 +316,31 @@ export class Board extends Component {
         this.grid.cellHeight(Math.max(MIN_TV_ROW_HEIGHT, Math.floor((height / rows) * 100) / 100));
     }
 
+    /** With the arrow keys, what the mouse does by dragging. */
+    arrangePiece(piece, step, isSize) {
+        const item = this.gridRef().querySelector(`:scope > [data-id="${piece.id}"]`);
+        const { x, y, w, h } = item.gridstackNode;
+        const limit = (value, min, max) => Math.min(Math.max(value, min), max);
+        this.grid.update(
+            item,
+            isSize
+                ? { w: limit(w + step.x, MIN_WIDTH, COLUMNS - x), h: Math.max(h + step.y, MIN_HEIGHT) }
+                : { x: limit(x + step.x, 0, COLUMNS - w), y: Math.max(y + step.y, 0) }
+        );
+        const place = item.gridstackNode;
+        this.state.announcement = _t("Column %(x)s, row %(y)s, width %(w)s, height %(h)s", {
+            x: place.x + 1,
+            y: place.y + 1,
+            w: place.w,
+            h: place.h,
+        });
+        clearTimeout(this.arrangeTimer);
+        this.arrangeTimer = setTimeout(() => {
+            this.arrangeTimer = null;
+            this.saveLayout();
+        }, ARRANGE_DELAY);
+    }
+
     destroyGrid() {
         this.grid?.destroy(false);
         this.grid = null;
@@ -334,7 +373,19 @@ export class Board extends Component {
     // -------------------------------------------------------------------------
 
     openPanel(piece) {
+        const wasOpen = Boolean(this.state.draft);
         this.state.draft = piece && { ...piece };
+        if (wasOpen && !piece) {
+            // The button that had the focus is gone
+            this.rootRef().querySelector(".o_sapphire_add")?.focus();
+        }
+    }
+
+    reportPieceError(error) {
+        if (Date.now() - (this.lastError || 0) > ERROR_INTERVAL) {
+            Promise.reject(error);
+        }
+        this.lastError = Date.now();
     }
 
     async storePiece(values) {

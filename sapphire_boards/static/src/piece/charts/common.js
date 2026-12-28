@@ -60,6 +60,7 @@ export function getBaseOptions(data, colors, fontFamily) {
         // ECharts measures the texts by itself: "inherit" gives it wrong widths
         textStyle: { fontFamily },
         animationDuration: 300,
+        animation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
         tooltip: {
             trigger: "item",
             confine: true,

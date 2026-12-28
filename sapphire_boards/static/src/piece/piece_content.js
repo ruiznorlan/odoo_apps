@@ -2,7 +2,9 @@
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import { Component, computed, t, useProps } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
 import { Chart } from "./chart";
+import { Rows } from "./contents/rows";
 import { pieceTypes } from "./piece_types";
 
 const NO_OPTIONS = {};
@@ -17,6 +19,8 @@ export class PieceContent extends Component {
         data: t.object().optional(),
         colors: t.object(),
         options: t.object().optional(),
+        // The data of a chart as a table
+        isTable: t.boolean().optional(false),
         pieceId: t.number().optional(),
         selected: t.object().optional(),
         onSelect: t.function().optional(),
@@ -35,7 +39,7 @@ export class PieceContent extends Component {
     }
 
     component() {
-        return this.definition().component || Chart;
+        return this.definition().component || (this.props.isTable ? Rows : Chart);
     }
 
     /** Each component declares those that it uses. */
@@ -60,7 +64,12 @@ export class PieceContent extends Component {
         return this.definition().getProblem?.(this.props.data);
     }
 
+    usualNote() {
+        const { rows, truncated } = this.props.data;
+        return truncated === "last" ? _t("Only the last %s are shown.", rows.length) : _t("Only the first %s are shown.", rows.length);
+    }
+
     hasUsualNote() {
-        return this.props.data?.truncated && !this.definition().getNote && !this.isWaiting();
+        return this.props.data?.truncated && (this.props.isTable || !this.definition().getNote) && !this.isWaiting();
     }
 }

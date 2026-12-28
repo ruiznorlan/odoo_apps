@@ -3,7 +3,7 @@
 
 {
     'name': "Sapphire Boards",
-    'version': '20.0.1.4.0',
+    'version': '20.0.1.5.0',
     'category': 'Productivity',
     'sequence': 181,
     'summary': "Answer business questions with boards that anyone can build",

@@ -33,7 +33,8 @@
             <FilterBar t-if="board.pieces.length and !this.props.tvBoard" choices="this.state.choices" filters="board.filters" isEditing="this.state.isEditing" canClick="board.pieces.length > 1 and board.pieces.some((piece) => piece.groupby)" candidates="this.state.candidates" refreshMinutes="board.refresh_minutes" boardPeriod="board.period"
                        onPeriod="(period) => this.changeChoices({ period })" onValues="(filter, values) => this.changeValues(filter, values)" onRemoveClick="(pieceId) => this.removeClick(pieceId)"
                        onChangeFilters="(...args) => this.changeFilters(...args)" onChangeRefresh="(minutes) => this.changeRefresh(minutes)" onChangeBoardPeriod="(period) => this.changeBoardPeriod(period)"/>
-            <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size.</div>
+            <div t-if="this.canArrange() and board.pieces.length" class="o_sapphire_help">Drag a piece to move it. Drag its edges or corners to change its size. With the keyboard, use the arrows on its move button.</div>
+            <div class="visually-hidden" role="status" t-out="this.state.announcement"/>
             <div class="o_sapphire_work">
                 <div class="o_sapphire_scroll">
                     <div t-if="!board.pieces.length" class="o_sapphire_empty">
@@ -44,11 +45,11 @@
                     </div>
                     <div t-else="" class="grid-stack" t-ref="this.gridRef">
                         <div t-foreach="board.pieces" t-as="piece" t-key="piece.id" class="grid-stack-item" t-att-data-id="piece.id"
-                             t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" gs-min-w="4" gs-min-h="5">
+                             t-att-gs-x="piece.x" t-att-gs-y="piece.y" t-att-gs-w="piece.w" t-att-gs-h="piece.h" t-att-gs-min-w="this.minWidth" t-att-gs-min-h="this.minHeight">
                             <div class="grid-stack-item-content">
                                 <t t-set="request" t-value="this.getPieceQuery(piece)"/>
                                 <Piece piece="piece" query="request.key" filterLabels="request.labels" version="this.state.version" selected="this.getSelected(piece)"
-                                       colors="this.colors()" isEditing="this.state.isEditing" mustLoad="this.state.isPrinting" canExport="board.can_export" onExportExcel="this.exportExcel" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onModify="this.modify" onRemove="this.remove"/>
+                                       colors="this.colors()" isEditing="this.state.isEditing" mustLoad="this.state.isPrinting" canExport="board.can_export" onExportExcel="this.exportExcel" loadData="this.loadData" onSelect="this.select" onOpenRecords="this.openRecords" onArrange="this.canArrange() ? this.arrange : undefined" onError="this.reportError" onModify="this.modify" onRemove="this.remove"/>
                             </div>
                         </div>
                     </div>

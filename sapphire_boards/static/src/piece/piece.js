@@ -11,6 +11,13 @@ import { saveImage } from "../core/files";
 import { PieceContent } from "./piece_content";
 import { pieceTypes } from "./piece_types";
 
+const ARROWS = {
+    ArrowLeft: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },
+    ArrowUp: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 },
+};
+
 export class Piece extends Component {
     static template = "sapphire_boards.Piece";
     static components = { Dropdown, DropdownItem, PieceContent };
@@ -34,9 +41,13 @@ export class Piece extends Component {
         onExportExcel: t.function(),
         onModify: t.function(),
         onRemove: t.function(),
+        // Only if the pieces can be moved
+        onArrange: t.function().optional(),
+        // The piece says it by itself: this is for the details
+        onError: t.function(),
     });
     rootRef = signal.ref();
-    state = proxy({ data: undefined, isVisible: false, isLoading: false, isOutdated: false });
+    state = proxy({ data: undefined, isVisible: false, isLoading: false, isOutdated: false, isTable: false });
 
     setup() {
         this.keepLast = new KeepLast();
@@ -86,7 +97,7 @@ export class Piece extends Component {
                 return;
             }
             this.state.data = { status: "error" };
-            throw error;
+            this.props.onError(error);
         } finally {
             this.state.isLoading = false;
         }
@@ -105,6 +116,14 @@ export class Piece extends Component {
 
     isChart() {
         return !pieceTypes.get(this.props.piece.piece_type).component;
+    }
+
+    arrange(ev) {
+        const step = ARROWS[ev.key];
+        if (step) {
+            ev.preventDefault();
+            this.props.onArrange(this.props.piece, step, ev.shiftKey);
+        }
     }
 
     async saveImage() {

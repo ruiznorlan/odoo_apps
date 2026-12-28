@@ -1,7 +1,7 @@
 // Copyright 2026 Norlan Ruiz
 // License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import { Component, onWillStart, proxy, t, useOnChange, useProps } from "@odoo/owl";
+import { Component, onMounted, onWillStart, proxy, signal, t, useOnChange, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { ModelSelector } from "@web/core/model_selector/model_selector";
 import { DomainSelectorDialog } from "@web/core/domain_selector_dialog/domain_selector_dialog";
@@ -45,7 +45,11 @@ export class PiecePanel extends Component {
         onClose: t.function(),
     });
 
+    rootRef = signal.ref();
+
     setup() {
+        // To go on from it with the keyboard
+        onMounted(() => this.rootRef().focus());
         this.orm = useService("orm");
         this.dialog = useService("dialog");
         this.keepLast = new KeepLast();

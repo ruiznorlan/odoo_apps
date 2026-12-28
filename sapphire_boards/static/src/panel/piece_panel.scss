@@ -4,6 +4,7 @@
     padding: 18px;
     background: var(--Sapphire-card);
     border-left: 1px solid var(--Sapphire-line);
+    outline: none;
     overflow: auto;
 
     h2 {
@@ -83,7 +84,7 @@
 .o_sapphire_input {
     padding: 7px 10px;
     background: var(--Sapphire-background);
-    border: 1px solid var(--Sapphire-line);
+    border: 1px solid var(--Sapphire-control);
     border-radius: 7px;
     color: var(--Sapphire-text);
 }

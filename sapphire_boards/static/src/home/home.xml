@@ -7,7 +7,7 @@
                 <div t-if="!this.state.boards.length" class="text-center py-5">
                     <img src="/sapphire_boards/static/description/icon.svg" width="72" height="72" alt=""/>
                     <h2 class="mt-3">What do you want to know?</h2>
-                    <p class="text-muted">Create a board and add the charts that answer it.</p>
+                    <p class="o_sapphire_note">Create a board and add the charts that answer it.</p>
                 </div>
                 <div class="o_sapphire_home_boards">
                     <button type="button" class="o_sapphire_home_board o_sapphire_home_new" t-att-disabled="this.state.isCreating" t-on-click="() => this.create()">
@@ -15,7 +15,7 @@
                     </button>
                     <button t-foreach="this.state.boards" t-as="board" t-key="board.id" type="button" class="o_sapphire_home_board" t-on-click="() => this.open(board.id)">
                         <strong t-out="board.name"/>
-                        <small t-if="board.owner_id[0] !== this.userId" class="text-muted" t-out="board.owner_id[1]"/>
+                        <small t-if="board.owner_id[0] !== this.userId" class="o_sapphire_note" t-out="board.owner_id[1]"/>
                     </button>
                 </div>
                 <section t-if="this.state.templates.length" class="mt-4">
@@ -24,11 +24,11 @@
                         <button t-foreach="this.state.templates" t-as="template" t-key="template.id" type="button" class="o_sapphire_home_board o_sapphire_home_template" t-att-data-id="template.id"
                                 t-att-disabled="this.state.isCreating" t-on-click="() => this.createFromTemplate(template)">
                             <strong t-out="template.name"/>
-                            <small class="text-muted" t-out="template.description"/>
+                            <small class="o_sapphire_note" t-out="template.description"/>
                         </button>
                     </div>
                 </section>
-                <p class="mt-4 text-muted">
+                <p class="o_sapphire_note mt-4">
                     Do you have the file of a board?
                     <button type="button" class="btn btn-link p-0 align-baseline o_sapphire_import" t-att-disabled="this.state.isCreating" t-on-click="() => this.fileRef().click()">Import it</button>
                     <input type="file" class="d-none" accept=".json,application/json" t-ref="this.fileRef" t-on-change="(ev) => this.readFile(ev)"/>

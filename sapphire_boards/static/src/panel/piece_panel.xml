@@ -3,7 +3,7 @@
     <t t-name="sapphire_boards.PiecePanel">
         <t t-set="spec" t-value="this.state.spec"/>
         <t t-set="description" t-value="this.state.description"/>
-        <aside class="o_sapphire_panel" aria-label="Piece">
+        <aside class="o_sapphire_panel" aria-label="Piece" tabindex="-1" t-ref="this.rootRef">
             <header class="d-flex align-items-center">
                 <h2 class="me-auto"><t t-if="spec.id">Modify piece</t><t t-else="">New piece</t></h2>
                 <button type="button" class="o_sapphire_icon" title="Close" aria-label="Close" t-on-click="() => this.props.onClose()">

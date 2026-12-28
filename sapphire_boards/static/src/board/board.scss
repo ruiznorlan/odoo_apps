@@ -4,6 +4,7 @@
     --Sapphire-text: #1d2430;
     --Sapphire-muted: #5d6675;
     --Sapphire-line: #e1e5eb;
+    --Sapphire-control: #858d9a;
     --Sapphire-main: #144496;
     --Sapphire-on-main: #ffffff;
     --Sapphire-tint: #e8f1fd;
@@ -21,6 +22,7 @@
     --Sapphire-text: #eceff4;
     --Sapphire-muted: #a3abb8;
     --Sapphire-line: #333842;
+    --Sapphire-control: #737b89;
     --Sapphire-main: #6aabf1;
     --Sapphire-on-main: #10141b;
     --Sapphire-tint: #1b2d47;
@@ -101,6 +103,11 @@
     &:hover {
         background: var(--Sapphire-tint);
         color: var(--Sapphire-text);
+    }
+
+    &[aria-pressed="true"] {
+        background: var(--Sapphire-tint);
+        color: var(--Sapphire-main);
     }
 }
 
@@ -254,9 +261,23 @@
         width: 100%;
     }
 
+    th,
     td {
         padding: 7px 4px;
         border-bottom: 1px solid var(--Sapphire-line);
+    }
+
+    thead th {
+        position: sticky;
+        top: 0;
+        background: var(--Sapphire-card);
+        color: var(--Sapphire-muted);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    tbody th {
+        font-weight: inherit;
     }
 
     .o_sapphire_value {
@@ -316,6 +337,7 @@
 
     > span {
         color: var(--Sapphire-muted);
+        white-space: nowrap;
     }
 
     .o_sapphire_icon {
@@ -325,6 +347,10 @@
 
 .o_sapphire_filters .o_sapphire_input {
     background: var(--Sapphire-card);
+}
+
+.o_sapphire_add_filter {
+    max-width: 220px;
 }
 
 .o_sapphire_records_input {
@@ -387,7 +413,7 @@
     }
 }
 
-.o_sapphire_selected td {
+.o_sapphire_selected > * {
     background: var(--Sapphire-tint);
     font-weight: 600;
 }
@@ -532,7 +558,8 @@
 
     // They open what a television does not need
     .o_sapphire_records,
-    .o_sapphire_save_as {
+    .o_sapphire_save_as,
+    .o_sapphire_toggle_table {
         display: none;
     }
 }
