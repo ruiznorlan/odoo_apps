@@ -9,7 +9,7 @@
     <record id="sapphire_boards_group_author" model="res.groups">
         <field name="name">Advanced Author</field>
         <field name="sequence">20</field>
-        <field name="comment">Write sources in SQL and Python, and show totals to who cannot read their data. Only for people of trust: a query reads the allowed tables without the access rights of Odoo.</field>
+        <field name="comment">Write sources in SQL and Python, and show totals to people who cannot read their data. Only for trusted people: a query reads the allowed tables without the access rights of Odoo.</field>
         <field name="privilege_id" ref="res_groups_privilege_sapphire_boards"/>
         <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
     </record>

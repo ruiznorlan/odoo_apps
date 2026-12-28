@@ -107,13 +107,13 @@ class SapphirePiece(models.Model):
     measure2 = fields.Char(string="Second measure", help="The height of the points of a scatter chart.")
     goal = fields.Float()
     goal_per = fields.Selection(
-        [('day', "Day"), ('month', "Month"), ('quarter', "Quarter"), ('year', "Year")], string="Goal of each",
+        [('day', "Day"), ('month', "Month"), ('quarter', "Quarter"), ('year', "Year")], string="Goal per",
         help="The goal grows with the period of the board. Empty if it is the same for any period.",
     )
     options = fields.Json(help="How the piece looks: color, labels, unit and shape.")
     shares_total = fields.Boolean(
         string="Show the total to everyone", copy=False,
-        help="Who can open the board sees the total as its author does, also without access to the data. Only advanced authors "
+        help="Anyone who can open the board sees the total as its author does, also without access to the data. Only advanced authors "
              "decide it, and it is undone if someone else changes what the piece measures.",
     )
     total_user_id = fields.Many2one('res.users', string="Total seen as", readonly=True, copy=False, ondelete='set null')
@@ -125,7 +125,7 @@ class SapphirePiece(models.Model):
 
     _place = models.Constraint(
         f'CHECK (x >= 0 AND y >= 0 AND h BETWEEN 1 AND 200 AND w >= 1 AND x + w <= {COLUMNS})',
-        "The piece is outside of the board.",
+        "The piece is outside the board.",
     )
 
     @api.constrains('model', 'domain', 'measure', 'groupby', 'limit', 'date_field', 'piece_type', 'groupby2', 'measure2', 'goal', 'goal_per')

@@ -50,7 +50,7 @@ class SapphireBoard(models.Model):
             ('year', "This year"), ('last_30_days', "Last 30 days"), ('last_month', "Last month"),
             ('last_quarter', "Last quarter"), ('last_year', "Last year"),
         ],
-        string="Opens with", required=True, default='all', help="The period of the board until who looks at it chooses another one.",
+        string="Opens with", required=True, default='all', help="The period of the board until the person viewing it chooses another one.",
     )
     refresh_minutes = fields.Integer(string="Update every (minutes)", help="0 to update only when the board is opened.")
 

@@ -94,7 +94,7 @@ def check_query(env, query, tables, schema):
     nodes = list(_iter_nodes(statement.stmt))
     for node in nodes:
         if type(node).__name__ not in ALLOWED_NODES:
-            raise UserError(env._("The query must be a single SELECT, that only reads. This is not allowed: %s", type(node).__name__))
+            raise UserError(env._("The query must be a single SELECT that only reads. This is not allowed: %s", type(node).__name__))
     names = {node.ctename for node in nodes if isinstance(node, ast.CommonTableExpr)}
     used = set()
     for node in nodes:
@@ -139,7 +139,7 @@ def _check_node(env, node, tables, names):
     elif isinstance(node, ast.CommonTableExpr):
         if node.ctename.startswith('pg_'):
             # Out of its scope, the name would be that of a table of the catalog
-            raise UserError(env._("The names that start with “pg_” are not allowed: %s", node.ctename))
+            raise UserError(env._("Names that start with “pg_” are not allowed: %s", node.ctename))
     elif isinstance(node, ast.FuncCall):
         if not _is_allowed(node.funcname, ALLOWED_FUNCTIONS):
             raise UserError(env._("This function is not allowed: %s", _get_name(node.funcname)))

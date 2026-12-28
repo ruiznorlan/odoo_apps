@@ -51,7 +51,7 @@ pieceTypes.add(
         options: ["shape", "color", "unit"],
         getProblem({ goal, follows_period }) {
             if (goal === null && !follows_period) {
-                return _t("The goal depends on the period, and these data do not follow it.");
+                return _t("The goal depends on the period, and this data does not follow it.");
             }
             if (goal === null) {
                 return _t("Choose a period to see the goal.");

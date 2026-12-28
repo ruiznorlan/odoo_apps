@@ -5,7 +5,7 @@
     'name': "Sapphire Boards: Invoicing",
     'version': '20.0.1.0.0',
     'category': 'Productivity',
-    'summary': "The invoices, ready for the boards of Sapphire",
+    'summary': "Invoices, ready for Sapphire Boards",
     'description': """
 Simple names for the data of Invoicing in Sapphire Boards, and a board ready to use.
 It is installed by itself when both applications are.

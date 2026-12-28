@@ -32,7 +32,7 @@ class SapphirePiece(models.Model):
             raise UserError(self.env._("This piece has no data to export."))
         data = self.get_data(query)
         if data['status'] == 'no_access':
-            raise AccessError(self.env._("You do not have access to these data."))
+            raise AccessError(self.env._("You do not have access to this data."))
         if data['status'] != 'ok':
             raise UserError(data.get('message') or self.env._("The data could not be loaded."))
         content = io.BytesIO()
@@ -111,7 +111,7 @@ class SapphirePiece(models.Model):
         if used:
             lines.append((self.env._("Filters of the board"), self.env._("%s in use", used)))
         if data.get('ignored') or data.get('ignores_period'):
-            lines.append((self.env._("Careful"), self.env._("Some filters or the period do not apply to these data.")))
+            lines.append((self.env._("Careful"), self.env._("Some filters or the period do not apply to this data.")))
         if data.get('truncated'):
             lines.append((self.env._("Careful"), self.env._("Not every group is here: the piece shows only %s.", len(data['rows']))))
         sheet = workbook.add_worksheet(self.env._("About")[:31])

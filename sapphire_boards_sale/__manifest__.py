@@ -5,7 +5,7 @@
     'name': "Sapphire Boards: Sales",
     'version': '20.0.1.0.0',
     'category': 'Productivity',
-    'summary': "The sales, ready for the boards of Sapphire",
+    'summary': "Sales, ready for Sapphire Boards",
     'description': """
 Simple names for the data of Sales in Sapphire Boards, and a board ready to use.
 It is installed by itself when both applications are.

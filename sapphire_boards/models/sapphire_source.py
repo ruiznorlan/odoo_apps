@@ -37,7 +37,7 @@ DATE_PARAMETERS = {'date_from', 'date_until'}
 
 
 class SapphireSource(models.Model):
-    """ Data that an SQL query or some Python code calculate, for what cannot be measured choosing fields.
+    """ Data that an SQL query or some Python code calculate, for what cannot be measured by choosing fields.
 
     The pieces use it like any other data: their ``model`` is ``source:`` and its id. The source returns a table, that is
     filtered, grouped and added up here. It only knows the access rights of Odoo if it is Python, so each source says who
@@ -64,7 +64,7 @@ class SapphireSource(models.Model):
     reader_group_ids = fields.Many2many(
         'res.groups', 'sapphire_source_reader_group_rel', 'source_id', 'group_id', string="Groups that can use it", copy=False,
     )
-    is_sql_configured = fields.Boolean(compute='_compute_is_sql_configured')
+    is_sql_configured = fields.Boolean(string="SQL Is Configured", compute='_compute_is_sql_configured')
 
     @api.depends_context('uid')
     def _compute_is_sql_configured(self):

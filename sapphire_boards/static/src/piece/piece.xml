@@ -86,10 +86,10 @@
     <t t-name="sapphire_boards.PieceContent">
         <t t-set="data" t-value="this.props.data"/>
         <div t-if="this.isWaiting()" class="o_sapphire_message" aria-busy="true">Loading...</div>
-        <div t-elif="data.status === 'no_access'" class="o_sapphire_message o_sapphire_no_access">You do not have access to these data.</div>
+        <div t-elif="data.status === 'no_access'" class="o_sapphire_message o_sapphire_no_access">You do not have access to this data.</div>
         <div t-elif="data.status === 'invalid'" class="o_sapphire_message"><t t-out="data.message"/></div>
         <div t-elif="data.status !== 'ok'" class="o_sapphire_message">The data could not be loaded.</div>
-        <div t-elif="this.isEmpty()" class="o_sapphire_message">There are no data to show.</div>
+        <div t-elif="this.isEmpty()" class="o_sapphire_message">There is no data to show.</div>
         <div t-elif="!this.props.isTable and this.problem()" class="o_sapphire_message" t-out="this.problem()"/>
         <t t-else="" t-component="this.component()" t-key="this.props.type + (this.props.isTable ? '-table' : '')" t-props="this.componentProps()"/>
         <div t-if="this.hasUsualNote()" class="o_sapphire_note" t-out="this.usualNote()"/>

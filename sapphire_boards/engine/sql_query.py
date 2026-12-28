@@ -160,7 +160,7 @@ def run_query(env, query, values, limit, timeout, show_errors=False):
     credentials = get_credentials()
     if not credentials and not _is_check_enabled(env):
         raise UserError(env._(
-            "The SQL sources are not ready: they need their own PostgreSQL user, or an administrator who allows them without it.",
+            "The SQL sources are not ready: they need their own PostgreSQL user, or an administrator must allow them without one.",
         ))
     filters = sorted(get_parameters(query) - set(PARAMETERS))
     if not all(FILTER_RE.fullmatch(name) for name in filters):
