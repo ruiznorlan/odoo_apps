@@ -3,7 +3,7 @@
 
 {
     'name': "Emerald Reports - Email",
-    'version': '1.0.0',
+    'version': '1.1.0',
     'category': 'Productivity',
     'summary': "Send the reports of Emerald Reports on a schedule, or generate them in the background",
     'description': """

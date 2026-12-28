@@ -16,6 +16,7 @@ Desarrollado por Norlan Ruiz con ayuda de inteligencia artificial (Claude Code).
 - Los envíos se hacen a la hora del primero, en la zona horaria de la persona. Uno del día 31 sale el último día de los meses más cortos.
 - Si el servidor estuvo apagado, se envía una vez, no todas las perdidas.
 - Sin registros no se envía nada, salvo que marque **Enviar sin registros**.
+- **Solo con alertas** envía el reporte únicamente cuando algún registro cumple una de sus [alertas](../emerald_reports/doc/subreportes_y_asistentes.md#alertas). Los mensajes se agregan al principio del correo.
 - Si un envío falla, la persona recibe un aviso con el motivo y la lista lo muestra en rojo. El siguiente se intenta igualmente. También se avisa en el formulario si el servidor de correo rechaza el mensaje.
 - Si otra persona cambia el diseño o los datos del reporte, el envío se detiene hasta que pulse **Confirmar el reporte**. Así nadie puede usar sus permisos para recibir datos que usted no ha aprobado.
 

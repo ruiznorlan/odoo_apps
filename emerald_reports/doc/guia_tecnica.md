@@ -50,6 +50,15 @@ La vista previa compone solo la página pedida. El PDF lee los registros en lote
 - `engine/crosstab.py` devuelve las filas de encabezado y de datos. `ReportRun._split_section` las convierte en bloques de la paginación, con `headers` para repetir el encabezado y `needed` para no dejarlo solo al final de una página. Hay un máximo de `MAX_CELLS` celdas.
 - `engine/barcode.py` usa ReportLab para calcular las barras y añade los márgenes en blanco.
 
+### Subreportes, alertas y columnas
+
+- `engine/subreport.py` (`Subreport`) ejecuta un reporte para los registros de otro. Con vínculos por campo hace una sola búsqueda con todos los valores y `ReportRun.restrict(ids)` reparte los registros. Con parámetros o `:record_id`, una ejecución por valor distinto (`MAX_EXECUTIONS`).
+- `models/emerald_report.py` lo abre con `_open_subreport`, que comprueba el acceso. En `_render_document` no se comprueba, igual que el del reporte principal, porque quien decidió imprimirlo es otra persona.
+- Cada `Block` de la paginación sabe a qué ejecución pertenece (`run`) y desplaza sus objetos con `left`. Las salidas no distinguen un subreporte.
+- `get_alerts()` evalúa las condiciones de todos los registros. Solo se llama al abrir el visor y en los envíos con alertas.
+- `models/emerald_report_transfer.py` define el archivo de intercambio. Lo importado se crea con los permisos del usuario y pasa por `normalize_definition` y las restricciones del modelo; las imágenes se reconocen por su contenido.
+- Los asistentes y los estilos son solo JavaScript (`report_assistant.js`, `report_styles.js`): escriben la misma definición que una persona.
+
 ## Formato de la definición
 
 Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquierda de la sección.
@@ -114,12 +123,14 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `percent_of`, opcional en un resumen, es `report` o el `id` de un grupo superior.
 - `conditions`, opcional en objetos y secciones, asocia una propiedad con el texto de una fórmula: `{"color": "If {@vencida} Then \"red\""}`. Las admitidas están en `ELEMENT_CONDITIONS` y `SECTION_CONDITIONS`.
 - `sections` contiene siempre todas las secciones, en este orden: `report_header`, `page_header`, un `group_header` por grupo, `detail`, un `group_footer` por grupo en orden inverso, `report_footer` y `page_footer`. Las de grupo llevan su `id` en `group`. El ejemplo muestra solo una.
-- `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box`, `image`, `barcode`, `chart` o `crosstab`.
+- `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box`, `image`, `barcode`, `chart`, `crosstab` o `subreport`.
 - `text` puede contener `{ruta.del.campo}` y `{:campo_especial}`. `{{` y `}}` son llaves literales. Lo interpreta `engine/references.py`.
 - `image` lleva `source`: `company_logo`, `field` (con `field`, un campo binario) o `file` (con `attachment_id`, un adjunto de un reporte).
 - `barcode` lleva `text`, `symbology` (`qr`, `code128`, `code39`, `ean13`, `ean8`, `upca` o `itf`) y `show_text`.
 - `chart` lleva `kind` (`bar`, `horizontal_bar`, `line`, `area` o `pie`), `category` (con las claves de un grupo: `field`, `interval`, `direction`, `sort`, `limit` y `others`), `series`, `value` (`field` y `operation`), `title`, `stacked`, `legend`, `show_values` y `chart_color`.
 - `crosstab` lleva `rows` (uno o dos), `column`, `values` (hasta tres), `row_totals`, `column_totals`, `label_width`, `column_width` y `header_background`. `chart` y `crosstab` solo se admiten en las secciones de reporte y de grupo.
+- `subreport` lleva `report_id`, `links` (`target`, un campo, `?parametro` o `:record_id` del subreporte, y `value`, un campo o fórmula del principal), `on_demand` y `text`. No se admite en las secciones de página.
+- `alerts` es una lista con `name`, `condition` y `message`. `page.columns` y `page.column_gap` reparten el detalle a lo ancho.
 - `format` guarda solo las opciones distintas de `DEFAULT_FORMAT`, en `engine/formats.py`.
 - El orden de `elements` es el de dibujo: el último queda delante.
 - `format`: `letter`, `legal`, `a4` o `a5`.

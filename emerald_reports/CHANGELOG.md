@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.8.0] - 2026-12-28
+
+Subreportes, alertas y asistentes.
+
+### Añadido
+
+- Subreportes: un reporte dentro de otro, vinculado por campos, parámetros o el documento de una consulta. También bajo demanda, con un clic en el visor.
+- Alertas al abrir el reporte, con acceso a los registros que las cumplen.
+- Asistentes para diseñar listas, tablas cruzadas y etiquetas, y cuatro estilos para todo el reporte.
+- Detalle en varias columnas.
+- Exportar e importar los diseños, con sus imágenes y subreportes.
+- `emerald_reports_mail`: envíos solo cuando hay alguna alerta.
+
 ## [1.7.0] - 2026-12-28
 
 Tablas cruzadas, gráficos y códigos de barras.

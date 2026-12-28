@@ -20,6 +20,8 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - [Parámetros](doc/parametros.md) que se preguntan al abrir el reporte: periodo, cliente, moneda...
 - Los mejores N grupos y «Otros», porcentajes, acumulados y grupos jerárquicos.
 - [Gráficos, tablas cruzadas, códigos de barras y QR](doc/graficos_y_tablas.md), iguales en la vista previa y el PDF.
+- [Subreportes, alertas y etiquetas](doc/subreportes_y_asistentes.md), y asistentes para empezar con un diseño ya hecho.
+- Exportar e importar los diseños entre bases de datos.
 - Textos con campos dentro, y formatos de número y fecha.
 - Impresión de los registros seleccionados desde el menú **Imprimir** de cualquier modelo.
 - Reportes a partir de consultas SQL de solo lectura, también para imprimir un documento concreto. Requieren [una configuración previa](doc/guia_de_usuario.md#reportes-sql).
@@ -46,6 +48,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 - [Parámetros](doc/parametros.md)
 - [Fórmulas y condiciones](doc/formulas.md)
 - [Gráficos, tablas cruzadas y códigos](doc/graficos_y_tablas.md)
+- [Asistentes, subreportes y alertas](doc/subreportes_y_asistentes.md)
 - [Guía técnica](doc/guia_tecnica.md)
 - [Cambios](CHANGELOG.md)
 
@@ -60,7 +63,7 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 | 5 | Parámetros, mejores N, porcentajes, jerarquías y acumulados | Hecho en 1.5.0 |
 | 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Hecho en 1.6.0 |
 | 7 | Tablas cruzadas, gráficos y códigos de barras | Hecho en 1.7.0 |
-| 8 | Subreportes, alertas, asistentes y plantillas | Pendiente |
+| 8 | Subreportes, alertas, asistentes y plantillas | Hecho en 1.8.0 |
 | 9 | Accesibilidad, rendimiento y traducciones | Pendiente |
 
 ## Licencia

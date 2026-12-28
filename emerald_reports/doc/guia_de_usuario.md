@@ -15,7 +15,7 @@ Un reporte no da acceso a datos nuevos. Se ejecuta con los permisos de quien lo 
 
 1. Abra **Emerald Reports** y pulse **Nuevo**.
 2. Escriba el nombre y elija el **modelo de datos**. El detalle se imprime una vez por cada registro de ese modelo. Por ejemplo, *Orden de venta* imprime una línea por pedido y *Línea de la orden de venta*, una por producto vendido.
-3. Pulse **Diseñar**.
+3. Pulse **Diseñar**. Para no empezar de cero, use el [asistente](subreportes_y_asistentes.md#empezar-con-un-asistente).
 
 El modelo no se puede cambiar después de guardar.
 
@@ -297,6 +297,6 @@ Quien envía la factura no necesita permisos en Emerald Reports.
 ## Límites de esta versión
 
 - Las respuestas a los parámetros se recuerdan en cada navegador, no en el servidor.
-- No se pueden imprimir imágenes SVG, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
+- No se pueden imprimir imágenes SVG, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea o un [subreporte](subreportes_y_asistentes.md#subreportes).
 - La letra incluida cubre alfabetos latino, griego y cirílico, no árabe, chino ni emojis.
 - Un reporte admite hasta 50.000 registros. El administrador puede cambiarlo; vea la [guía técnica](guia_tecnica.md#configuración).
