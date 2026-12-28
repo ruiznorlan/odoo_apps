@@ -14,12 +14,14 @@ Diseñador visual de reportes por secciones para **Odoo 20 Community**: arrastre
 - Filtro, orden y hasta cinco grupos anidados, con sus encabezados y pies.
 - Subtotales y totales generales, con una línea por moneda: colones y dólares nunca se mezclan.
 - Secciones que se ocultan, cambian de página, alternan color o crecen con el texto.
-- Arrastrar, mover y redimensionar campos, textos, líneas y campos especiales, como «Página N de M».
+- Arrastrar, mover, alinear y redimensionar campos, textos, líneas, cuadros, imágenes y campos especiales, como «Página N de M». Todo se puede deshacer.
+- Textos con campos dentro, y formatos de número y fecha.
+- Impresión de los registros seleccionados desde el menú **Imprimir** de cualquier modelo.
 - Vista previa inmediata con datos reales, sin guardar.
 - PDF idéntico a la vista previa.
 - Cada persona ve solo los datos que ya puede leer en Odoo.
 
-Todavía no hay fórmulas ni parámetros, y el diseñador no puede deshacer cambios uno a uno: están en la [hoja de ruta](#hoja-de-ruta).
+Todavía no hay fórmulas ni parámetros: están en la [hoja de ruta](#hoja-de-ruta).
 
 ## Instalación
 
@@ -41,9 +43,8 @@ Requiere Odoo 20 Community. No necesita wkhtmltopdf ni paquetes adicionales: Rep
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 y 1 | Diseñador básico, vista previa y PDF | Hecho en 1.0.0 |
-| 2, primera parte | Filtro, orden, grupos, subtotales y opciones de sección | Hecho en 1.1.0 |
-| 2, segunda parte | Deshacer, selección múltiple, alinear, imágenes, formatos de número y fecha, menú Imprimir | Siguiente |
-| 3 | Reportes a partir de consultas SQL de solo lectura | Pendiente |
+| 2 | Filtro, orden, grupos, subtotales, diseñador completo, imágenes, formatos y menú Imprimir | Hecho en 1.1.0 y 1.2.0 |
+| 3 | Reportes a partir de consultas SQL de solo lectura | Siguiente |
 | 4 | Fórmulas y formato condicional | Pendiente |
 | 5 | Parámetros, Top N y totales acumulados | Pendiente |
 | 6 | Visor avanzado, XLSX, CSV, HTML, DOCX y envíos programados | Pendiente |

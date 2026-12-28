@@ -2,6 +2,31 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Las versiones siguen el esquema `mayor.menor.parche`.
 
+## [1.2.0] - 2026-12-27
+
+Diseñador completo, imágenes, formatos e impresión desde cualquier modelo.
+
+### Añadido
+
+- Menú **Imprimir** de Odoo: cada reporte puede aparecer en su modelo e imprimir los registros seleccionados.
+- Deshacer y rehacer cada cambio.
+- Selección de varios objetos para moverlos, alinearlos, distribuirlos, igualar su tamaño o cambiar su estilo.
+- Copiar, cortar y pegar objetos, y copiar el estilo de uno a otro.
+- Guías al arrastrar y zoom del diseñador.
+- Al mover o ensanchar un campo del detalle, su título y sus resúmenes lo siguen. Se puede desactivar.
+- Cuadros que crecen con su contenido, e imágenes: archivo subido, campo de imagen o logotipo de la empresa.
+- Fondo y borde en textos, campos, cuadros e imágenes, y orden de unos sobre otros.
+- Campos dentro de un texto, como `Estimado {partner_id.name}`.
+- Formato de números (decimales, miles, símbolo, negativos, ceros) y de fechas.
+
+### Cambiado
+
+- La definición de los reportes pasa a la versión 3. Los existentes se convierten al actualizar el módulo.
+
+### Corregido
+
+- El zoom de la vista previa daba un error al cambiarlo.
+
 ## [1.1.0] - 2026-12-27
 
 Grupos, subtotales, filtro y orden.

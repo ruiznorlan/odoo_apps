@@ -53,7 +53,7 @@ Las secciones de página solo admiten ocultar y fondo.
 
 A la izquierda están los objetos disponibles:
 
-- **Texto** y **Línea**.
+- **Texto**, **Línea**, **Cuadro** e **Imagen**.
 - **Campos** del modelo. La flecha junto a un campo abre los del registro relacionado; por ejemplo, el país del cliente. El buscador encuentra los campos que ya están a la vista: abra antes la relación que le interese.
 - **Campos especiales**: número de página, total de páginas, «Página N de M», número y total de registros, fecha y hora de impresión, nombre del reporte, empresa, usuario y nombre del grupo. Este último solo sirve en las secciones de un grupo.
 
@@ -65,10 +65,46 @@ Arrastre el objeto a una sección. También puede hacer doble clic, o pulsar Int
 |---|---|
 | Mover | Arrastre el objeto, también a otra sección |
 | Mover con precisión | Selecciónelo y use las flechas del teclado (1 mm) |
+| Seleccionar varios | Ctrl + clic en cada uno, o Ctrl + A para todos los de la sección |
+| Deshacer y rehacer | Ctrl + Z y Ctrl + Y, o los botones de la barra |
+| Copiar, cortar y pegar | Ctrl + C, Ctrl + X y Ctrl + V. Para pegar en otra sección, pulse antes su nombre |
+| Copiar solo el estilo | Seleccione el objeto, pulse el pincel y después el objeto de destino |
 | Cambiar el tamaño | Arrastre el cuadro de su esquina inferior derecha |
 | Eliminar | Tecla Supr o botón **Quitar** |
 
 El panel derecho muestra las propiedades de lo seleccionado. Con un clic en el fondo gris se quita la selección y aparecen el filtro, los grupos, el orden, el papel, la orientación y los márgenes.
+
+Al arrastrar, una línea vertical indica que el objeto quedará alineado con otro.
+
+**Columnas completas.** Al mover o ensanchar un campo del detalle, también cambian los textos y resúmenes de otras secciones que tengan su misma posición y ancho. Para mover solo el campo, desactive el último botón de la barra.
+
+**Alinear.** Con dos o más objetos seleccionados, la barra permite alinearlos e igualar su tamaño. El último que seleccionó es la referencia y no se mueve. Con tres o más de la misma sección, puede distribuirlos con espacios iguales.
+
+### Campos dentro de un texto
+
+![Ficha con cuadro, logotipo y textos](../static/description/img/08_objetos.png)
+
+Seleccione un texto y pulse **Insertar campo**, o elija uno en **Especial**. En el texto aparece entre llaves y al imprimir se sustituye por su valor:
+
+`Estimado {name}: su país es {country_id.name}. Página {:page_number}`
+
+Para imprimir una llave, escríbala dos veces: `{{`.
+
+### Imágenes, cuadros y bordes
+
+- **Imagen:** muestra el logotipo de la empresa o un archivo PNG, JPEG, GIF o WebP. Para la imagen de cada registro, como la foto de un producto, arrastre su campo. Conserva sus proporciones.
+- **Cuadro:** se coloca detrás de los demás objetos y crece con los que tiene dentro. Use **Al frente** y **Al fondo** para cambiar el orden.
+- **Fondo y borde:** disponibles en textos, campos, cuadros e imágenes.
+
+### Formato de números y fechas
+
+| Opción | Efecto |
+|---|---|
+| Decimales | *Automático* usa los del campo o la moneda |
+| Negativos | Con signo menos o entre paréntesis, y en rojo si lo marca |
+| Separador de miles y símbolo de moneda | Se pueden quitar |
+| Ocultar ceros | Deja vacío el valor que se vería como cero |
+| Formato de fecha | El del idioma, corto, largo, solo mes y año, etc. En fechas con hora, esta se puede quitar |
 
 ### Cuando un valor no cabe
 
@@ -117,16 +153,27 @@ También puede arrastrar un campo a un encabezado o pie, de grupo o de reporte, 
 
 La pestaña **Vista previa** muestra el reporte con sus datos, incluidos los cambios sin guardar. **Descargar PDF** guarda antes los cambios pendientes.
 
-Los cambios también se guardan al salir del diseñador. Para deshacerlos todos desde el último guardado, use **Descartar**.
+Los cambios también se guardan al salir del diseñador. Para volver al último guardado, use **Descartar**.
 
 Quien solo consulta reportes usa el botón **Ver** de la lista.
 
 ![Visor](../static/description/img/05_visor.png)
 
+## Imprimir desde otras aplicaciones
+
+![Menú Imprimir](../static/description/img/09_menu_imprimir.png)
+
+1. En la ficha del reporte, marque **En el menú Imprimir**. Recargue la página si ya tenía abierta la otra aplicación.
+2. Abra una lista del modelo del reporte, como las órdenes de venta, y seleccione registros.
+3. Pulse **Imprimir** y elija el reporte. Se descarga el PDF.
+
+El filtro del reporte sigue aplicándose. Si solo incluye pedidos confirmados y usted selecciona una cotización, esta no se imprime.
+
+La opción aparece a quienes tienen permiso de usuario de Emerald Reports.
+
 ## Límites de esta versión
 
 - Sin fórmulas ni parámetros. El filtro es el mismo para todas las personas.
-- **Descartar** deshace todos los cambios sin guardar; todavía no se pueden deshacer uno a uno.
-- No se pueden imprimir imágenes, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
+- No se pueden imprimir imágenes SVG, HTML ni campos con varios registros, como las líneas de un pedido. Para estas, use como modelo la propia línea.
 - La letra incluida cubre alfabetos latino, griego y cirílico, no árabe, chino ni emojis.
 - Un reporte admite hasta 50.000 registros. El administrador puede cambiarlo; vea la [guía técnica](guia_tecnica.md#configuración).

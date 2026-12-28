@@ -12,7 +12,7 @@ registros (ORM) ───────────── DataSource ─┘       
 2. **Datos.** `engine/datasource.py` lee con el ORM como el usuario actual y convierte cada valor en texto según su idioma, moneda y zona horaria.
 3. **Grupos y resúmenes.** `engine/grouping.py` ordena los registros por grupo y calcula los resúmenes en Python. No usa la base de datos para que los campos relacionados y los no almacenados funcionen, con las mismas comprobaciones de acceso. El orden es estable: dentro de cada grupo se conserva el de la búsqueda.
 4. **Primera pasada.** `engine/pagination.py` reparte las secciones en páginas a partir de su alto, y así se conoce el total. Solo se leen por adelantado los valores que lo determinan: los de los grupos, los resúmenes, los objetos que crecen y las secciones que se ocultan si están vacías.
-5. **Segunda pasada.** `engine/report_run.py` compone cada página como una lista de textos y rectángulos con su posición exacta. `engine/text_layout.py` decide los saltos de línea.
+5. **Segunda pasada.** `engine/report_run.py` compone cada página como una lista de textos, rectángulos e imágenes con su posición exacta. `engine/text_layout.py` decide los saltos de línea.
 6. **Salida.** `engine/pdf.py` y `report_preview.xml` solo dibujan esa lista. No toman decisiones de diseño, y por eso coinciden. Un formato nuevo se añade de la misma manera.
 
 La vista previa compone solo la página pedida. El PDF lee los registros en lotes de 1000 y vacía la caché del ORM entre uno y otro.
@@ -23,7 +23,7 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "page": {
     "format": "letter", "orientation": "portrait",
     "margin_top": 42.52, "margin_right": 42.52, "margin_bottom": 42.52, "margin_left": 42.52
@@ -48,9 +48,11 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
         {
           "id": "total", "type": "field", "field": "amount_total",
           "x": 400, "y": 2, "width": 95, "height": 12, "can_grow": false,
+          "format": {"negative": "parentheses"},
           "style": {
             "font_size": 9, "bold": false, "italic": false,
-            "underline": false, "color": "#000000", "align": "right"
+            "underline": false, "color": "#000000", "align": "right",
+            "background": null, "border_width": 0, "border_color": "#000000"
           }
         }
       ]
@@ -62,7 +64,11 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - `domain` es un texto con un dominio formado solo por literales. Se interpreta sin evaluar código.
 - `groups` va del grupo exterior al interior, con un máximo de cinco. `interval` es `day`, `week`, `month`, `quarter`, `year` o `null`, y solo se admite en fechas.
 - `sections` contiene siempre todas las secciones, en este orden: `report_header`, `page_header`, un `group_header` por grupo, `detail`, un `group_footer` por grupo en orden inverso, `report_footer` y `page_footer`. Las de grupo llevan su `id` en `group`. El ejemplo muestra solo una.
-- `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`) o `line`, un rectángulo relleno.
+- `type` de un elemento: `text` (con `text`), `field` (con `field`, una ruta como `partner_id.country_id.name`), `summary` (con `field` y `operation`: `sum`, `count`, `average`, `minimum` o `maximum`), `special` (con `special`), `line` (un rectángulo relleno), `box` o `image`.
+- `text` puede contener `{ruta.del.campo}` y `{:campo_especial}`. `{{` y `}}` son llaves literales. Lo interpreta `engine/references.py`.
+- `image` lleva `source`: `company_logo`, `field` (con `field`, un campo binario) o `file` (con `attachment_id`, un adjunto de un reporte).
+- `format` guarda solo las opciones distintas de `DEFAULT_FORMAT`, en `engine/formats.py`.
+- El orden de `elements` es el de dibujo: el último queda delante.
 - `format`: `letter`, `legal`, `a4` o `a5`.
 - Si el formato cambia de manera incompatible, se aumenta `DEFINITION_VERSION` y se añade una migración.
 
@@ -73,6 +79,8 @@ Todas las medidas son puntos (1/72 de pulgada) desde la esquina superior izquier
 - Solo quien puede modificar un reporte puede previsualizar una definición sin guardar.
 - El nombre de un registro relacionado se muestra igual que en las demás vistas de Odoo, aunque no se pueda abrir ese registro.
 - La definición no contiene código y nada de ella se evalúa, tampoco el filtro.
+- Solo se aceptan imágenes adjuntas a un reporte, y se leen con los permisos de quien lo abre. Todas se vuelven a codificar o se descartan si no son PNG, JPEG, GIF o WebP.
+- El menú Imprimir usa una `ir.actions.server` por reporte, que el módulo crea como superusuario con un código fijo y el grupo de usuarios de Emerald Reports. Los registros recibidos se combinan con el filtro y con las reglas de acceso.
 - Los diseñadores pueden leer `ir.model` para elegir el modelo de datos.
 
 ## Configuración
@@ -94,7 +102,7 @@ Un reporte muy grande también debe terminar dentro de los límites `limit_time_
 | `static/src/core/report_design.js` | Estado del reporte y operaciones sobre él |
 | `static/src/core/fonts.scss` | Carga en el navegador la misma letra que incrusta el PDF |
 
-Los formatos de papel, los campos especiales, las operaciones y los intervalos están declarados tanto en `engine/definition.py` como en `report_design.js`: hay que cambiarlos en ambos.
+Los formatos de papel y de fecha, los campos especiales, las operaciones y los intervalos están declarados tanto en `engine/definition.py` como en `report_design.js`: hay que cambiarlos en ambos.
 
 ## Tests
 
