@@ -216,6 +216,9 @@ class ReportRun:
         if blocks[index].section['type'] != 'group_header':
             return 0
         options = get_options(index)
+        if index and blocks[index - 1].section['type'] == 'group_header':
+            # The outer header has already made room for this one. Moving it would leave that one alone
+            return options[-1]
         return next((height for height in options if height <= available + EPSILON), options[-1])
 
     def _get_last_blocks(self, blocks):

@@ -194,12 +194,13 @@ class Grouping:
         """ Return the buckets with each value followed by the ones that depend on it. """
         ids = [identity for identity in buckets if identity is not None]
         parents = self.source.get_hierarchy(self.groups[level]['field'], ids)
+        _break_cycles(parents)
         branches = self._branches.setdefault(level, {})
         children = {}
         for identity in parents:
             branch = []
             current = identity
-            while current and current not in branch:
+            while current:
                 branch.insert(0, current)
                 current = parents[current][0]
             branches[identity] = branch
@@ -393,3 +394,18 @@ def _text_key(text):
     """ Sort without regard to accents and case. """
     decomposed = unicodedata.normalize('NFKD', text or '')
     return ''.join(char for char in decomposed if not unicodedata.combining(char)).casefold()
+
+
+def _break_cycles(parents):
+    """ Leave without parent the first value of each cycle. Otherwise no root would lead to its records.
+
+    :param dict parents: ``{id: (id of the parent or None, name)}``, modified in place
+    """
+    for identity in sorted(parents):
+        seen = {identity}
+        current = parents[identity][0]
+        while current and current not in seen:
+            seen.add(current)
+            current = parents[current][0]
+        if current == identity:
+            parents[identity] = None, parents[identity][1]

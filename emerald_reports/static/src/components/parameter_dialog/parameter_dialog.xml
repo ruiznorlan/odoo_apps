@@ -18,8 +18,7 @@
                         <i class="oi me-1" data-icon="add" role="img" aria-hidden="true"/>Choose a field</button>
                     <p t-if="!this.state.rules.length" class="text-muted small mt-1 mb-0">The field decides the type and the list of values. Without fields, the parameter can still be used in formulas and texts.</p>
                 </div>
-                <p t-else="" class="text-muted small">Use it in the query as <code t-out="':p_' + (this.parameter.name or '…') + (this.parameter.range ? '_from, :p_' + (this.parameter.name or '…') + '_to' : '')"/>.
-                    Without a value it is NULL. With several, compare it with <code>= ANY(…)</code>.</p>
+                <p t-else="" class="text-muted small" t-out="this.queryHint"/>
                 <div class="row">
                     <label class="col-6 small text-muted mb-3">Question
                         <input type="text" class="form-control" name="parameter_label" maxlength="200" placeholder="e.g. Country" t-att-value="this.parameter.label" t-on-change="(ev) => this.onLabelChange(ev)"/>

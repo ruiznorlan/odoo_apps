@@ -272,6 +272,15 @@ class DataSource(Source):
                 return lambda value, options: value or ''
 
 
+def has_hierarchy(model):
+    """ Whether the records of a model depend on others of the same model.
+
+    Some of them, such as the users, inherit the parent of another model.
+    """
+    field = model._fields.get(model._parent_name)
+    return field is not None and field.type == 'many2one' and field.comodel_name == model._name
+
+
 def resolve_path(model, path, types=SUPPORTED_TYPES):
     """ Return the fields crossed by ``path``, starting from ``model``.
 
@@ -345,8 +354,7 @@ def check_definition_fields(model, definition):
     check_operations(env, definition, formulas.get_type)
     for group in definition['groups']:
         if group['hierarchical']:
-            comodel = env[resolve_path(model, group['field'])[-1].comodel_name]
-            if comodel._parent_name not in comodel._fields:
+            if not has_hierarchy(env[resolve_path(model, group['field'])[-1].comodel_name]):
                 raise ValidationError(env._("“%s” is not a relation with a hierarchy.", group['field']))
     check_parameters(env, definition)
     check_rules(model, definition)

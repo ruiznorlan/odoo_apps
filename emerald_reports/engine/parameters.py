@@ -18,7 +18,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tools.date_utils import end_of, start_of
 
-from .datasource import DATE_TYPES, NUMERIC_TYPES, resolve_path
+from .datasource import DATE_TYPES, NUMERIC_TYPES, has_hierarchy, resolve_path
 from .definition import MAX_PARAMETER_TEXT, RELATIVE_DATES, get_sql_names, parse_domain
 
 MAX_VALUES = 1000
@@ -260,12 +260,27 @@ class ParameterSet:
         return domain
 
     def _make_condition(self, path, operator, value, field_type):
+        if field_type == 'integer':
+            operator, value = _round_for_integers(operator, value)
         if isinstance(value, list) and operator in ('=', '!='):
             return Domain(path, 'in' if operator == '=' else 'not in', value)
         if field_type != 'datetime':
             return Domain(path, operator, value)
         # The day of the user, in UTC as in the database
-        start, end = self._to_utc(value), self._to_utc(value + timedelta(days=1))
+        start = self._to_utc(value)
+        if value == date.max:
+            # Nothing comes after it: often written to mean “without end”
+            match operator:
+                case '<=':
+                    return Domain(path, '!=', False)
+                case '>':
+                    return Domain.FALSE
+                case '=':
+                    return Domain(path, '>=', start)
+                case '!=':
+                    return Domain(path, '<', start) | Domain(path, '=', False)
+            return Domain(path, operator, start)
+        end = self._to_utc(value + timedelta(days=1))
         match operator:
             case '=':
                 return Domain(path, '>=', start) & Domain(path, '<', end)
@@ -319,6 +334,17 @@ class ParameterSet:
         return value.isoformat() if isinstance(value, date) else value
 
 
+def _round_for_integers(operator, value):
+    """ Return the same condition for an integer field, where Odoo would cut the decimals off. """
+    if isinstance(value, list):
+        return operator, [item for item in value if item == int(item)]
+    if value == int(value):
+        return operator, value
+    if operator in ('=', '!='):
+        return operator, []
+    return operator, math.ceil(value) if operator in ('>=', '<') else math.floor(value)
+
+
 def check_parameters(env, definition):
     """ Check what the parameters of a normalized definition need from the database.
 
@@ -360,3 +386,5 @@ def check_rules(model, definition):
                 "The parameter “%(parameter)s” cannot filter the field “%(field)s”.",
                 parameter=parameter['label'], field=rule['field'],
             ))
+        if rule['operator'] == 'child_of' and not has_hierarchy(env[field.comodel_name]):
+            raise ValidationError(env._("“%s” is not a relation with a hierarchy.", rule['field']))

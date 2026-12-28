@@ -229,10 +229,24 @@ class TestAnalysis(EmeraldReportsCommon):
         texts = self.texts(self.print_hierarchy(sort={'field': 'color', 'operation': 'sum'}))
         self.assertLess(texts.index(south), texts.index(north))
 
+    def test_hierarchy_with_a_cycle(self):
+        self._create_hierarchy()
+        # Odoo does not allow it, but some databases have them
+        city = self.env['res.partner'].search([('name', '=', "City")])
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_partner SET parent_id = %s WHERE id = %s", [city.id, self.root.id])
+        self.env.invalidate_all()
+        page = self.print_hierarchy()
+        self.assertEqual(page['record_count'], 6)
+        self.assertEqual({"Ana", "Bea", "Carla", "Dora", "Eva", "Fer"} - set(self.texts(page)), set())
+        self.assertEqual(self.texts(page)[-1], "21")
+
     def test_wrong_hierarchies(self):
         for group, message in (
             ({'field': 'city'}, "not a relation with a hierarchy"), ({'field': 'country_id'}, "not a relation with a hierarchy"),
             ({'field': 'parent_id', 'limit': 3}, "must show all"),
+            # Its parent is a contact, not another user
+            ({'field': 'user_id'}, "not a relation with a hierarchy"),
         ):
             with self.subTest(group=group), self.assertRaisesRegex(ValidationError, message):
                 self.render([{'hierarchical': True, **group}], {})

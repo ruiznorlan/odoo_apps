@@ -96,6 +96,32 @@ class TestParameters(ParametersCommon):
         report = self.make([{'name': 'days', 'type': 'date', 'multiple': True}], [('create_date', '!=', 'days')])
         self.assertEqual(self.print(report, days=['2026-01-01', '2026-01-03']), ["Bea"])
 
+    def test_last_date(self):
+        everyone = ["Ana", "Bea", "Carla"]
+        for operator, expected in {'=': [], '!=': everyone, '<': everyone, '<=': everyone, '>': [], '>=': []}.items():
+            with self.subTest(operator=operator):
+                report = self.make([{'name': 'day', 'type': 'date'}], [('create_date', operator, 'day')])
+                self.assertEqual(self.print(report, day='9999-12-31'), expected)
+        report = self.make([{'name': 'days', 'type': 'date', 'range': True}], [('create_date', '=', 'days')])
+        self.assertEqual(self.print(report, days={'from': '2020-01-01', 'to': '9999-12-31'}), everyone)
+
+    def test_decimals_in_integer_fields(self):
+        # 1, 2 and 5
+        everyone = ["Ana", "Bea", "Carla"]
+        for operator, expected in {
+            '=': [], '!=': everyone, '<': ["Ana", "Bea"], '<=': ["Ana", "Bea"], '>': ["Carla"], '>=': ["Carla"],
+        }.items():
+            with self.subTest(operator=operator):
+                report = self.make([{'name': 'color', 'type': 'number'}], [('color', operator, 'color')])
+                self.assertEqual(self.print(report, color=2.5), expected)
+        report = self.make([{'name': 'colors', 'type': 'number', 'multiple': True}], [('color', '=', 'colors')])
+        self.assertEqual(self.print(report, colors=[1, 2.5]), ["Ana"])
+        self.assertEqual(self.print(report, colors=[2.5]), [])
+
+    def test_hierarchy_of_the_records(self):
+        with self.assertRaisesRegex(ValidationError, "not a relation with a hierarchy"):
+            self.make([{'name': 'country', 'type': 'record', 'model': 'res.country'}], [('country_id', 'child_of', 'country')])
+
     def test_print_values(self):
         report = self.make(
             [

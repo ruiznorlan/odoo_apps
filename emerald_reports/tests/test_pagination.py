@@ -135,6 +135,14 @@ class TestPagination(EmeraldReportsCommon):
             ['RH GH1a GH2Yes 0 1 2 3 4', 'GH1a 5 6 GF2Yes'],
         )
 
+    def test_outer_header_is_not_left_alone(self):
+        # The inner group fits on a page, but not below the outer header
+        groups = [{'field': 'full_name'}, {'field': 'active', 'keep_together': True}]
+        self.assertEqual(
+            self.paginate('aaaa', groups, group_header_g1=10, group_header_g2=10, detail=22),
+            ['GH1a GH2Yes 0 1 2', '3'],
+        )
+
     def test_headers_of_finished_groups_are_not_repeated(self):
         group = {'field': 'full_name', 'repeat_header': True}
         self.assertEqual(

@@ -37,7 +37,7 @@ export class DesignCanvas extends Component {
                 return this.design.fieldLabels[element.field] || element.field;
             case "summary": {
                 const label = this.design.fieldLabels[element.field] || element.field;
-                return `${OPERATIONS[element.operation]}: ${label}`;
+                return `${OPERATIONS[element.operation]}: ${label}${element.percent_of ? " (%)" : ""}`;
             }
             case "image":
                 return element.source === "field"

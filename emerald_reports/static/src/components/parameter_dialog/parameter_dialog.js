@@ -54,6 +54,7 @@ export class ParameterDialog extends Component {
 
     setup() {
         this.fieldService = useService("field");
+        this.orm = useService("orm");
         this.chooseField = useFieldChooser(() => this.props);
         const parameter = JSON.parse(JSON.stringify({ ...NEW_PARAMETER, ...this.props.parameter }));
         this.state = proxy({
@@ -72,7 +73,7 @@ export class ParameterDialog extends Component {
             parentFields: [],
             error: "",
         });
-        onWillStart(() => this.loadParentFields());
+        onWillStart(() => Promise.all([this.loadParentFields(), this.loadModelLabel()]));
     }
 
     get parameter() {
@@ -81,6 +82,15 @@ export class ParameterDialog extends Component {
 
     get canFilter() {
         return !this.props.columns;
+    }
+
+    /** How an SQL report uses the parameter. */
+    get queryHint() {
+        const name = `:p_${this.parameter.name || "…"}`;
+        return _t(
+            "Use it in the query as %s. Without a value it is NULL. With several, compare it with “= ANY(…)”.",
+            this.parameter.range ? `${name}_from, ${name}_to` : name
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -171,6 +181,14 @@ export class ParameterDialog extends Component {
         await this.loadParentFields();
     }
 
+    async loadModelLabel() {
+        const { model } = this.parameter;
+        if (model) {
+            const [{ display_name: label }] = await this.orm.call("ir.model", "display_name_for", [[model]]);
+            this.state.modelLabel = label;
+        }
+    }
+
     /** Load how the records can depend on the ones of the parameters before this one. */
     async loadParentFields() {
         this.state.parentFields = [];
@@ -257,6 +275,7 @@ export class ParameterDialog extends Component {
         }
         if (type === "record") {
             await this.onModelSelected({ technical: relation, label: relation });
+            await this.loadModelLabel();
         }
         if (type === "date") {
             this.onShapeChange("range", true);
